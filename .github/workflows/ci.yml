@@ -21,6 +21,11 @@ concurrency:
 permissions:
   contents: read
 
+# The Go backend lives in backend/; the apps will get their own jobs.
+defaults:
+  run:
+    working-directory: backend
+
 # Actions are pinned to a commit: a tag can be moved, a commit can't.
 jobs:
   lint:
@@ -29,7 +34,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: go.mod # the version in go.mod, nothing else
+          go-version-file: backend/go.mod # the version in go.mod, nothing else
+          cache-dependency-path: backend/go.sum
       - run: go vet ./...
       - run: go tool staticcheck ./...
       # Every module is the one go.sum says it is, and nothing we call has a
@@ -41,6 +47,7 @@ jobs:
       - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
         with:
           version: 1.72.0
+          input: backend
           lint: true
           format: false
           push: false
@@ -52,7 +59,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: go.mod # the version in go.mod, nothing else
+          go-version-file: backend/go.mod # the version in go.mod, nothing else
+          cache-dependency-path: backend/go.sum
       - run: make test
 
   # GitHub's Ubuntu runners have Docker, so testcontainers works as it does here.
@@ -63,7 +71,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: go.mod # the version in go.mod, nothing else
+          go-version-file: backend/go.mod # the version in go.mod, nothing else
+          cache-dependency-path: backend/go.sum
       - run: make test-race
 
   # One image per service, in parallel. Layers are cached in GitHub's cache, so
@@ -89,6 +98,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
+          context: backend
+          file: backend/Dockerfile
           build-args: |
             SERVICE=${{ matrix.service }}
             VERSION=${{ github.sha }}
@@ -107,7 +118,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: go.mod # the version in go.mod, nothing else
+          go-version-file: backend/go.mod # the version in go.mod, nothing else
+          cache-dependency-path: backend/go.sum
       # Throwaway keys and certificates, readable by the containers' user: on
       # Linux, that's not us.
       - run: make keys certs && chmod -R a+rX secrets
