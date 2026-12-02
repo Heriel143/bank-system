@@ -11,9 +11,46 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AuditLog struct {
+	ID        int64
+	At        time.Time
+	Actor     string
+	Action    string
+	Target    string
+	Details   []byte
+	Client    string
+	RequestID string
+	TraceID   string
+}
+
 type RefreshToken struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID
+	TokenHash []byte
+	FamilyID  uuid.UUID
+	ParentID  *uuid.UUID
+	RotatedAt pgtype.Timestamptz
+	RevokedAt pgtype.Timestamptz
+	ExpiresAt time.Time
+	CreatedAt time.Time
+}
+
+type Staff struct {
+	ID                 uuid.UUID
+	Email              string
+	PasswordHash       string
+	FullName           string
+	Roles              []string
+	BranchID           *uuid.UUID
+	Status             string
+	MustChangePassword bool
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
+type StaffRefreshToken struct {
+	ID        uuid.UUID
+	StaffID   uuid.UUID
 	TokenHash []byte
 	FamilyID  uuid.UUID
 	ParentID  *uuid.UUID
@@ -28,5 +65,4 @@ type User struct {
 	Email        string
 	PasswordHash string
 	CreatedAt    time.Time
-	Roles        []string
 }

@@ -122,7 +122,9 @@ func main() {
 		logger.Error("read auth public key", "err", err)
 		os.Exit(1)
 	}
-	verifier := authn.NewVerifier(pub)
+	verifier := authn.NewVerifier(pub, authn.Audience)
+	// Reviewers are bank staff: their tokens are for the staff audience.
+	staffVerifier := authn.NewVerifier(pub, authn.StaffAudience)
 	// Our certificate, and our CA's: for mTLS with our other services.
 	certs, err := mtls.Load(cfg.TLSDir)
 	if err != nil {
@@ -171,12 +173,12 @@ func main() {
 	api.HandleFunc("/", httpx.NotFound)
 	mux.Handle("/v1/", verifier.Require(httpx.Routes(api)))
 	// The review API, over mTLS: only our back office's tools, ops, may call
-	// it, for a reviewer who signed in, with the reviewer role.
+	// it, for a staff member who signed in, with the reviewer role.
 	internal := http.NewServeMux()
 	handler.RegisterInternal(internal)
 	internal.HandleFunc("/", httpx.NotFound)
 	mux.Handle("/internal/", httpx.Chain(httpx.Routes(internal),
-		mtls.Allow("ops"), verifier.Require, authn.RequireRole("reviewer")))
+		mtls.Allow("ops"), staffVerifier.Require, authn.RequireRole("reviewer")))
 	// Go's profiler, for our ops tools: their certificate, and no reviewer.
 	mux.Handle("/internal/debug/", mtls.Allow("ops")(debug.Handler()))
 	mux.HandleFunc("/", httpx.NotFound)

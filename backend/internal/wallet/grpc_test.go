@@ -45,7 +45,7 @@ func newGRPC(t *testing.T) grpcEnv {
 	// The real server, with every interceptor, on a bufconn listener: an
 	// in-memory network, so no ports and no flaky timing.
 	srv := grpcx.NewServer(slog.New(slog.DiscardHandler), insecure.NewCredentials(),
-		authn.NewVerifier(pub).UnaryInterceptor(healthpb.Health_ServiceDesc.ServiceName))
+		authn.NewVerifier(pub, authn.Audience).UnaryInterceptor(healthpb.Health_ServiceDesc.ServiceName))
 	walletv1.RegisterWalletServiceServer(srv, wallet.NewGRPCServer(svc, idempotency.NewStore(pool, nil)))
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 	lis := bufconn.Listen(1 << 20)

@@ -93,7 +93,7 @@ func main() {
 		logger.Error("read auth public key", "err", err)
 		os.Exit(1)
 	}
-	verifier := authn.NewVerifier(pub)
+	verifier := authn.NewVerifier(pub, authn.Audience)
 
 	// Deliveries go out through a client that, in production, refuses to
 	// connect to our own network.

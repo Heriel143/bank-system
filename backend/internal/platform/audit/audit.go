@@ -31,6 +31,9 @@ type DB interface {
 // from is read from ctx: the service that called us, by its certificate, the
 // request ID, and the trace.
 func Record(ctx context.Context, db DB, e Event) error {
+	if e.Details == nil {
+		e.Details = map[string]any{} // the column is NOT NULL: no details is {}
+	}
 	var traceID string
 	if sc := trace.SpanContextFromContext(ctx); sc.HasTraceID() {
 		traceID = sc.TraceID().String()

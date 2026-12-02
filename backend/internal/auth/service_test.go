@@ -27,7 +27,7 @@ func newService(t *testing.T) (*auth.Service, *authn.Verifier) {
 	t.Cleanup(pool.Close)
 	pub, key, _ := ed25519.GenerateKey(nil)
 	svc := auth.NewService(pool, auth.NewSigner(key, 15*time.Minute), 24*time.Hour)
-	return svc, authn.NewVerifier(pub)
+	return svc, authn.NewVerifier(pub, authn.Audience)
 }
 
 // newUser registers a user with a new email address, and returns it.

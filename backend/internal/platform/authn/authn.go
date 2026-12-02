@@ -26,10 +26,13 @@ import (
 )
 
 // Who issues access tokens, and who they're for. A token for another issuer
-// or audience is refused, even with a valid signature.
+// or audience is refused, even with a valid signature. Customers and staff
+// get tokens for different audiences, so a customer's token never opens a
+// staff route, and a staff member's never opens a customer's.
 const (
-	Issuer   = "payments-auth"
-	Audience = "payments-api"
+	Issuer        = "payments-auth"
+	Audience      = "payments-api" // customers
+	StaffAudience = "bank-staff"   // bank employees
 )
 
 // Errors a client sees. Both are a 401.
@@ -52,8 +55,9 @@ type Verifier struct {
 	parser *jwt.Parser
 }
 
-// NewVerifier returns a Verifier for tokens signed with key's private half.
-func NewVerifier(key ed25519.PublicKey) *Verifier {
+// NewVerifier returns a Verifier for tokens signed with key's private half,
+// and issued for audience: Audience for customers, StaffAudience for staff.
+func NewVerifier(key ed25519.PublicKey, audience string) *Verifier {
 	return &Verifier{
 		key:   key,
 		keyID: KeyID(key),
@@ -62,7 +66,7 @@ func NewVerifier(key ed25519.PublicKey) *Verifier {
 			// verifier that believes it can be tricked into accepting none.
 			jwt.WithValidMethods([]string{jwt.SigningMethodEdDSA.Alg()}),
 			jwt.WithIssuer(Issuer),
-			jwt.WithAudience(Audience),
+			jwt.WithAudience(audience),
 			jwt.WithExpirationRequired(),
 			jwt.WithIssuedAt(),
 			jwt.WithLeeway(30*time.Second), // clocks on different servers drift
@@ -70,17 +74,20 @@ func NewVerifier(key ed25519.PublicKey) *Verifier {
 	}
 }
 
-// Claims are what an access token says: the registered claims, and the
-// user's roles, when they have any.
+// Claims are what an access token says: the registered claims and, for
+// staff, their roles and their branch.
 type Claims struct {
 	jwt.RegisteredClaims
-	Roles []string `json:"roles,omitempty"`
+	Roles    []string `json:"roles,omitempty"`
+	BranchID string   `json:"branch_id,omitempty"`
 }
 
-// A User is who an access token was issued to.
+// A User is who an access token was issued to: a customer, or a member of
+// staff, depending on the Verifier's audience.
 type User struct {
-	ID    uuid.UUID
-	Roles []string // what they may do besides move their own money, like reviewer
+	ID       uuid.UUID
+	Roles    []string   // staff only: what they may do, like kyc_officer
+	BranchID *uuid.UUID // staff only: their branch; nil for head office
 }
 
 // Verify checks token's signature and claims, and returns the user it was
@@ -100,7 +107,15 @@ func (v *Verifier) Verify(token string) (User, error) {
 	if err != nil {
 		return User{}, fmt.Errorf("%w: subject %q is not a user ID", ErrInvalidToken, claims.Subject)
 	}
-	return User{ID: id, Roles: claims.Roles}, nil
+	user := User{ID: id, Roles: claims.Roles}
+	if claims.BranchID != "" {
+		branch, err := uuid.Parse(claims.BranchID)
+		if err != nil {
+			return User{}, fmt.Errorf("%w: branch %q is not an ID", ErrInvalidToken, claims.BranchID)
+		}
+		user.BranchID = &branch
+	}
+	return user, nil
 }
 
 type userKey struct{}
@@ -131,16 +146,30 @@ func (v *Verifier) Require(next http.Handler) http.Handler {
 // RequireRole is middleware, behind Require, that only lets users with role
 // through. Anyone else gets a 403.
 func RequireRole(role string) httpx.Middleware {
+	return RequireAnyRole(role)
+}
+
+// RequireAnyRole is middleware, behind Require, that only lets users with at
+// least one of roles through. Anyone else gets a 403.
+func RequireAnyRole(roles ...string) httpx.Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			user, _ := r.Context().Value(userKey{}).(User)
-			if !slices.Contains(user.Roles, role) {
-				httpx.Error(w, r, fmt.Errorf("%w: only a %s may do this", apperr.ErrForbidden, role))
+			user, _ := FromContext(r.Context())
+			if !HasAnyRole(user, roles...) {
+				httpx.Error(w, r, fmt.Errorf("%w: only a %s may do this",
+					apperr.ErrForbidden, strings.Join(roles, " or ")))
 				return
 			}
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// HasAnyRole reports whether user has at least one of roles.
+func HasAnyRole(user User, roles ...string) bool {
+	return slices.ContainsFunc(roles, func(role string) bool {
+		return slices.Contains(user.Roles, role)
+	})
 }
 
 // bearer returns the token in an Authorization value, "Bearer <token>", or "".
@@ -162,8 +191,15 @@ func withUser(ctx context.Context, user User) context.Context {
 // UserID returns the ID of the user who sent the request, as Require stored
 // it in ctx.
 func UserID(ctx context.Context) (uuid.UUID, bool) {
-	user, ok := ctx.Value(userKey{}).(User)
+	user, ok := FromContext(ctx)
 	return user.ID, ok
+}
+
+// FromContext returns the user who sent the request, with their roles and
+// branch, as Require stored them in ctx.
+func FromContext(ctx context.Context) (User, bool) {
+	user, ok := ctx.Value(userKey{}).(User)
+	return user, ok
 }
 
 // ReadPublicKey reads an Ed25519 public key from a PEM file, in the PKIX

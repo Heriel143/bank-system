@@ -150,7 +150,7 @@ func main() {
 		logger.Error("read auth public key", "err", err)
 		os.Exit(1)
 	}
-	verifier := authn.NewVerifier(pub)
+	verifier := authn.NewVerifier(pub, authn.Audience)
 	// Our certificate, and our CA's: for mTLS with our other services.
 	certs, err := mtls.Load(cfg.TLSDir)
 	if err != nil {

@@ -32,6 +32,9 @@ var version = "dev"
 func main() {
 	healthcheck := flag.Bool("healthcheck", false, "exit 0 if the service is ready: for Docker")
 	migrate := flag.Bool("migrate", false, "apply the database migrations, and exit")
+	createAdmin := flag.String("create-admin", "",
+		"create the first admin with this email, its password from AUTH_ADMIN_PASSWORD, and exit")
+	adminName := flag.String("admin-name", "Bank Administrator", "the first admin's full name, with -create-admin")
 	flag.Parse()
 	cfg, err := loadConfig(config.New(os.LookupEnv))
 	if err != nil {
@@ -92,6 +95,22 @@ func main() {
 	}
 	signer := auth.NewSigner(key, cfg.AccessTTL)
 	logger.Info("signing key loaded", "kid", authn.KeyID(signer.PublicKey()))
+	svc := auth.NewService(pool, signer, cfg.RefreshTTL)
+
+	// The first admin: nobody else can create them. Then exit.
+	if *createAdmin != "" {
+		admin, err := svc.CreateAdmin(context.Background(), *createAdmin, *adminName, os.Getenv("AUTH_ADMIN_PASSWORD"))
+		if errors.Is(err, auth.ErrStaffEmailTaken) {
+			logger.Info("admin already exists", "email", *createAdmin)
+			return
+		}
+		if err != nil {
+			logger.Error("create admin", "err", err)
+			os.Exit(1)
+		}
+		logger.Info("admin created", "staff_id", admin.ID, "email", admin.Email)
+		return
+	}
 	// Our certificate, and our CA's: for mTLS with our other services.
 	certs, err := mtls.Load(cfg.TLSDir)
 	if err != nil {
@@ -106,8 +125,9 @@ func main() {
 	mux.Handle("GET /metrics", promhttp.Handler())
 
 	// The auth API, and a JSON 404 for everything else.
-	svc := auth.NewService(pool, signer, cfg.RefreshTTL)
-	handler := auth.NewHandler(svc, authn.NewVerifier(signer.PublicKey()))
+	handler := auth.NewHandler(svc,
+		authn.NewVerifier(signer.PublicKey(), authn.Audience),
+		authn.NewVerifier(signer.PublicKey(), authn.StaffAudience))
 	handler.Register(mux)
 	// Users' email addresses, over mTLS: only the notification service may ask.
 	internal := http.NewServeMux()

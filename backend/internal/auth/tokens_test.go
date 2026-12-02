@@ -18,7 +18,7 @@ func TestAccessToken(t *testing.T) {
 	pub, key, _ := ed25519.GenerateKey(nil)
 	_, otherKey, _ := ed25519.GenerateKey(nil)
 	signer := auth.NewSigner(key, 15*time.Minute)
-	verifier := authn.NewVerifier(pub)
+	verifier := authn.NewVerifier(pub, authn.Audience)
 	user, now := uuid.New(), time.Now()
 
 	issue := func(s *auth.Signer, user uuid.UUID, at time.Time) string {

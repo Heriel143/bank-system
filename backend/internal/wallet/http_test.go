@@ -32,7 +32,7 @@ func newAPI(t *testing.T) testAPI {
 	mux := http.NewServeMux()
 	wallet.NewHandler(svc, idempotency.NewStore(pool, nil)).Register(mux)
 	pub, key, _ := ed25519.GenerateKey(nil)
-	return testAPI{authn.NewVerifier(pub).Require(mux), auth.NewSigner(key, time.Minute)}
+	return testAPI{authn.NewVerifier(pub, authn.Audience).Require(mux), auth.NewSigner(key, time.Minute)}
 }
 
 // user returns the API as a new user sees it, with their access token.

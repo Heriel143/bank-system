@@ -97,7 +97,7 @@ func main() {
 			Webhooks:  cfg.WebhookURL,
 			WalletAPI: cfg.WalletURL,
 			Wallet:    wallet,
-			Verifier:  authn.NewVerifier(pub),
+			Verifier:  authn.NewVerifier(pub, authn.Audience),
 			Redis:     rdb,
 			IPLimit:   cfg.IPLimit,
 			UserLimit: cfg.UserLimit,

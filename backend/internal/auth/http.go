@@ -39,23 +39,25 @@ func toUserResponse(u User) userResponse {
 
 // Handler serves the auth API over HTTP.
 type Handler struct {
-	svc      *Service
-	verifier *authn.Verifier
+	svc           *Service
+	verifier      *authn.Verifier // customers' access tokens
+	staffVerifier *authn.Verifier // staff access tokens
 }
 
-// NewHandler returns a Handler that serves svc. verifier checks the access
-// tokens of requests to protected routes.
-func NewHandler(svc *Service, verifier *authn.Verifier) *Handler {
-	return &Handler{svc: svc, verifier: verifier}
+// NewHandler returns a Handler that serves svc. verifier checks customers'
+// access tokens on protected routes, and staffVerifier checks staff tokens.
+func NewHandler(svc *Service, verifier, staffVerifier *authn.Verifier) *Handler {
+	return &Handler{svc: svc, verifier: verifier, staffVerifier: staffVerifier}
 }
 
-// Register adds the auth API's routes to mux.
+// Register adds the auth API's routes to mux: customers', then staff.
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("POST /v1/auth/register", httpx.HandlerFunc(h.registerUser))
 	mux.Handle("POST /v1/auth/login", httpx.HandlerFunc(h.login))
 	mux.Handle("POST /v1/auth/refresh", httpx.HandlerFunc(h.refresh))
 	mux.Handle("POST /v1/auth/logout", httpx.HandlerFunc(h.logout))
 	mux.Handle("GET /v1/auth/me", h.verifier.Require(httpx.HandlerFunc(h.me)))
+	h.registerStaff(mux)
 }
 
 // RegisterInternal adds the routes for our own services to mux. The gateway

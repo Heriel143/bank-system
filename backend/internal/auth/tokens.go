@@ -34,19 +34,37 @@ func (s *Signer) PublicKey() ed25519.PublicKey {
 	return s.key.Public().(ed25519.PublicKey)
 }
 
-// Issue returns an access token for the user, with their roles, issued at
-// now. Taking the time as an argument lets tests issue tokens that have
-// already expired.
-func (s *Signer) Issue(userID uuid.UUID, now time.Time, roles ...string) (string, error) {
-	claims := jwt.RegisteredClaims{
+// Issue returns a customer's access token, issued at now. Taking the time as
+// an argument lets tests issue tokens that have already expired.
+func (s *Signer) Issue(userID uuid.UUID, now time.Time) (string, error) {
+	return s.sign(authn.Claims{RegisteredClaims: s.registered(userID, authn.Audience, now)})
+}
+
+// IssueStaff returns a staff member's access token, for the staff audience,
+// with their roles and their branch: nil for head office.
+func (s *Signer) IssueStaff(staffID uuid.UUID, branchID *uuid.UUID, now time.Time, roles ...string) (string, error) {
+	claims := authn.Claims{RegisteredClaims: s.registered(staffID, authn.StaffAudience, now), Roles: roles}
+	if branchID != nil {
+		claims.BranchID = branchID.String()
+	}
+	return s.sign(claims)
+}
+
+// registered returns the claims every access token has.
+func (s *Signer) registered(subject uuid.UUID, audience string, now time.Time) jwt.RegisteredClaims {
+	return jwt.RegisteredClaims{
 		Issuer:    authn.Issuer,
-		Subject:   userID.String(),
-		Audience:  jwt.ClaimStrings{authn.Audience},
+		Subject:   subject.String(),
+		Audience:  jwt.ClaimStrings{audience},
 		IssuedAt:  jwt.NewNumericDate(now),
 		ExpiresAt: jwt.NewNumericDate(now.Add(s.ttl)),
 		ID:        uuid.NewString(), // unique per token, for logs and audits
 	}
-	token := jwt.NewWithClaims(jwt.SigningMethodEdDSA, authn.Claims{RegisteredClaims: claims, Roles: roles})
+}
+
+// sign signs claims with our key, and names the key in the header.
+func (s *Signer) sign(claims authn.Claims) (string, error) {
+	token := jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims)
 	token.Header["kid"] = s.keyID
 	signed, err := token.SignedString(s.key)
 	if err != nil {
