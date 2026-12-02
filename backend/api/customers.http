@@ -1,0 +1,134 @@
+# A customer joins the bank, through the gateway, and a KYC officer approves
+# them. Send staff.http first: it creates the officer, Neema, at the second
+# branch. Then send these in order. Each run needs a new email and phone.
+@baseUrl = http://localhost:8090
+@password = correct horse battery staple
+@email = amina@example.com
+@customer = {{customerLogin.response.body.access_token}}
+@officerPassword = a long passphrase for Neema
+@officer = {{officerLogin.response.body.access_token}}
+@secondBranch = b7a2c3d4-0002-4a00-8000-000000000002
+@customerId = {{profile.response.body.id}}
+
+### Amina signs up, and signs in
+POST {{baseUrl}}/v1/auth/register
+Content-Type: application/json
+
+{"email": "{{email}}", "password": "{{password}}"}
+
+###
+# @name customerLogin
+POST {{baseUrl}}/v1/auth/login
+Content-Type: application/json
+
+{"email": "{{email}}", "password": "{{password}}"}
+
+### The branches she can choose from
+GET {{baseUrl}}/v1/branches
+Authorization: Bearer {{customer}}
+
+### Her profile: a phone number as people write it, a NIDA number with dashes
+# @name profile
+POST {{baseUrl}}/v1/customers/me
+Authorization: Bearer {{customer}}
+Content-Type: application/json
+
+{
+  "first_name": "Amina",
+  "last_name": "Juma",
+  "date_of_birth": "1994-07-21",
+  "gender": "female",
+  "phone": "0754 123 456",
+  "nida_number": "19940721-12345-00001-27",
+  "region": "Arusha",
+  "district": "Arusha City",
+  "street": "Sokoine Road",
+  "occupation": "Teacher",
+  "home_branch_id": "{{secondBranch}}"
+}
+
+### Submitting without documents: kyc_documents_missing
+POST {{baseUrl}}/v1/customers/me/kyc/submit
+Authorization: Bearer {{customer}}
+
+### Her national ID
+POST {{baseUrl}}/v1/customers/me/documents
+Authorization: Bearer {{customer}}
+Content-Type: multipart/form-data; boundary=kyc
+
+--kyc
+Content-Disposition: form-data; name="type"
+
+national_id
+--kyc
+Content-Disposition: form-data; name="file"; filename="national-id.pdf"
+Content-Type: application/pdf
+
+< ./samples/national-id.pdf
+--kyc--
+
+### And a selfie
+POST {{baseUrl}}/v1/customers/me/documents
+Authorization: Bearer {{customer}}
+Content-Type: multipart/form-data; boundary=kyc
+
+--kyc
+Content-Disposition: form-data; name="type"
+
+selfie
+--kyc
+Content-Disposition: form-data; name="file"; filename="selfie.jpg"
+Content-Type: image/jpeg
+
+< ./samples/selfie.jpg
+--kyc--
+
+### Now she can submit: kyc_submitted, and an email in Mailpit
+POST {{baseUrl}}/v1/customers/me/kyc/submit
+Authorization: Bearer {{customer}}
+
+### Her own token can't see the staff side: 401
+GET {{baseUrl}}/v1/staff/customers
+Authorization: Bearer {{customer}}
+
+### Neema, the KYC officer, signs in
+# @name officerLogin
+POST {{baseUrl}}/v1/staff/auth/login
+Content-Type: application/json
+
+{"email": "neema.officer@bank.test", "password": "{{officerPassword}}"}
+
+### Her queue: customers of her branch, waiting for review
+GET {{baseUrl}}/v1/staff/customers?status=kyc_submitted
+Authorization: Bearer {{officer}}
+
+### Search by phone, as people say it
+GET {{baseUrl}}/v1/staff/customers?q=0754123456
+Authorization: Bearer {{officer}}
+
+### Everything about Amina: details, documents, decisions
+# @name view
+GET {{baseUrl}}/v1/staff/customers/{{customerId}}
+Authorization: Bearer {{officer}}
+
+### Her national ID, as the officer sees it (the view is audit-logged)
+GET {{baseUrl}}/v1/staff/customers/{{customerId}}/documents/{{view.response.body.documents[0].id}}
+Authorization: Bearer {{officer}}
+
+### Approved, with a risk rating: active, and another email
+POST {{baseUrl}}/v1/staff/customers/{{customerId}}/kyc/approve
+Authorization: Bearer {{officer}}
+Content-Type: application/json
+
+{"risk_rating": "low"}
+
+### Amina is active
+GET {{baseUrl}}/v1/customers/me
+Authorization: Bearer {{customer}}
+
+### An officer can't suspend a customer: only a branch manager or an admin can. 403
+POST {{baseUrl}}/v1/staff/customers/{{customerId}}/suspend
+Authorization: Bearer {{officer}}
+Content-Type: application/json
+
+{"reason": "Testing"}

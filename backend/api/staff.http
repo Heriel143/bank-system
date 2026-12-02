@@ -1,0 +1,87 @@
+# Staff, through the gateway. First create the admin, once:
+#   cp .env.example .env && make admin
+# Then put the admin's password from .env below, and send the requests in order.
+@baseUrl = http://localhost:8090
+@adminEmail = admin@bank.test
+@adminPassword = paste ADMIN_PASSWORD from .env here
+@admin = {{adminLogin.response.body.access_token}}
+@officerPassword = a long passphrase for Neema
+@officer = {{officerLogin.response.body.access_token}}
+# The two branches the bank opens with have fixed IDs.
+@mainBranch = b7a2c3d4-0001-4a00-8000-000000000001
+@secondBranch = b7a2c3d4-0002-4a00-8000-000000000002
+
+### The admin signs in
+# @name adminLogin
+POST {{baseUrl}}/v1/staff/auth/login
+Content-Type: application/json
+
+{"email": "{{adminEmail}}", "password": "{{adminPassword}}"}
+
+### Who am I?
+GET {{baseUrl}}/v1/staff/auth/me
+Authorization: Bearer {{admin}}
+
+### The branches
+GET {{baseUrl}}/v1/staff/branches
+Authorization: Bearer {{admin}}
+
+### Fill in the main branch's details
+PATCH {{baseUrl}}/v1/staff/branches/{{mainBranch}}
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"name": "Main Branch", "region": "Dar es Salaam", "district": "Ilala", "address": "Samora Avenue", "phone": "+255222110000", "status": "open"}
+
+### A KYC officer at the second branch: she gets a temporary password, once
+# @name newOfficer
+POST {{baseUrl}}/v1/staff/users
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"email": "neema.officer@bank.test", "full_name": "Neema Mushi", "roles": ["kyc_officer"], "branch_id": "{{secondBranch}}"}
+
+### She can't sign in with it...
+POST {{baseUrl}}/v1/staff/auth/login
+Content-Type: application/json
+
+{"email": "neema.officer@bank.test", "password": "{{newOfficer.response.body.temporary_password}}"}
+
+### ...until she changes it
+POST {{baseUrl}}/v1/staff/auth/password
+Content-Type: application/json
+
+{"email": "neema.officer@bank.test", "current_password": "{{newOfficer.response.body.temporary_password}}", "new_password": "{{officerPassword}}"}
+
+### Now she can
+# @name officerLogin
+POST {{baseUrl}}/v1/staff/auth/login
+Content-Type: application/json
+
+{"email": "neema.officer@bank.test", "password": "{{officerPassword}}"}
+
+### A teller at the main branch, and Dana, who reviews risky transfers from head office
+POST {{baseUrl}}/v1/staff/users
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"email": "juma.teller@bank.test", "full_name": "Juma Teller", "roles": ["teller"], "branch_id": "{{mainBranch}}"}
+
+###
+POST {{baseUrl}}/v1/staff/users
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"email": "dana@bank.test", "full_name": "Dana Reviewer", "roles": ["reviewer"]}
+
+### Everyone
+GET {{baseUrl}}/v1/staff/users
+Authorization: Bearer {{admin}}
+
+### An officer may not manage staff: 403
+GET {{baseUrl}}/v1/staff/users
+Authorization: Bearer {{officer}}
+
+### Customers waiting for review at her branch: see customers.http
+GET {{baseUrl}}/v1/staff/customers?status=kyc_submitted
+Authorization: Bearer {{officer}}

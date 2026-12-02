@@ -3,3 +3,7 @@ bin/
 secrets/
 # Coverage profiles, from make cover.
 cover.out
+# Local settings, from .env.example.
+.env
+# Documents uploaded to a core service run with make run-core.
+/backend/data/

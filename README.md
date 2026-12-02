@@ -24,6 +24,7 @@ Go services in one module, each with its own PostgreSQL database, talking over H
 | transfer | 8083 | Transfers as sagas, risk rules and manual review |
 | notification | 8084 | Emails from events, idempotent consumers, a dead-letter queue |
 | webhook | 8085 | Signed webhook deliveries with retries and replay |
+| core | 8086 | Branches, customer profiles, KYC documents and review, with an audit trail |
 
 Rules the code never breaks:
 - Money is an `int64` count of minor units, never a float.
@@ -42,7 +43,14 @@ docker compose --profile app up -d --build --wait # infrastructure, migrations a
 
 The mTLS certificates last a week. To renew them, run `make certs` again, then `docker compose --profile app restart`.
 
-Then send the requests in [`backend/api/`](backend/api) with the VS Code REST Client extension, starting with `gateway.http`.
+Create the first staff admin, once. Their email and password come from `backend/.env`:
+
+```bash
+cp .env.example .env
+make admin
+```
+
+Then send the requests in [`backend/api/`](backend/api) with the VS Code REST Client extension: `staff.http` (the admin creates staff), then `customers.http` (a customer onboards and a KYC officer approves them). The original payments walkthroughs start with `gateway.http`.
 
 | UI | URL |
 |---|---|

@@ -1,4 +1,4 @@
-# Our five services, from their images, are in the app profile:
+# Our seven services, from their images, are in the app profile:
 #   docker compose --profile app up -d --build --wait
 # Plain docker compose up still starts only the infrastructure.
 
@@ -193,8 +193,37 @@ services:
       <<: *transfer-env
       TRANSFER_DATABASE_URL: postgres://transfer_owner:transfer_owner@postgres:5432/transfer?sslmode=disable
 
-  # It consumes the wallet's and the transfer service's streams, which they
-  # create when they start: so it starts after them.
+  # Branches, customers and KYC. Uploaded documents live in the kycdocs
+  # volume, mounted over the image's home directory, which already belongs to
+  # the user we run as: a new volume takes that over, so we can write to it.
+  core:
+    <<: *service
+    build: {context: ., args: {SERVICE: core, VERSION: "${VERSION:-dev}"}}
+    image: payments/core
+    environment: &core-env
+      <<: *env
+      CORE_DATABASE_URL: postgres://core_app:core_app@postgres:5432/core?sslmode=disable
+      CORE_NATS_URL: nats://nats:4222
+      CORE_AUTH_PUBLIC_KEY_FILE: /run/secrets/auth_public_key
+      CORE_TLS_DIR: /run/secrets/core_tls
+      CORE_DOCS_DIR: /home/nonroot/kyc-documents
+    secrets: [auth_public_key, core_tls]
+    volumes:
+      - kycdocs:/home/nonroot
+    ports: ["8086:8086", "9096:9096"] # 9096: internal, mTLS
+    depends_on:
+      core-migrate: {condition: service_completed_successfully}
+      nats: {condition: service_healthy}
+
+  core-migrate:
+    <<: *migrate
+    image: payments/core
+    environment:
+      <<: *core-env
+      CORE_DATABASE_URL: postgres://core_owner:core_owner@postgres:5432/core?sslmode=disable
+
+  # It consumes the wallet's, the transfer service's and the core service's
+  # streams, which they create when they start: so it starts after them.
   notification:
     <<: *service
     build: {context: ., args: {SERVICE: notification, VERSION: "${VERSION:-dev}"}}
@@ -212,6 +241,7 @@ services:
       notification-migrate: {condition: service_completed_successfully}
       wallet: {condition: service_healthy}
       transfer: {condition: service_healthy}
+      core: {condition: service_healthy}
 
   notification-migrate:
     <<: *migrate
@@ -229,6 +259,7 @@ services:
       <<: *env
       GATEWAY_WALLET_ADDR: dns:///wallet:9081
       GATEWAY_AUTH_URL: http://auth:8082
+      GATEWAY_CORE_URL: http://core:8086
       GATEWAY_TRANSFER_URL: ${GATEWAY_TRANSFER_URL:-http://transfer:8083} # make chaos-up: through Toxiproxy
       GATEWAY_WEBHOOK_URL: http://webhook:8085
       GATEWAY_WALLET_URL: http://wallet:8081
@@ -279,6 +310,7 @@ services:
 
 volumes:
   pgdata:
+  kycdocs: # customers' identity documents
 
 # Mounted as files under /run/secrets, never copied into an image. make keys
 # and make certs create them.
@@ -298,3 +330,5 @@ secrets:
     file: secrets/tls/notification
   gateway_tls:
     file: secrets/tls/gateway
+  core_tls:
+    file: secrets/tls/core

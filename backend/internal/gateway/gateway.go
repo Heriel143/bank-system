@@ -18,17 +18,19 @@ import (
 
 // Config is what the gateway needs: services, token checks and limits.
 type Config struct {
-	AuthURL   *url.URL             // the auth service, over HTTP
-	Transfers *url.URL             // the transfer service, over HTTP
-	Webhooks  *url.URL             // the webhook service, over HTTP
-	WalletAPI *url.URL             // the wallet's REST API, for conversions
-	Wallet    *walletclient.Client // the wallet service, over gRPC
-	Verifier  *authn.Verifier
-	Redis     *redis.Client // the rate limiters' buckets
-	IPLimit   int           // requests per minute from one IP address, to public routes
-	UserLimit int           // requests per minute from one user
-	Origins   []string      // browser apps that may call us
-	Logger    *slog.Logger
+	AuthURL       *url.URL             // the auth service, over HTTP
+	CoreURL       *url.URL             // the core service: branches, customers, KYC
+	Transfers     *url.URL             // the transfer service, over HTTP
+	Webhooks      *url.URL             // the webhook service, over HTTP
+	WalletAPI     *url.URL             // the wallet's REST API, for conversions
+	Wallet        *walletclient.Client // the wallet service, over gRPC
+	Verifier      *authn.Verifier      // customers' access tokens
+	StaffVerifier *authn.Verifier      // staff access tokens
+	Redis         *redis.Client        // the rate limiters' buckets
+	IPLimit       int                  // requests per minute from one IP address, to public routes
+	UserLimit     int                  // requests per minute from one user
+	Origins       []string             // browser apps that may call us
+	Logger        *slog.Logger
 }
 
 // How long each service gets to answer. Auth hashes passwords, slowly.
@@ -38,7 +40,19 @@ const (
 	transferTimeout = 3 * time.Second
 	webhookTimeout  = 3 * time.Second
 	reportTimeout   = time.Minute // a year of entries
+	coreTimeout     = 5 * time.Second
+	// A 5 MiB document, from a phone on a slow connection.
+	documentTimeout = time.Minute
 )
+
+// Request bodies are small, except a customer's identity document.
+const (
+	maxBody         = 64 << 10
+	maxDocumentBody = 5<<20 + 64<<10 // the document, and the form around it
+)
+
+// uploadRoute is where customers send their documents.
+const uploadRoute = "POST /v1/customers/me/documents"
 
 // New returns the gateway's handler.
 func New(cfg Config) http.Handler {
@@ -50,6 +64,10 @@ func New(cfg Config) http.Handler {
 	}
 	private := func(d time.Duration, h http.Handler) http.Handler {
 		return httpx.Chain(h, cfg.Verifier.Require, byUser, timeout(d))
+	}
+	// Staff routes need a staff token: a customer's is refused, and the reverse.
+	staff := func(d time.Duration, h http.Handler) http.Handler {
+		return httpx.Chain(h, cfg.StaffVerifier.Require, byUser, timeout(d))
 	}
 
 	mux := http.NewServeMux()
@@ -77,6 +95,26 @@ func New(cfg Config) http.Handler {
 
 	// Webhook endpoints and their deliveries: the webhook service checks the rest.
 	mux.Handle("/v1/webhooks/", private(webhookTimeout, newProxy(cfg.Webhooks)))
+
+	// Staff sign in, and admins manage staff, at the auth service.
+	mux.Handle("POST /v1/staff/auth/login", public(authTimeout, auth))
+	mux.Handle("POST /v1/staff/auth/refresh", public(authTimeout, auth))
+	mux.Handle("POST /v1/staff/auth/logout", public(authTimeout, auth))
+	mux.Handle("POST /v1/staff/auth/password", public(authTimeout, auth))
+	mux.Handle("GET /v1/staff/auth/me", staff(authTimeout, auth))
+	mux.Handle("/v1/staff/users", staff(authTimeout, auth))
+	mux.Handle("/v1/staff/users/", staff(authTimeout, auth))
+
+	// Branches, customers and KYC, at the core service, which checks roles.
+	core := newProxy(cfg.CoreURL)
+	mux.Handle("GET /v1/branches", private(coreTimeout, core))
+	mux.Handle("/v1/customers/", private(coreTimeout, core))
+	mux.Handle(uploadRoute, slow(documentTimeout, private(documentTimeout, core)))
+	mux.Handle("/v1/staff/branches", staff(coreTimeout, core))
+	mux.Handle("/v1/staff/branches/", staff(coreTimeout, core))
+	mux.Handle("/v1/staff/customers", staff(coreTimeout, core))
+	mux.Handle("/v1/staff/customers/", staff(coreTimeout, core))
+	mux.Handle("GET /v1/staff/customers/{id}/documents/{doc}", slow(documentTimeout, staff(documentTimeout, core)))
 	mux.HandleFunc("/", httpx.NotFound)
 
 	// Observe goes first. We face the internet, so a client's trace context
@@ -89,7 +127,7 @@ func New(cfg Config) http.Handler {
 		httpx.Recover(cfg.Logger),
 		secureHeaders,
 		cors(cfg.Origins),
-		limitBody(64<<10),
+		limitBody,
 	)
 }
 
@@ -120,12 +158,30 @@ func timeout(d time.Duration) httpx.Middleware {
 	}
 }
 
-// limitBody caps request bodies at n bytes, the proxied ones too.
-func limitBody(n int64) httpx.Middleware {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			r.Body = http.MaxBytesReader(w, r.Body, n)
-			next.ServeHTTP(w, r)
-		})
-	}
+// limitBody caps request bodies, the proxied ones too: at 64 KiB, or a
+// little over 5 MiB for a document upload.
+func limitBody(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := int64(maxBody)
+		if r.Method+" "+r.URL.Path == uploadRoute {
+			n = maxDocumentBody
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, n)
+		next.ServeHTTP(w, r)
+	})
+}
+
+// slow gives one route's requests longer than the server's own read and
+// write deadlines, which are short on purpose: a document takes a while to
+// send from a phone, or to download.
+func slow(d time.Duration, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rc := http.NewResponseController(w)
+		deadline := time.Now().Add(d)
+		// Only fails for writers that can't set deadlines, like a test's
+		// recorder: the server's own deadlines still hold then.
+		_ = rc.SetReadDeadline(deadline)
+		_ = rc.SetWriteDeadline(deadline.Add(5 * time.Second))
+		next.ServeHTTP(w, r)
+	})
 }

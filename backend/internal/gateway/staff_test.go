@@ -1,0 +1,113 @@
+package gateway_test
+
+import (
+	"bytes"
+	"crypto/ed25519"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"testing"
+	"time"
+
+	"github.com/Heriel143/bank-system/backend/internal/auth"
+	"github.com/Heriel143/bank-system/backend/internal/gateway"
+	"github.com/Heriel143/bank-system/backend/internal/platform/authn"
+	"github.com/google/uuid"
+)
+
+// upstream is a fake service that says who it is, and how much body it got.
+func upstream(t *testing.T, name string) *url.URL {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n, _ := io.Copy(io.Discard, r.Body)
+		w.Header().Set("Served-By", name)
+		w.Header().Set("Body-Bytes", string(rune('0'+min(n>>20, 9)))) // MiB, roughly
+	}))
+	t.Cleanup(srv.Close)
+	u, _ := url.Parse(srv.URL)
+	return u
+}
+
+// Each new route reaches the right service, behind the right kind of token.
+func TestStaffAndCoreRoutes(t *testing.T) {
+	t.Parallel()
+	pub, key, _ := ed25519.GenerateKey(nil)
+	signer := auth.NewSigner(key, time.Minute)
+	gw := gateway.New(gateway.Config{
+		AuthURL:       upstream(t, "auth"),
+		CoreURL:       upstream(t, "core"),
+		Verifier:      authn.NewVerifier(pub, authn.Audience),
+		StaffVerifier: authn.NewVerifier(pub, authn.StaffAudience),
+		Redis:         testRedis(t),
+		IPLimit:       100,
+		UserLimit:     100,
+		Logger:        slog.New(slog.DiscardHandler),
+	})
+	customer, _ := signer.Issue(uuid.New(), time.Now())
+	staff, _ := signer.IssueStaff(uuid.New(), nil, time.Now(), authn.RoleAdmin)
+	tokens := map[string]string{"none": "", "customer": customer, "staff": staff}
+
+	tests := []struct {
+		who, method, path string
+		want              string // the service that answers, or the status
+	}{
+		{"none", "POST", "/v1/staff/auth/login", "auth"},
+		{"none", "POST", "/v1/staff/auth/password", "auth"},
+		{"none", "GET", "/v1/staff/auth/me", "401"},
+		{"staff", "GET", "/v1/staff/auth/me", "auth"},
+		{"customer", "GET", "/v1/staff/users", "401"},
+		{"staff", "GET", "/v1/staff/users", "auth"},
+		{"staff", "PATCH", "/v1/staff/users/" + uuid.NewString(), "auth"},
+		{"customer", "GET", "/v1/branches", "core"},
+		{"staff", "GET", "/v1/branches", "401"},
+		{"customer", "POST", "/v1/customers/me", "core"},
+		{"staff", "GET", "/v1/customers/me", "401"},
+		{"customer", "GET", "/v1/staff/customers", "401"},
+		{"staff", "GET", "/v1/staff/customers", "core"},
+		{"staff", "GET", "/v1/staff/customers/" + uuid.NewString() + "/documents/" + uuid.NewString(), "core"},
+		{"staff", "POST", "/v1/staff/branches", "core"},
+		{"customer", "PATCH", "/v1/staff/branches/" + uuid.NewString(), "401"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.who+" "+tt.method+" "+tt.path, func(t *testing.T) {
+			r := httptest.NewRequest(tt.method, tt.path, nil)
+			if token := tokens[tt.who]; token != "" {
+				r.Header.Set("Authorization", "Bearer "+token)
+			}
+			w := httptest.NewRecorder()
+			gw.ServeHTTP(w, r)
+			got := w.Header().Get("Served-By")
+			if got == "" {
+				got = http.StatusText(w.Code)
+				if w.Code == http.StatusUnauthorized {
+					got = "401"
+				}
+			}
+			if got != tt.want {
+				t.Errorf("got %s (%d), want %s", got, w.Code, tt.want)
+			}
+		})
+	}
+
+	// Only the upload route takes a document-sized body.
+	big := bytes.Repeat([]byte("x"), 3<<20)
+	for path, want := range map[string]int{
+		"/v1/customers/me/documents": http.StatusOK,
+		"/v1/customers/me":           http.StatusRequestEntityTooLarge,
+	} {
+		r := httptest.NewRequest("POST", path, bytes.NewReader(big))
+		r.Header.Set("Authorization", "Bearer "+customer)
+		w := httptest.NewRecorder()
+		gw.ServeHTTP(w, r)
+		// The proxy reports a body cut short as a bad gateway or a 413,
+		// depending on when it noticed; either way, core never got it all.
+		if want == http.StatusOK && (w.Code != http.StatusOK || w.Header().Get("Body-Bytes") != "3") {
+			t.Errorf("POST %s with 3 MiB: %d, %s MiB arrived", path, w.Code, w.Header().Get("Body-Bytes"))
+		}
+		if want != http.StatusOK && w.Code == http.StatusOK && w.Header().Get("Body-Bytes") == "3" {
+			t.Errorf("POST %s with 3 MiB: all of it arrived", path)
+		}
+	}
+}

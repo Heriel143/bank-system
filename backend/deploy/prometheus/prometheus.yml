@@ -18,3 +18,5 @@ scrape_configs:
         labels: {service: notification}
       - targets: ["host.docker.internal:8085"]
         labels: {service: webhook}
+      - targets: ["host.docker.internal:8086"]
+        labels: {service: core}

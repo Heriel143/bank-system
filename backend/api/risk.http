@@ -7,8 +7,9 @@
 @alicesWallet = {{aliceWallet.response.body.id}}
 @bobsWallet = {{bobWallet.response.body.id}}
 # The review API is on the transfer service's internal port, 9083, over mTLS:
-# our ops tools call it with their certificate, for a reviewer who signed in.
-# REST Client can't show a certificate, so reviews are sent with curl.
+# our ops tools call it with their certificate, for a member of staff with the
+# reviewer role, signed in through /v1/staff/auth (see staff.http). REST
+# Client can't show a certificate, so reviews are sent with curl.
 
 ### Alice signs up
 POST {{baseUrl}}/v1/auth/register
@@ -109,11 +110,8 @@ Content-Type: application/json
 
 {"note": "Called Alice: she's buying Bob's car."}
 
-### Dana signs up: she reviews transfers
-POST {{baseUrl}}/v1/auth/register
-Content-Type: application/json
-
-{"email": "dana@example.com", "password": "{{password}}"}
+# Dana reviews transfers. She's staff, not a customer: an admin creates her,
+# with the reviewer role, in staff.http.
 
 ### Alice pays Bob twelve hundred dollars
 # @name big2

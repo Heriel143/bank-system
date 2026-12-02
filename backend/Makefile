@@ -131,13 +131,29 @@ run-gateway:
 	@go build -ldflags "-X main.version=$(VERSION)" -o bin/gateway ./cmd/gateway
 	@GATEWAY_AUTH_PUBLIC_KEY_FILE=secrets/auth_ed25519.pub.pem ./bin/gateway $(ARGS)
 
-.PHONY: run-webhook
+.PHONY: run-webhook run-core admin
 
 # Webhooks, on port 8085: our users' servers hear about their transfers.
 run-webhook:
 	@go build -ldflags "-X main.version=$(VERSION)" -o bin/webhook ./cmd/webhook
 	@WEBHOOK_DATABASE_URL="postgres://payments:payments@localhost:5433/webhook?sslmode=disable" \
 		WEBHOOK_AUTH_PUBLIC_KEY_FILE=secrets/auth_ed25519.pub.pem ./bin/webhook $(ARGS)
+
+# Branches, customers and KYC, on port 8086. Documents go in data/, next to us.
+run-core:
+	@go build -ldflags "-X main.version=$(VERSION)" -o bin/core ./cmd/core
+	@CORE_DATABASE_URL="postgres://payments:payments@localhost:5433/core?sslmode=disable" \
+		CORE_AUTH_PUBLIC_KEY_FILE=secrets/auth_ed25519.pub.pem ./bin/core $(ARGS)
+
+# The first admin, who creates every other member of staff. The email and
+# password come from .env: cp .env.example .env. Run it once the services are
+# up; running it again changes nothing.
+-include .env
+ADMIN_EMAIL ?= admin@bank.test
+admin:
+	@test -n "$(ADMIN_PASSWORD)" || (echo "set ADMIN_PASSWORD in .env: cp .env.example .env" && exit 1)
+	@AUTH_ADMIN_PASSWORD="$(ADMIN_PASSWORD)" docker compose run --rm --no-deps \
+		-e AUTH_ADMIN_PASSWORD auth -create-admin "$(ADMIN_EMAIL)"
 
 # A new Ed25519 key pair for signing access tokens, readable only by you. The
 # auth service gets the private key, every other service the public one.
@@ -153,7 +169,7 @@ keys:
 # and restart the services.
 .PHONY: certs
 certs:
-	@go run ./cmd/devca -dir secrets/tls gateway wallet auth transfer notification ops
+	@go run ./cmd/devca -dir secrets/tls gateway wallet auth transfer notification core ops
 
 # Kubernetes, on this machine. Create, then apply: the same line creates an
 # object the first time, and updates it every time after.
