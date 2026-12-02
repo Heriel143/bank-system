@@ -2,12 +2,12 @@ package wallet
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"regexp"
-	"strconv"
 	"time"
+
+	"github.com/Heriel143/bank-system/backend/internal/platform/page"
 
 	"github.com/Heriel143/bank-system/backend/internal/platform/apperr"
 	"github.com/google/uuid"
@@ -259,7 +259,7 @@ func (s *Service) Entries(ctx context.Context, walletID uuid.UUID, cursor string
 	if limit < 1 || limit > MaxPageSize {
 		v.Add("limit", fmt.Sprintf("must be between 1 and %d", MaxPageSize))
 	}
-	before, err := decodeCursor(cursor)
+	before, err := page.Decode(cursor)
 	if err != nil {
 		v.Add("cursor", "invalid cursor")
 	}
@@ -276,34 +276,10 @@ func (s *Service) Entries(ctx context.Context, walletID uuid.UUID, cursor string
 	if err != nil {
 		return EntryPage{}, err
 	}
-	page := EntryPage{Entries: entries}
+	result := EntryPage{Entries: entries}
 	if len(entries) > limit {
-		page.Entries = entries[:limit]
-		page.NextCursor = encodeCursor(entries[limit-1].ID)
+		result.Entries = entries[:limit]
+		result.NextCursor = page.Encode(entries[limit-1].ID)
 	}
-	return page, nil
-}
-
-// A cursor is the ID of the last entry on the previous page, encoded so it's
-// opaque: clients pass it back but never build one, so we can change what's
-// inside without breaking them.
-func encodeCursor(id int64) string {
-	return base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(id, 10)))
-}
-
-func decodeCursor(cursor string) (int64, error) {
-	if cursor == "" {
-		return 0, nil // the first page
-	}
-	b, err := base64.RawURLEncoding.DecodeString(cursor)
-	if err != nil {
-		return 0, err
-	}
-	id, err := strconv.ParseInt(string(b), 10, 64)
-	// Only the one cursor we'd write for an ID: base64 has more than one
-	// spelling for the same bytes, and ParseInt takes a +, or leading zeros.
-	if err != nil || id <= 0 || encodeCursor(id) != cursor {
-		return 0, errors.New("invalid cursor")
-	}
-	return id, nil
+	return result, nil
 }

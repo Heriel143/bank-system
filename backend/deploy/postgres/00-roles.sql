@@ -12,3 +12,5 @@ CREATE ROLE notification_owner LOGIN PASSWORD 'notification_owner';
 CREATE ROLE notification_app LOGIN PASSWORD 'notification_app';
 CREATE ROLE webhook_owner LOGIN PASSWORD 'webhook_owner';
 CREATE ROLE webhook_app LOGIN PASSWORD 'webhook_app';
+CREATE ROLE core_owner LOGIN PASSWORD 'core_owner';
+CREATE ROLE core_app LOGIN PASSWORD 'core_app';

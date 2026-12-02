@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Heriel143/bank-system/backend/db"
+	"github.com/Heriel143/bank-system/backend/internal/core/coreevents"
 	"github.com/Heriel143/bank-system/backend/internal/notification"
 	"github.com/Heriel143/bank-system/backend/internal/platform/config"
 	"github.com/Heriel143/bank-system/backend/internal/platform/health"
@@ -162,6 +163,7 @@ func main() {
 	for stream, subject := range map[string]string{
 		transferevents.Stream: "transfer.events.>",
 		walletevents.Stream:   walletevents.Subject(walletevents.TransferCompleted),
+		coreevents.Stream:     "core.events.customer.>",
 	} {
 		cc, err := notifier.Consume(ctx, js, stream, subject)
 		if err != nil {

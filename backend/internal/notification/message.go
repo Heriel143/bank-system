@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/Heriel143/bank-system/backend/internal/core/coreevents"
 	"github.com/Heriel143/bank-system/backend/internal/platform/events"
 	"github.com/Heriel143/bank-system/backend/internal/transfer/transferevents"
 	"github.com/Heriel143/bank-system/backend/internal/wallet/walletevents"
@@ -64,10 +65,39 @@ func compose(evt events.Event) (Message, bool, error) {
 		m.UserID = t.To.OwnerID
 		m.Subject = "You received " + money(t.Amount, t.To.Currency)
 		m.Body = "It's in your wallet, ready to spend."
+	case coreevents.KYCSubmitted, coreevents.KYCApproved, coreevents.KYCRejected, coreevents.KYCMoreInfo:
+		var c coreevents.Customer
+		if err := json.Unmarshal(evt.Data, &c); err != nil {
+			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
+		}
+		m.UserID = c.UserID
+		m.Subject, m.Body = kycMessage(evt.Type, c)
 	default:
 		return m, false, nil
 	}
 	return m, true, nil
+}
+
+// kycMessage tells a customer where their KYC review stands.
+func kycMessage(typ string, c coreevents.Customer) (subject, body string) {
+	hello := "Hello " + c.FirstName + ",\n\n"
+	sign := "\n\nYour customer number is " + c.CustomerNumber + "."
+	switch typ {
+	case coreevents.KYCSubmitted:
+		return "We received your documents",
+			hello + "Thank you. Our team is checking your details, and we'll email you when it's done." + sign
+	case coreevents.KYCApproved:
+		return "Welcome to the bank: your account is ready",
+			hello + "Your identity is confirmed. You can now open accounts in the app." + sign
+	case coreevents.KYCMoreInfo:
+		return "We need a little more from you",
+			hello + "Our team needs more before we can confirm your identity: " + c.Reason +
+				"\n\nPlease update your details in the app, and submit again." + sign
+	default: // rejected
+		return "We couldn't confirm your identity",
+			hello + "We couldn't approve your application. Reason: " + c.Reason +
+				"\n\nYou can correct your details in the app and submit again, or visit your branch." + sign
+	}
 }
 
 // money formats minor units for people: 1500 USD is 15.00 USD. The yen has no

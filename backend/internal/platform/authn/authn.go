@@ -35,6 +35,20 @@ const (
 	StaffAudience = "bank-staff"   // bank employees
 )
 
+// Staff roles: what a bank employee may do. The auth service's staff table
+// holds the same list in a check constraint.
+const (
+	RoleAdmin         = "admin"          // manages staff and branches
+	RoleBranchManager = "branch_manager" // runs a branch: suspends and reactivates customers
+	RoleTeller        = "teller"         // cash in, cash out
+	RoleKYCOfficer    = "kyc_officer"    // reviews customers' identity documents
+	RoleLoanOfficer   = "loan_officer"   // loans, from Phase 4
+	RoleReviewer      = "reviewer"       // reviews risky transfers
+)
+
+// StaffRoles lists every staff role.
+var StaffRoles = []string{RoleAdmin, RoleBranchManager, RoleTeller, RoleKYCOfficer, RoleLoanOfficer, RoleReviewer}
+
 // Errors a client sees. Both are a 401.
 var (
 	ErrMissingToken = fmt.Errorf("%w: missing bearer token", apperr.ErrUnauthenticated)

@@ -15,24 +15,24 @@ import (
 	"github.com/Heriel143/bank-system/backend/internal/auth/authdb"
 	"github.com/Heriel143/bank-system/backend/internal/platform/apperr"
 	"github.com/Heriel143/bank-system/backend/internal/platform/audit"
+	"github.com/Heriel143/bank-system/backend/internal/platform/authn"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Staff roles: what a bank employee may do. The staff table's check
-// constraint holds the same list.
+// Staff roles, named where every service can read them.
 const (
-	RoleAdmin         = "admin"          // manages staff and branches
-	RoleBranchManager = "branch_manager" // runs a branch: suspends customers, approves tellers' work
-	RoleTeller        = "teller"         // cash in, cash out
-	RoleKYCOfficer    = "kyc_officer"    // reviews customers' identity documents
-	RoleLoanOfficer   = "loan_officer"   // loans, from Phase 4
-	RoleReviewer      = "reviewer"       // reviews risky transfers
+	RoleAdmin         = authn.RoleAdmin
+	RoleBranchManager = authn.RoleBranchManager
+	RoleTeller        = authn.RoleTeller
+	RoleKYCOfficer    = authn.RoleKYCOfficer
+	RoleLoanOfficer   = authn.RoleLoanOfficer
+	RoleReviewer      = authn.RoleReviewer
 )
 
 // StaffRoles lists every staff role.
-var StaffRoles = []string{RoleAdmin, RoleBranchManager, RoleTeller, RoleKYCOfficer, RoleLoanOfficer, RoleReviewer}
+var StaffRoles = authn.StaffRoles
 
 // A staff member's status.
 const (
