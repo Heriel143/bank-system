@@ -1,6 +1,6 @@
 # Transfers through the gateway. The first seven requests set up Alice and
 # Bob, once; then Alice pays Bob, and we follow the transfer.
-@baseUrl = http://localhost:8080
+@baseUrl = http://localhost:8090
 @password = correct horse battery staple
 @token = {{login.response.body.access_token}}
 @walletId = {{wallet.response.body.id}}

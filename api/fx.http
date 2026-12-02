@@ -1,6 +1,6 @@
 # Currency conversion, through the gateway: Alice holds dollars, and buys
 # euros. Send the requests in order, on a fresh database.
-@baseUrl = http://localhost:8080
+@baseUrl = http://localhost:8090
 @password = correct horse battery staple
 @token = {{login.response.body.access_token}}
 @dollars = {{usd.response.body.id}}

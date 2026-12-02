@@ -4,7 +4,7 @@
 import http from 'k6/http';
 import { check, fail } from 'k6';
 
-const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
+const BASE_URL = __ENV.BASE_URL || 'http://localhost:8090';
 // The gateway allows a user 120 requests a minute: at 40 transfers a
 // second, 50 users send about 50 each.
 const USERS = 50;

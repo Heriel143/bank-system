@@ -1,6 +1,6 @@
 # Risk checks, through the gateway. Send the requests in order, on a fresh
 # database: Alice and Bob sign up, and Alice deposits five thousand dollars.
-@baseUrl = http://localhost:8080
+@baseUrl = http://localhost:8090
 @password = correct horse battery staple
 @alice = {{aliceLogin.response.body.access_token}}
 @bob = {{bobLogin.response.body.access_token}}

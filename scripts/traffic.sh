@@ -3,7 +3,7 @@
 # something to show: a new user checks their balance twice a second, just
 # under the gateway's limit. Episode 15 load-tests properly, with k6.
 set -eu
-api=http://localhost:8080
+api=http://localhost:8090
 user="{\"email\": \"load-$(date +%s)@example.com\", \"password\": \"a load test password\"}"
 curl -sf "$api/v1/auth/register" -d "$user" >/dev/null
 token=$(curl -sf "$api/v1/auth/login" -d "$user" | jq -r .access_token)

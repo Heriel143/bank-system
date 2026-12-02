@@ -1,6 +1,6 @@
 # Webhooks, through the gateway. Run transfers.http first: Alice needs a
 # wallet, and someone to pay. The receiver: go run ./cmd/webhook-receiver
-@baseUrl = http://localhost:8080
+@baseUrl = http://localhost:8090
 @token = {{login.response.body.access_token}}
 @endpointId = {{endpoint.response.body.id}}
 

@@ -35,7 +35,7 @@ services:
       POSTGRES_PASSWORD: payments
       POSTGRES_DB: payments
     ports:
-      - "5432:5432"
+      - "5433:5432" # 5433 on the host: the system PostgreSQL already uses 5432
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./deploy/postgres:/docker-entrypoint-initdb.d:ro
@@ -232,7 +232,7 @@ services:
       GATEWAY_IP_LIMIT: ${GATEWAY_IP_LIMIT:-20}
       GATEWAY_TLS_DIR: /run/secrets/gateway_tls
     secrets: [auth_public_key, gateway_tls]
-    ports: ["8080:8080", "9080:9080", "9088:9088"] # 9088: internal, mTLS
+    ports: ["8090:8080", "9080:9080", "9088:9088"] # 9088: internal, mTLS; 8090 on the host: open-webui already uses 8080
 
   # Webhooks. It consumes the transfer service's stream, so it starts after it.
   webhook:

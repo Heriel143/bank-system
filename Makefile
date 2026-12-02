@@ -1,6 +1,6 @@
 # Database migrations. Pick another service with SERVICE=auth, for example.
 SERVICE ?= wallet
-DB_URL  ?= postgres://payments:payments@localhost:5432/$(SERVICE)?sslmode=disable
+DB_URL  ?= postgres://payments:payments@localhost:5433/$(SERVICE)?sslmode=disable
 MIGRATE := migrate -path db/$(SERVICE)/migrations -database "$(DB_URL)"
 
 .PHONY: migrate-up migrate-down migrate-version migrate-new
@@ -54,7 +54,7 @@ cover:
 # k6 runs from its official image: there's nothing to install.
 loadtest:
 	@docker run --rm -t --add-host=host.docker.internal:host-gateway -v ./loadtest:/loadtest \
-		-e BASE_URL=http://host.docker.internal:8080 \
+		-e BASE_URL=http://host.docker.internal:8090 \
 		grafana/k6:2.4.0 run /loadtest/transfers.js
 
 # The whole system, from images, set up for a load test: k6 signs up fifty
@@ -86,15 +86,15 @@ run-wallet:
 
 run-auth:
 	@go build -ldflags "-X main.version=$(VERSION)" -o bin/auth ./cmd/auth
-	@AUTH_DATABASE_URL="postgres://payments:payments@localhost:5432/auth?sslmode=disable" \
+	@AUTH_DATABASE_URL="postgres://payments:payments@localhost:5433/auth?sslmode=disable" \
 		AUTH_PRIVATE_KEY_FILE=secrets/auth_ed25519.pem ./bin/auth $(ARGS)
 
 run-transfer:
 	@go build -ldflags "-X main.version=$(VERSION)" -o bin/transfer ./cmd/transfer
-	@TRANSFER_DATABASE_URL="postgres://payments:payments@localhost:5432/transfer?sslmode=disable" \
+	@TRANSFER_DATABASE_URL="postgres://payments:payments@localhost:5433/transfer?sslmode=disable" \
 		TRANSFER_AUTH_PUBLIC_KEY_FILE=secrets/auth_ed25519.pub.pem ./bin/transfer $(ARGS)
 
-NOTIFICATION_DB_URL := postgres://payments:payments@localhost:5432/notification?sslmode=disable
+NOTIFICATION_DB_URL := postgres://payments:payments@localhost:5433/notification?sslmode=disable
 
 run-notification:
 	@go build -ldflags "-X main.version=$(VERSION)" -o bin/notification ./cmd/notification
@@ -136,7 +136,7 @@ run-gateway:
 # Webhooks, on port 8085: our users' servers hear about their transfers.
 run-webhook:
 	@go build -ldflags "-X main.version=$(VERSION)" -o bin/webhook ./cmd/webhook
-	@WEBHOOK_DATABASE_URL="postgres://payments:payments@localhost:5432/webhook?sslmode=disable" \
+	@WEBHOOK_DATABASE_URL="postgres://payments:payments@localhost:5433/webhook?sslmode=disable" \
 		WEBHOOK_AUTH_PUBLIC_KEY_FILE=secrets/auth_ed25519.pub.pem ./bin/webhook $(ARGS)
 
 # A new Ed25519 key pair for signing access tokens, readable only by you. The

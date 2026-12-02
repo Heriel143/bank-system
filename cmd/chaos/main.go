@@ -24,15 +24,15 @@ import (
 
 // Where everything is, in docker-compose.yml: a test tool's defaults.
 const (
-	walletDB   = "postgres://payments:payments@localhost:5432/wallet?sslmode=disable"
-	transferDB = "postgres://payments:payments@localhost:5432/transfer?sslmode=disable"
+	walletDB   = "postgres://payments:payments@localhost:5433/wallet?sslmode=disable"
+	transferDB = "postgres://payments:payments@localhost:5433/transfer?sslmode=disable"
 )
 
 // deposit is what each customer starts with: $50, in cents.
 const deposit = 5000
 
 func main() {
-	gateway := flag.String("gateway", "http://localhost:8080", "the API")
+	gateway := flag.String("gateway", "http://localhost:8090", "the API")
 	customers := flag.Int("customers", 20, "how many customers send each other money")
 	rate := flag.Int("rate", 20, "transfers a second")
 	duration := flag.Duration("duration", time.Minute, "how long to send transfers for")
