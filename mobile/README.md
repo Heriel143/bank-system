@@ -27,15 +27,17 @@ customer with a funded account.
 
 Then, from `mobile/`, pick a target.
 
-**Web** (no extra tools needed). The gateway's CORS allows only
-`http://localhost:5173` (`GATEWAY_CORS_ORIGINS` in
-`backend/cmd/gateway/config.go`), so serve the app on that port:
+**Web** (no extra tools needed). The gateway's CORS allows the staff portal
+on `http://localhost:5173` and this app on `http://localhost:5174`
+(`GATEWAY_CORS_ORIGINS` in `backend/cmd/gateway/config.go`; the 5174 default
+comes with the staff portal's branch, `claude/phase-2b-staff-web-9a0e8e`).
+Serve the app on 5174:
 
 ```bash
-flutter run -d web-server --web-port 5173 --web-hostname localhost
+flutter run -d web-server --web-port 5174 --web-hostname localhost
 ```
 
-and open <http://localhost:5173>. On the web, Camera and Gallery both open the
+and open <http://localhost:5174>. On the web, Camera and Gallery both open the
 browser's file picker.
 
 **Linux desktop** needs clang, CMake, Ninja, GTK 3 and libsecret (for the
