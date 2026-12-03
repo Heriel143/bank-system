@@ -163,7 +163,7 @@ func main() {
 	for stream, subject := range map[string]string{
 		transferevents.Stream: "transfer.events.>",
 		walletevents.Stream:   walletevents.Subject(walletevents.TransferCompleted),
-		coreevents.Stream:     "core.events.customer.>",
+		coreevents.Stream:     "core.events.>",
 	} {
 		cc, err := notifier.Consume(ctx, js, stream, subject)
 		if err != nil {

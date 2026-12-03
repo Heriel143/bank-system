@@ -19,6 +19,10 @@ const (
 	KYCApproved  = "core.customer.kyc_approved.v1"  // the customer is active
 	KYCRejected  = "core.customer.kyc_rejected.v1"  // not approved, with a reason
 	KYCMoreInfo  = "core.customer.kyc_more_info.v1" // the officer needs something else
+
+	AccountOpened = "core.account.opened.v1" // a customer has a new account
+	CashDeposited = "core.cash.deposited.v1" // cash went into an account at a till
+	CashWithdrawn = "core.cash.withdrawn.v1" // cash came out of an account at a till
 )
 
 // Subject is the subject events of type t are published on, like
@@ -52,4 +56,23 @@ type Customer struct {
 	FirstName      string    `json:"first_name"`
 	Status         string    `json:"status"`
 	Reason         string    `json:"reason,omitempty"` // the officer's, for a rejection or a request
+}
+
+// Account is the data of an account.opened event.
+type Account struct {
+	ID          uuid.UUID `json:"id"`
+	Number      string    `json:"number"`
+	CustomerID  uuid.UUID `json:"customer_id"`
+	UserID      uuid.UUID `json:"user_id"` // the auth service's user, for their email
+	FirstName   string    `json:"first_name"`
+	ProductName string    `json:"product_name"`
+	Currency    string    `json:"currency"`
+}
+
+// Cash is the data of a cash.deposited or cash.withdrawn event.
+type Cash struct {
+	TransactionID uuid.UUID `json:"transaction_id"`
+	Account       Account   `json:"account"`
+	Amount        int64     `json:"amount"` // minor units of the account's currency
+	BranchName    string    `json:"branch_name"`
 }

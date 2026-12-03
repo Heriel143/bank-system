@@ -30,8 +30,10 @@ import (
 	"github.com/Heriel143/bank-system/backend/internal/platform/outbox"
 	"github.com/Heriel143/bank-system/backend/internal/platform/postgres"
 	"github.com/Heriel143/bank-system/backend/internal/platform/telemetry"
+	"github.com/Heriel143/bank-system/backend/internal/wallet/walletclient"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"google.golang.org/grpc/credentials"
 )
 
 // version is stamped at build time: go build -ldflags "-X main.version=v1.2.3".
@@ -126,6 +128,12 @@ func main() {
 		logger.Error("load certificates", "err", err)
 		os.Exit(1)
 	}
+	// The ledger, in the wallet service, over mTLS: every account's money.
+	wallet, err := walletclient.New(cfg.WalletAddr, credentials.NewTLS(certs.Client("wallet")), 5*time.Second)
+	if err != nil {
+		logger.Error("wallet client", "err", err)
+		os.Exit(1)
+	}
 
 	// Ready with its database. NATS isn't checked: events wait in the outbox.
 	probes := health.New(logger, map[string]health.Check{"postgres": pool.Ping})
@@ -133,7 +141,7 @@ func main() {
 	probes.Register(mux)
 	mux.Handle("GET /metrics", promhttp.Handler())
 
-	svc := core.NewService(pool, docs)
+	svc := core.NewService(pool, docs, core.NewGRPCLedger(wallet))
 	api := http.NewServeMux()
 	core.NewHandler(svc,
 		authn.NewVerifier(pub, authn.Audience),
@@ -164,6 +172,24 @@ func main() {
 	relayCtx, stopRelay := context.WithCancel(context.Background())
 	var relay sync.WaitGroup
 	relay.Go(func() { outbox.NewRelay(pool, js, logger).Run(relayCtx) })
+	// Cash postings left unfinished, by a crash or a ledger out of reach,
+	// are retried: under their own keys, so the ledger posts each once.
+	relay.Go(func() {
+		tick := time.NewTicker(15 * time.Second)
+		defer tick.Stop()
+		for {
+			select {
+			case <-relayCtx.Done():
+				return
+			case <-tick.C:
+				if n, err := svc.RetryPostings(relayCtx); err != nil {
+					logger.Warn("retry cash postings", "finished", n, "err", err)
+				} else if n > 0 {
+					logger.Info("cash postings finished on retry", "finished", n)
+				}
+			}
+		}
+	})
 
 	go func() {
 		logger.Info("core service listening", "addr", srv.Addr)
@@ -199,6 +225,7 @@ func main() {
 	logger.Info("outbox relay stopped")
 
 	nc.Close()
+	wallet.Close()
 	pool.Close()
 	logger.Info("nats and database pool closed")
 	if err := stopTracing(shutdownCtx); err != nil {

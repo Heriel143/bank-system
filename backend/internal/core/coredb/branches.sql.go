@@ -14,7 +14,7 @@ import (
 const createBranch = `-- name: CreateBranch :one
 INSERT INTO branches (code, name, region, district, address, phone)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, code, name, region, district, address, phone, status, created_at, updated_at
+RETURNING id, code, name, region, district, address, phone, status, created_at, updated_at, number
 `
 
 type CreateBranchParams struct {
@@ -47,12 +47,13 @@ func (q *Queries) CreateBranch(ctx context.Context, arg CreateBranchParams) (Bra
 		&i.Status,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Number,
 	)
 	return i, err
 }
 
 const getBranch = `-- name: GetBranch :one
-SELECT id, code, name, region, district, address, phone, status, created_at, updated_at FROM branches
+SELECT id, code, name, region, district, address, phone, status, created_at, updated_at, number FROM branches
 WHERE id = $1
 `
 
@@ -70,12 +71,13 @@ func (q *Queries) GetBranch(ctx context.Context, id uuid.UUID) (Branch, error) {
 		&i.Status,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Number,
 	)
 	return i, err
 }
 
 const getBranchForUpdate = `-- name: GetBranchForUpdate :one
-SELECT id, code, name, region, district, address, phone, status, created_at, updated_at FROM branches
+SELECT id, code, name, region, district, address, phone, status, created_at, updated_at, number FROM branches
 WHERE id = $1
 FOR UPDATE
 `
@@ -94,12 +96,13 @@ func (q *Queries) GetBranchForUpdate(ctx context.Context, id uuid.UUID) (Branch,
 		&i.Status,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Number,
 	)
 	return i, err
 }
 
 const listBranches = `-- name: ListBranches :many
-SELECT id, code, name, region, district, address, phone, status, created_at, updated_at FROM branches
+SELECT id, code, name, region, district, address, phone, status, created_at, updated_at, number FROM branches
 ORDER BY code
 `
 
@@ -123,6 +126,7 @@ func (q *Queries) ListBranches(ctx context.Context) ([]Branch, error) {
 			&i.Status,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Number,
 		); err != nil {
 			return nil, err
 		}
@@ -135,7 +139,7 @@ func (q *Queries) ListBranches(ctx context.Context) ([]Branch, error) {
 }
 
 const listOpenBranches = `-- name: ListOpenBranches :many
-SELECT id, code, name, region, district, address, phone, status, created_at, updated_at FROM branches
+SELECT id, code, name, region, district, address, phone, status, created_at, updated_at, number FROM branches
 WHERE status = 'open'
 ORDER BY code
 `
@@ -160,6 +164,7 @@ func (q *Queries) ListOpenBranches(ctx context.Context) ([]Branch, error) {
 			&i.Status,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Number,
 		); err != nil {
 			return nil, err
 		}
@@ -175,7 +180,7 @@ const updateBranch = `-- name: UpdateBranch :one
 UPDATE branches
 SET name = $2, region = $3, district = $4, address = $5, phone = $6, status = $7, updated_at = now()
 WHERE id = $1
-RETURNING id, code, name, region, district, address, phone, status, created_at, updated_at
+RETURNING id, code, name, region, district, address, phone, status, created_at, updated_at, number
 `
 
 type UpdateBranchParams struct {
@@ -210,6 +215,7 @@ func (q *Queries) UpdateBranch(ctx context.Context, arg UpdateBranchParams) (Bra
 		&i.Status,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Number,
 	)
 	return i, err
 }

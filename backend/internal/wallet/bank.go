@@ -30,8 +30,8 @@ const (
 
 // Errors the ledger API's callers see.
 var (
-	ErrUnbalanced    = apperr.NewRule("unbalanced", "a transaction's debits and credits must be equal in each currency")
-	ErrKeyReused     = fmt.Errorf("%w: this idempotency key was used for a different transaction", apperr.ErrConflict)
+	ErrUnbalanced = apperr.NewRule("unbalanced", "a transaction's debits and credits must be equal in each currency")
+	ErrKeyReused  = fmt.Errorf("%w: this idempotency key was used for a different transaction", apperr.ErrConflict)
 )
 
 // BankAccount opens an account for core: kind is BankCustomer, with an owner,

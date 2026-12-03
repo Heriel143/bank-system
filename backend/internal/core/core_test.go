@@ -29,9 +29,10 @@ var (
 // the tests prove its grants are enough; and the superuser, to look at what
 // the service may not read itself, like the audit log.
 type env struct {
-	svc   *core.Service
-	admin *pgxpool.Pool // the superuser
-	docs  *docstore.Disk
+	svc    *core.Service
+	admin  *pgxpool.Pool // the superuser
+	docs   *docstore.Disk
+	ledger *flakyLedger
 }
 
 func newEnv(t *testing.T) env {
@@ -58,7 +59,8 @@ func newEnv(t *testing.T) env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return env{svc: core.NewService(pool, docs), admin: admin, docs: docs}
+	ledger := newLedger(t)
+	return env{svc: core.NewService(pool, docs, ledger), admin: admin, docs: docs, ledger: ledger}
 }
 
 // Staff, as their tokens describe them.

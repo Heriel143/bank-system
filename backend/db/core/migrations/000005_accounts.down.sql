@@ -1,0 +1,11 @@
+BEGIN;
+DROP TABLE cash_transactions;
+DROP TABLE till_sessions;
+DROP TABLE vaults;
+DROP TABLE accounts;
+DROP SEQUENCE account_number_seq;
+DROP TABLE account_products;
+DROP TABLE currencies;
+ALTER TABLE branches DROP COLUMN number;
+DROP SEQUENCE branch_number_seq;
+COMMIT;

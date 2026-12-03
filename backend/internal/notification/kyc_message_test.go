@@ -34,3 +34,22 @@ func TestComposeKYC(t *testing.T) {
 		}
 	}
 }
+
+// Account and cash events are emailed too, with the account number masked.
+func TestComposeAccountAndCash(t *testing.T) {
+	acc := coreevents.Account{ID: uuid.New(), Number: "0020000012344", UserID: uuid.New(), FirstName: "Neema",
+		ProductName: "Savings Account", Currency: "TZS"}
+	opened, _ := events.New(coreevents.AccountOpened, acc.ID, acc)
+	m, ok, err := compose(opened)
+	if err != nil || !ok || m.UserID != acc.UserID || !strings.Contains(m.Body, acc.Number) {
+		t.Errorf("account opened: %+v, %v, %v", m, ok, err)
+	}
+	for _, typ := range []string{coreevents.CashDeposited, coreevents.CashWithdrawn} {
+		evt, _ := events.New(typ, acc.ID, coreevents.Cash{TransactionID: uuid.New(), Account: acc, Amount: 125000000, BranchName: "Main Branch"})
+		m, ok, err := compose(evt)
+		if err != nil || !ok || !strings.Contains(m.Subject, "1250000.00 TZS") || !strings.Contains(m.Body, "****2344") ||
+			strings.Contains(m.Body, acc.Number) {
+			t.Errorf("%s: %+v, %v, %v", typ, m, ok, err)
+		}
+	}
+}

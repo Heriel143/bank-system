@@ -11,6 +11,35 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 )
 
+type Account struct {
+	ID              uuid.UUID
+	Seq             int64
+	AccountNumber   string
+	CustomerID      uuid.UUID
+	ProductID       uuid.UUID
+	BranchID        uuid.UUID
+	Currency        string
+	LedgerAccountID uuid.UUID
+	Status          string
+	OpenedBy        uuid.UUID
+	OpenedChannel   string
+	OpenedAt        time.Time
+	ClosedAt        *time.Time
+}
+
+type AccountProduct struct {
+	ID                   uuid.UUID
+	Code                 string
+	Name                 string
+	Type                 string
+	Currency             string
+	MinBalance           int64
+	DailyWithdrawalLimit int64
+	InterestRateBps      int32
+	Status               string
+	CreatedAt            time.Time
+}
+
 type AuditLog struct {
 	ID        int64
 	At        time.Time
@@ -34,6 +63,32 @@ type Branch struct {
 	Status    string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	Number    int32
+}
+
+type CashTransaction struct {
+	ID             uuid.UUID
+	Seq            int64
+	Kind           string
+	BranchID       uuid.UUID
+	AccountID      *uuid.UUID
+	TillSessionID  *uuid.UUID
+	Amount         int64
+	Currency       string
+	Status         string
+	Note           string
+	FailureReason  string
+	MakerStaffID   uuid.UUID
+	CheckerStaffID *uuid.UUID
+	LedgerTxID     *uuid.UUID
+	CreatedAt      time.Time
+	DecidedAt      *time.Time
+	PostedAt       *time.Time
+}
+
+type Currency struct {
+	Code              string
+	ApprovalThreshold int64
 }
 
 type Customer struct {
@@ -90,4 +145,24 @@ type Outbox struct {
 	TraceContext propagation.MapCarrier
 	CreatedAt    time.Time
 	PublishedAt  *time.Time
+}
+
+type TillSession struct {
+	ID              uuid.UUID
+	TellerStaffID   uuid.UUID
+	BranchID        uuid.UUID
+	Currency        string
+	LedgerAccountID uuid.UUID
+	Status          string
+	OpenedAt        time.Time
+	CountedAmount   *int64
+	ExpectedAmount  *int64
+	Variance        *int64
+	ClosedAt        *time.Time
+}
+
+type Vault struct {
+	BranchID        uuid.UUID
+	Currency        string
+	LedgerAccountID uuid.UUID
 }

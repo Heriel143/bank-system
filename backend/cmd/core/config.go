@@ -19,6 +19,7 @@ type Config struct {
 	DatabaseURL     string
 	DBMaxConns      int
 	PublicKeyFile   string // the auth service's, to check customers' and staff tokens
+	WalletAddr      string // the wallet's gRPC API: the ledger
 	NATSURL         string
 	NATSReplicas    int    // copies of the CORE stream: 1 locally, 3 in production
 	DocsDir         string // where uploaded documents are kept
@@ -38,6 +39,7 @@ func loadConfig(env *config.Env) (Config, error) {
 		DatabaseURL:     env.Required("CORE_DATABASE_URL"),
 		DBMaxConns:      env.Int("CORE_DB_MAX_CONNS", 10),
 		PublicKeyFile:   env.Required("CORE_AUTH_PUBLIC_KEY_FILE"),
+		WalletAddr:      env.String("CORE_WALLET_ADDR", "dns:///localhost:9081"),
 		NATSURL:         env.String("CORE_NATS_URL", "nats://localhost:4222"),
 		NATSReplicas:    env.Int("CORE_NATS_REPLICAS", 1),
 		DocsDir:         env.String("CORE_DOCS_DIR", "data/kyc-documents"),

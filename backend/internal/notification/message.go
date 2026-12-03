@@ -72,10 +72,43 @@ func compose(evt events.Event) (Message, bool, error) {
 		}
 		m.UserID = c.UserID
 		m.Subject, m.Body = kycMessage(evt.Type, c)
+	case coreevents.AccountOpened:
+		var a coreevents.Account
+		if err := json.Unmarshal(evt.Data, &a); err != nil {
+			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
+		}
+		m.UserID = a.UserID
+		m.Subject = "Your new " + a.ProductName + " is open"
+		m.Body = "Hello " + a.FirstName + ",\n\nYour " + a.ProductName + " in " + a.Currency +
+			" is ready. Its number is " + a.Number + ": give it to anyone paying you, and quote it at the branch."
+	case coreevents.CashDeposited, coreevents.CashWithdrawn:
+		var c coreevents.Cash
+		if err := json.Unmarshal(evt.Data, &c); err != nil {
+			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
+		}
+		m.UserID = c.Account.UserID
+		amount := money(c.Amount, c.Account.Currency)
+		if evt.Type == coreevents.CashDeposited {
+			m.Subject = amount + " deposited to your account"
+			m.Body = "Hello " + c.Account.FirstName + ",\n\n" + amount + " in cash went into account " +
+				masked(c.Account.Number) + " at " + c.BranchName + "."
+		} else {
+			m.Subject = amount + " withdrawn from your account"
+			m.Body = "Hello " + c.Account.FirstName + ",\n\n" + amount + " in cash came out of account " +
+				masked(c.Account.Number) + " at " + c.BranchName + ". If this wasn't you, call your branch at once."
+		}
 	default:
 		return m, false, nil
 	}
 	return m, true, nil
+}
+
+// masked shows only an account number's last four digits, for email.
+func masked(number string) string {
+	if len(number) <= 4 {
+		return number
+	}
+	return "****" + number[len(number)-4:]
 }
 
 // kycMessage tells a customer where their KYC review stands.

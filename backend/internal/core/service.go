@@ -23,16 +23,19 @@ import (
 
 // Service is the core service's business logic.
 type Service struct {
-	pool *pgxpool.Pool
-	q    *coredb.Queries
-	docs docstore.Store
-	// Now is the clock, for ages: tests set it.
+	pool   *pgxpool.Pool
+	q      *coredb.Queries
+	docs   docstore.Store
+	ledger Ledger
+	cash   cashAccounts
+	// Now is the clock, for ages and retries: tests set it.
 	Now func() time.Time
 }
 
-// NewService returns a Service on pool's database, keeping uploaded files in docs.
-func NewService(pool *pgxpool.Pool, docs docstore.Store) *Service {
-	return &Service{pool: pool, q: coredb.New(pool), docs: docs, Now: time.Now}
+// NewService returns a Service on pool's database, keeping uploaded files in
+// docs, and every account's money in ledger.
+func NewService(pool *pgxpool.Pool, docs docstore.Store, ledger Ledger) *Service {
+	return &Service{pool: pool, q: coredb.New(pool), docs: docs, ledger: ledger, Now: time.Now}
 }
 
 // inTx runs fn in a transaction, and commits if it returns nil.

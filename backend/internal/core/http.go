@@ -63,6 +63,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 		staff(h.changeStatus(h.svc.Suspend), authn.RoleBranchManager, authn.RoleAdmin))
 	mux.Handle("POST /v1/staff/customers/{id}/reactivate",
 		staff(h.changeStatus(h.svc.Reactivate), authn.RoleBranchManager, authn.RoleAdmin))
+	h.registerAccounts(mux)
 }
 
 // caller returns who sent the request, as Require found them.
