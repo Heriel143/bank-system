@@ -21,7 +21,7 @@ concurrency:
 permissions:
   contents: read
 
-# The Go backend lives in backend/; the apps will get their own jobs.
+# The Go backend lives in backend/; the apps' jobs set their own directory.
 defaults:
   run:
     working-directory: backend
@@ -74,6 +74,31 @@ jobs:
           go-version-file: backend/go.mod # the version in go.mod, nothing else
           cache-dependency-path: backend/go.sum
       - run: make test-race
+
+  # The customer app: analysis, tests, and a debug APK that proves it builds
+  # for Android.
+  mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@1508160852fb97248640997f7cfb38da241df0ba # v2.9.1
+        with:
+          channel: stable
+          flutter-version: 3.44.4
+          cache: true
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --debug
 
   # One image per service, in parallel. Layers are cached in GitHub's cache, so
   # an unchanged go.mod skips the download. Pull requests only build; main
