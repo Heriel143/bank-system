@@ -25,6 +25,7 @@ import { Link } from 'react-router'
 import { api, type CashResult } from '../api'
 import { ApiError } from '../api/client'
 import type { Account, CashTransaction, Till } from '../api/types'
+import { ClosedTills } from '../components/ClosedTills'
 import { Money } from '../components/Money'
 import { MoneyInput } from '../components/MoneyInput'
 import { moneyRules } from '../lib/moneyRules'
@@ -356,6 +357,7 @@ export function TellerPage() {
               <Card><Empty description="No open till. Open one to start the day." /></Card>
             )}
             {open.map((t) => <TillCard key={t.id} till={t} />)}
+            <ClosedTills />
           </Space>
         </Col>
       </Row>

@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { api } from '../api'
 import type { Vault } from '../api/types'
 import { useMe } from '../auth/context'
+import { ClosedTills } from '../components/ClosedTills'
 import { MoneyInput } from '../components/MoneyInput'
 import { moneyRules } from '../lib/moneyRules'
 import { PageHeader } from '../components/PageHeader'
@@ -95,6 +96,9 @@ export function VaultsPage() {
           </Col>
         ))}
       </Row>
+      <div style={{ marginTop: 16 }}>
+        <ClosedTills showTeller />
+      </div>
     </>
   )
 }

@@ -10,3 +10,13 @@ export function useBranches() {
   }
   return { ...query, branchName }
 }
+
+/** useStaffNames names a member of staff by their ID. */
+export function useStaffNames() {
+  const query = useQuery({ queryKey: ['directory'], queryFn: api.directory, staleTime: 5 * 60_000 })
+  const staffName = (id?: string | null): string => {
+    if (!id) return '—'
+    return query.data?.find((s) => s.id === id)?.full_name ?? '…'
+  }
+  return { ...query, staffName }
+}

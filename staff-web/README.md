@@ -17,9 +17,8 @@ npm run dev
 The portal is at http://localhost:5173. In development it calls `/v1` on its
 own origin and Vite passes the calls on to the gateway at
 `http://localhost:8090` (`GATEWAY_URL` changes that). Set `VITE_API_URL` to
-call a gateway directly instead; it must allow the portal's origin in CORS,
-and today it allows only GET and POST, so editing branches and staff needs the
-proxy.
+call a gateway directly instead; its `GATEWAY_CORS_ORIGINS` must list the
+portal's origin (the default lists 5173 and 5174).
 
 Sign in with the demo staff from `make seed-demo` (`manager.hq@bank.test`,
 `teller.hq@bank.test`, `kyc.hq@bank.test`, and the same at `.br2`); their

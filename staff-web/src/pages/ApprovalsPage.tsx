@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Popconfirm, Space, Table } from 'antd'
+import { Link } from 'react-router'
 import { api } from '../api'
 import type { CashTransaction } from '../api/types'
 import { Money } from '../components/Money'
@@ -8,12 +9,14 @@ import { ReasonButton } from '../components/ReasonButton'
 import { StatusTag } from '../components/StatusTag'
 import { errorMessage } from '../lib/errors'
 import { formatDateTime, label } from '../lib/format'
+import { useStaffNames } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 
 /** Maker-checker: what tellers started, waiting for a branch manager. */
 export function ApprovalsPage() {
   const { message } = App.useApp()
   const queryClient = useQueryClient()
+  const { staffName } = useStaffNames()
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['approvals'],
     queryFn: api.approvals,
@@ -54,6 +57,11 @@ export function ApprovalsPage() {
           columns={[
             { title: 'Asked', render: (_, t) => formatDateTime(t.created_at) },
             { title: 'Kind', render: (_, t) => label(t.kind) },
+            {
+              title: 'Account',
+              render: (_, t) => (t.account_id ? <Link to={`/accounts/${t.account_id}`}>{t.account_number ?? 'Open'}</Link> : '—'),
+            },
+            { title: 'Asked by', render: (_, t) => staffName(t.maker_staff_id) },
             { title: 'Amount', align: 'right', render: (_, t) => <Money amount={t.amount} currency={t.currency} /> },
             { title: 'Note', render: (_, t) => t.note || '—' },
             { title: 'Status', render: (_, t) => <StatusTag value={t.status} /> },

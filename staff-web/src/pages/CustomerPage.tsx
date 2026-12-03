@@ -14,7 +14,7 @@ import { ReasonButton } from '../components/ReasonButton'
 import { StatusTag } from '../components/StatusTag'
 import { errorMessage } from '../lib/errors'
 import { formatDate, formatDateTime, fullName, label } from '../lib/format'
-import { useBranches } from '../lib/hooks'
+import { useBranches, useStaffNames } from '../lib/hooks'
 
 function Details({ c }: { c: Customer }) {
   const { branchName } = useBranches()
@@ -41,6 +41,7 @@ function Details({ c }: { c: Customer }) {
 }
 
 function Reviews({ reviews }: { reviews: Review[] }) {
+  const { staffName } = useStaffNames()
   if (reviews.length === 0) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No decisions yet" />
   return (
     <Timeline
@@ -49,7 +50,10 @@ function Reviews({ reviews }: { reviews: Review[] }) {
         children: (
           <>
             <StatusTag value={r.decision} /> {r.risk_rating && <StatusTag value={r.risk_rating} />}
-            <Typography.Text type="secondary"> {formatDateTime(r.decided_at)}</Typography.Text>
+            <Typography.Text type="secondary">
+              {' '}
+              {formatDateTime(r.decided_at)} · {staffName(r.reviewer_staff_id)}
+            </Typography.Text>
             {r.reason && <div>{r.reason}</div>}
           </>
         ),

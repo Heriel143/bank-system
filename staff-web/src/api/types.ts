@@ -152,6 +152,8 @@ export interface CashTransaction {
   kind: CashKind
   branch_id: string
   account_id?: string
+  /** In the approvals list. */
+  account_number?: string
   till_id?: string
   amount: number
   currency: string

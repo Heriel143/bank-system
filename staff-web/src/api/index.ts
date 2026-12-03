@@ -72,6 +72,7 @@ export const api = {
     client.request<Account>(`/v1/staff/accounts/${enc(id)}/${change}`, { method: 'POST', body: { reason } }),
 
   tills: () => client.request<{ tills: Till[] }>('/v1/staff/tills').then((r) => r.tills),
+  closedTills: () => client.request<{ tills: Till[] }>('/v1/staff/tills/closed').then((r) => r.tills),
   openTill: (currency: string) => client.request<Till>('/v1/staff/tills', { method: 'POST', body: { currency } }),
   requestFloat: (currency: string, amount: number, note: string) =>
     client.request<CashTransaction>('/v1/staff/tills/float', { method: 'POST', body: { currency, amount, note } }),
@@ -104,6 +105,9 @@ export const api = {
       body: { branch_id: branchId, currency, amount, note },
     }),
 
+  /** Every member of staff's name, for showing who did what. */
+  directory: () =>
+    client.request<{ staff: { id: string; full_name: string }[] }>('/v1/staff/directory').then((r) => r.staff),
   staff: () => client.request<{ staff: Staff[] }>('/v1/staff/users').then((r) => r.staff),
   createStaff: (body: { email: string; full_name: string; roles: Role[]; branch_id: string | null }) =>
     client.request<{ staff: Staff; temporary_password: string }>('/v1/staff/users', { method: 'POST', body }),
