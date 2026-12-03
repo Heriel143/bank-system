@@ -94,15 +94,27 @@ func (s *LedgerServer) Post(ctx context.Context, req *walletv1.PostRequest) (*wa
 			AccountID: id, Direction: d, Amount: p.GetAmount().GetAmountMinor(), Currency: p.GetAmount().GetCurrency(),
 		})
 	}
-	var guarded []uuid.UUID
+	var floors []Floor
 	for i, raw := range req.GetNoOverdraftAccountIds() {
 		id, err := parseID(fmt.Sprintf("no_overdraft_account_ids[%d]", i), raw)
 		if err != nil {
 			return nil, err
 		}
-		guarded = append(guarded, id)
+		floors = append(floors, Floor{AccountID: id})
 	}
-	posted, replayed, err := s.store.PostKeyed(ctx, req.GetIdempotencyKey(), nt, guarded)
+	for i, f := range req.GetFloors() {
+		id, err := parseID(fmt.Sprintf("floors[%d].account_id", i), f.GetAccountId())
+		if err != nil {
+			return nil, err
+		}
+		if f.GetMinMinor() < 0 {
+			var v apperr.ValidationError
+			v.Add(fmt.Sprintf("floors[%d].min_minor", i), "must not be negative")
+			return nil, v.Err()
+		}
+		floors = append(floors, Floor{AccountID: id, Min: f.GetMinMinor()})
+	}
+	posted, replayed, err := s.store.PostKeyed(ctx, req.GetIdempotencyKey(), nt, floors)
 	if err != nil {
 		return nil, err
 	}

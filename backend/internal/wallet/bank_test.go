@@ -58,13 +58,17 @@ func newBank(t *testing.T, vaultCash int64) bank {
 // move posts amount from one account to another: a debit to the account
 // whose balance the money raises, as each kind defines it.
 func (b bank) move(key string, debit, credit uuid.UUID, amount int64, guarded ...uuid.UUID) (wallet.Transaction, bool, error) {
+	return b.moveFloors(key, debit, credit, amount, wallet.NoOverdraft(guarded...))
+}
+
+func (b bank) moveFloors(key string, debit, credit uuid.UUID, amount int64, floors []wallet.Floor) (wallet.Transaction, bool, error) {
 	return b.s.PostKeyed(context.Background(), key, wallet.NewTransaction{
 		Description: "test",
 		Postings: []wallet.Posting{
 			{AccountID: debit, Direction: wallet.Debit, Amount: amount, Currency: "TZS"},
 			{AccountID: credit, Direction: wallet.Credit, Amount: amount, Currency: "TZS"},
 		},
-	}, guarded)
+	}, floors)
 }
 
 func (b bank) post(t *testing.T, key string, debit, credit uuid.UUID, amount int64, guarded ...uuid.UUID) {
@@ -117,8 +121,19 @@ func TestPostKeyed(t *testing.T) {
 	}
 	b.s.SetFrozen(t.Context(), b.customer, false)
 
+	// A savings account keeps its minimum: 50,000 held, 10,000 minimum, so
+	// 45,000 is too much to pay out, and 40,000 is fine.
+	floor := []wallet.Floor{{AccountID: b.customer, Min: tzs(10_000)}}
+	if _, _, err := b.moveFloors(uuid.NewString(), b.customer, b.vault, tzs(45_000), floor); !errors.Is(err, wallet.ErrInsufficientFunds) {
+		t.Errorf("below the minimum: err = %v, want ErrInsufficientFunds", err)
+	}
+	if _, _, err := b.moveFloors(uuid.NewString(), b.customer, b.vault, tzs(40_000), floor); err != nil {
+		t.Errorf("down to the minimum: %v", err)
+	}
+	b.post(t, uuid.NewString(), b.vault, b.customer, tzs(40_000)) // back to 50,000
+
 	activity, err := b.s.Activity(t.Context(), b.customer, 0, 10)
-	if err != nil || len(activity) != 1 || activity[0].Description != "test" || activity[0].Amount != tzs(50_000) {
+	if err != nil || len(activity) != 3 || activity[2].Description != "test" || activity[2].Amount != tzs(50_000) {
 		t.Errorf("activity: %+v, %v", activity, err)
 	}
 }
@@ -156,11 +171,18 @@ func TestPostKeyedRefuses(t *testing.T) {
 	if _, _, err := b.move(uuid.NewString(), b.vault, uuid.New(), 100); !errors.Is(err, wallet.ErrAccountNotFound) {
 		t.Errorf("no such account: err = %v, want ErrAccountNotFound", err)
 	}
-	if _, err := b.s.BankAccount(t.Context(), wallet.BankCash, nil, "vault:dup", "TZS"); err != nil {
+	// A cash account opened twice by name is one account: a retry is safe.
+	name := "vault:" + uuid.NewString()
+	first, err := b.s.BankAccount(t.Context(), wallet.BankCash, nil, name, "TZS")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.s.BankAccount(t.Context(), wallet.BankCash, nil, "vault:dup", "TZS"); !errors.Is(err, wallet.ErrAccountExists) {
-		t.Errorf("a second cash account with one name: err = %v, want ErrAccountExists", err)
+	if again, err := b.s.BankAccount(t.Context(), wallet.BankCash, nil, name, "TZS"); err != nil || again.ID != first.ID {
+		t.Errorf("open %s again: %s, %v; want %s", name, again.ID, err, first.ID)
+	}
+	// But never the wallet's own settlement account.
+	if _, err := b.s.BankAccount(t.Context(), wallet.BankCash, nil, wallet.SettlementAccount, "TZS"); !errors.Is(err, wallet.ErrAccountExists) {
+		t.Errorf("a cash account named settlement: err = %v, want ErrAccountExists", err)
 	}
 	if _, err := b.s.BankAccount(t.Context(), wallet.BankCash, nil, "vault:x", "XYZ"); err == nil {
 		t.Error("an unsupported currency: no error")

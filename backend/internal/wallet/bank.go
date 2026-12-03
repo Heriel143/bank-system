@@ -67,6 +67,14 @@ func (s *Store) BankAccount(ctx context.Context, kind string, owner *uuid.UUID, 
 		return Account{}, err
 	}
 	acc, err := s.q.CreateBankAccount(ctx, params)
+	if isUniqueViolation(err) && kind == BankCash {
+		// Opened before, by a call whose answer got lost: the same account.
+		existing, err := s.SystemAccount(ctx, name, currency)
+		if err == nil && existing.BankAccount {
+			return existing, nil
+		}
+		return Account{}, ErrAccountExists // a system account of the wallet's own
+	}
 	if isUniqueViolation(err) {
 		return Account{}, ErrAccountExists
 	}
@@ -76,12 +84,29 @@ func (s *Store) BankAccount(ctx context.Context, kind string, owner *uuid.UUID, 
 	return acc, nil
 }
 
+// Floor is the least an account may hold after a posting: 0 for no
+// overdraft, or a savings account's minimum balance.
+type Floor struct {
+	AccountID uuid.UUID
+	Min       int64
+}
+
+// NoOverdraft returns a zero floor for each account.
+func NoOverdraft(ids ...uuid.UUID) []Floor {
+	floors := make([]Floor, len(ids))
+	for i, id := range ids {
+		floors[i] = Floor{AccountID: id}
+	}
+	return floors
+}
+
 // PostKeyed records nt once per key. Every account in it is locked first, in
-// one order, so concurrent postings take turns; then it's posted, and none
-// of noOverdraft may end below zero. A key posted before returns its first
-// transaction, with replayed set, as long as it was the same transaction.
+// one order, so concurrent postings take turns; then it's posted, and every
+// account with a floor must end at or above it. A key posted before returns
+// its first transaction, with replayed set, as long as it was the same
+// transaction.
 func (s *Store) PostKeyed(
-	ctx context.Context, key string, nt NewTransaction, noOverdraft []uuid.UUID,
+	ctx context.Context, key string, nt NewTransaction, floors []Floor,
 ) (posted Transaction, replayed bool, err error) {
 	if err := checkPostings(key, nt); err != nil {
 		return Transaction{}, false, err
@@ -132,13 +157,13 @@ func (s *Store) PostKeyed(
 			}
 			posted.Entries = append(posted.Entries, entry)
 		}
-		for _, id := range noOverdraft {
-			b, err := q.GetAccountBalance(ctx, id)
+		for _, f := range floors {
+			b, err := q.GetAccountBalance(ctx, f.AccountID)
 			if err != nil {
-				return fmt.Errorf("balance %s: %w", id, err)
+				return fmt.Errorf("balance %s: %w", f.AccountID, err)
 			}
-			if b.Balance < 0 {
-				return fmt.Errorf("account %s: %w", id, ErrInsufficientFunds)
+			if b.Balance < f.Min {
+				return fmt.Errorf("account %s: %w", f.AccountID, ErrInsufficientFunds)
 			}
 		}
 		return nil

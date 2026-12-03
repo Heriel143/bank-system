@@ -216,7 +216,8 @@ type CreateAccountRequest struct {
 	Type  AccountType            `protobuf:"varint,1,opt,name=type,proto3,enum=wallet.v1.AccountType" json:"type,omitempty"`
 	// Required for a customer account; empty for cash.
 	OwnerId string `protobuf:"bytes,2,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
-	// Unique among cash accounts in a currency, like vault:<branch>.
+	// Unique among cash accounts in a currency, like vault:<branch>. Opening
+	// a cash account whose name exists returns it, so a retry is safe.
 	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	Currency      string `protobuf:"bytes,4,opt,name=currency,proto3" json:"currency,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -395,8 +396,11 @@ type PostRequest struct {
 	Postings    []*Posting `protobuf:"bytes,3,rep,name=postings,proto3" json:"postings,omitempty"`
 	// Accounts that must not go below zero after this transaction.
 	NoOverdraftAccountIds []string `protobuf:"bytes,4,rep,name=no_overdraft_account_ids,json=noOverdraftAccountIds,proto3" json:"no_overdraft_account_ids,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Accounts that must keep at least a minimum after this transaction, like
+	// a savings account's minimum balance. Checked under the same locks.
+	Floors        []*BalanceFloor `protobuf:"bytes,5,rep,name=floors,proto3" json:"floors,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PostRequest) Reset() {
@@ -457,6 +461,67 @@ func (x *PostRequest) GetNoOverdraftAccountIds() []string {
 	return nil
 }
 
+func (x *PostRequest) GetFloors() []*BalanceFloor {
+	if x != nil {
+		return x.Floors
+	}
+	return nil
+}
+
+// BalanceFloor is the least an account may hold after a transaction.
+type BalanceFloor struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// In minor units of the account's currency.
+	MinMinor      int64 `protobuf:"varint,2,opt,name=min_minor,json=minMinor,proto3" json:"min_minor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BalanceFloor) Reset() {
+	*x = BalanceFloor{}
+	mi := &file_wallet_v1_ledger_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BalanceFloor) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BalanceFloor) ProtoMessage() {}
+
+func (x *BalanceFloor) ProtoReflect() protoreflect.Message {
+	mi := &file_wallet_v1_ledger_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BalanceFloor.ProtoReflect.Descriptor instead.
+func (*BalanceFloor) Descriptor() ([]byte, []int) {
+	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *BalanceFloor) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *BalanceFloor) GetMinMinor() int64 {
+	if x != nil {
+		return x.MinMinor
+	}
+	return 0
+}
+
 // LedgerEntry is one posted line, with its transaction's description.
 type LedgerEntry struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -473,7 +538,7 @@ type LedgerEntry struct {
 
 func (x *LedgerEntry) Reset() {
 	*x = LedgerEntry{}
-	mi := &file_wallet_v1_ledger_proto_msgTypes[5]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -485,7 +550,7 @@ func (x *LedgerEntry) String() string {
 func (*LedgerEntry) ProtoMessage() {}
 
 func (x *LedgerEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_wallet_v1_ledger_proto_msgTypes[5]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -498,7 +563,7 @@ func (x *LedgerEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LedgerEntry.ProtoReflect.Descriptor instead.
 func (*LedgerEntry) Descriptor() ([]byte, []int) {
-	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{5}
+	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *LedgerEntry) GetId() int64 {
@@ -563,7 +628,7 @@ type PostResponse struct {
 
 func (x *PostResponse) Reset() {
 	*x = PostResponse{}
-	mi := &file_wallet_v1_ledger_proto_msgTypes[6]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -575,7 +640,7 @@ func (x *PostResponse) String() string {
 func (*PostResponse) ProtoMessage() {}
 
 func (x *PostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wallet_v1_ledger_proto_msgTypes[6]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -588,7 +653,7 @@ func (x *PostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PostResponse.ProtoReflect.Descriptor instead.
 func (*PostResponse) Descriptor() ([]byte, []int) {
-	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{6}
+	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *PostResponse) GetTransactionId() string {
@@ -628,7 +693,7 @@ type GetBalancesRequest struct {
 
 func (x *GetBalancesRequest) Reset() {
 	*x = GetBalancesRequest{}
-	mi := &file_wallet_v1_ledger_proto_msgTypes[7]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -640,7 +705,7 @@ func (x *GetBalancesRequest) String() string {
 func (*GetBalancesRequest) ProtoMessage() {}
 
 func (x *GetBalancesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wallet_v1_ledger_proto_msgTypes[7]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -653,7 +718,7 @@ func (x *GetBalancesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBalancesRequest.ProtoReflect.Descriptor instead.
 func (*GetBalancesRequest) Descriptor() ([]byte, []int) {
-	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{7}
+	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetBalancesRequest) GetAccountIds() []string {
@@ -674,7 +739,7 @@ type AccountBalance struct {
 
 func (x *AccountBalance) Reset() {
 	*x = AccountBalance{}
-	mi := &file_wallet_v1_ledger_proto_msgTypes[8]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -686,7 +751,7 @@ func (x *AccountBalance) String() string {
 func (*AccountBalance) ProtoMessage() {}
 
 func (x *AccountBalance) ProtoReflect() protoreflect.Message {
-	mi := &file_wallet_v1_ledger_proto_msgTypes[8]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -699,7 +764,7 @@ func (x *AccountBalance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountBalance.ProtoReflect.Descriptor instead.
 func (*AccountBalance) Descriptor() ([]byte, []int) {
-	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{8}
+	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *AccountBalance) GetAccountId() string {
@@ -725,7 +790,7 @@ type GetBalancesResponse struct {
 
 func (x *GetBalancesResponse) Reset() {
 	*x = GetBalancesResponse{}
-	mi := &file_wallet_v1_ledger_proto_msgTypes[9]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -737,7 +802,7 @@ func (x *GetBalancesResponse) String() string {
 func (*GetBalancesResponse) ProtoMessage() {}
 
 func (x *GetBalancesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wallet_v1_ledger_proto_msgTypes[9]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -750,7 +815,7 @@ func (x *GetBalancesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBalancesResponse.ProtoReflect.Descriptor instead.
 func (*GetBalancesResponse) Descriptor() ([]byte, []int) {
-	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{9}
+	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetBalancesResponse) GetBalances() []*AccountBalance {
@@ -772,7 +837,7 @@ type ListEntriesRequest struct {
 
 func (x *ListEntriesRequest) Reset() {
 	*x = ListEntriesRequest{}
-	mi := &file_wallet_v1_ledger_proto_msgTypes[10]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -784,7 +849,7 @@ func (x *ListEntriesRequest) String() string {
 func (*ListEntriesRequest) ProtoMessage() {}
 
 func (x *ListEntriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wallet_v1_ledger_proto_msgTypes[10]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -797,7 +862,7 @@ func (x *ListEntriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEntriesRequest.ProtoReflect.Descriptor instead.
 func (*ListEntriesRequest) Descriptor() ([]byte, []int) {
-	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{10}
+	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListEntriesRequest) GetAccountId() string {
@@ -832,7 +897,7 @@ type ListEntriesResponse struct {
 
 func (x *ListEntriesResponse) Reset() {
 	*x = ListEntriesResponse{}
-	mi := &file_wallet_v1_ledger_proto_msgTypes[11]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -844,7 +909,7 @@ func (x *ListEntriesResponse) String() string {
 func (*ListEntriesResponse) ProtoMessage() {}
 
 func (x *ListEntriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wallet_v1_ledger_proto_msgTypes[11]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -857,7 +922,7 @@ func (x *ListEntriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEntriesResponse.ProtoReflect.Descriptor instead.
 func (*ListEntriesResponse) Descriptor() ([]byte, []int) {
-	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{11}
+	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListEntriesResponse) GetEntries() []*LedgerEntry {
@@ -884,7 +949,7 @@ type SetFrozenRequest struct {
 
 func (x *SetFrozenRequest) Reset() {
 	*x = SetFrozenRequest{}
-	mi := &file_wallet_v1_ledger_proto_msgTypes[12]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -896,7 +961,7 @@ func (x *SetFrozenRequest) String() string {
 func (*SetFrozenRequest) ProtoMessage() {}
 
 func (x *SetFrozenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wallet_v1_ledger_proto_msgTypes[12]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -909,7 +974,7 @@ func (x *SetFrozenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetFrozenRequest.ProtoReflect.Descriptor instead.
 func (*SetFrozenRequest) Descriptor() ([]byte, []int) {
-	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{12}
+	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SetFrozenRequest) GetAccountId() string {
@@ -935,7 +1000,7 @@ type SetFrozenResponse struct {
 
 func (x *SetFrozenResponse) Reset() {
 	*x = SetFrozenResponse{}
-	mi := &file_wallet_v1_ledger_proto_msgTypes[13]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -947,7 +1012,7 @@ func (x *SetFrozenResponse) String() string {
 func (*SetFrozenResponse) ProtoMessage() {}
 
 func (x *SetFrozenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wallet_v1_ledger_proto_msgTypes[13]
+	mi := &file_wallet_v1_ledger_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -960,7 +1025,7 @@ func (x *SetFrozenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetFrozenResponse.ProtoReflect.Descriptor instead.
 func (*SetFrozenResponse) Descriptor() ([]byte, []int) {
-	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{13}
+	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SetFrozenResponse) GetAccount() *LedgerAccount {
@@ -993,12 +1058,17 @@ const file_wallet_v1_ledger_proto_rawDesc = "" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x122\n" +
 	"\tdirection\x18\x02 \x01(\x0e2\x14.wallet.v1.DirectionR\tdirection\x12(\n" +
-	"\x06amount\x18\x03 \x01(\v2\x10.wallet.v1.MoneyR\x06amount\"\xc1\x01\n" +
+	"\x06amount\x18\x03 \x01(\v2\x10.wallet.v1.MoneyR\x06amount\"\xf2\x01\n" +
 	"\vPostRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12.\n" +
 	"\bpostings\x18\x03 \x03(\v2\x12.wallet.v1.PostingR\bpostings\x127\n" +
-	"\x18no_overdraft_account_ids\x18\x04 \x03(\tR\x15noOverdraftAccountIds\"\xa0\x02\n" +
+	"\x18no_overdraft_account_ids\x18\x04 \x03(\tR\x15noOverdraftAccountIds\x12/\n" +
+	"\x06floors\x18\x05 \x03(\v2\x17.wallet.v1.BalanceFloorR\x06floors\"J\n" +
+	"\fBalanceFloor\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x1b\n" +
+	"\tmin_minor\x18\x02 \x01(\x03R\bminMinor\"\xa0\x02\n" +
 	"\vLedgerEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12%\n" +
 	"\x0etransaction_id\x18\x02 \x01(\tR\rtransactionId\x12\x1d\n" +
@@ -1069,7 +1139,7 @@ func file_wallet_v1_ledger_proto_rawDescGZIP() []byte {
 }
 
 var file_wallet_v1_ledger_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_wallet_v1_ledger_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_wallet_v1_ledger_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_wallet_v1_ledger_proto_goTypes = []any{
 	(AccountType)(0),              // 0: wallet.v1.AccountType
 	(Direction)(0),                // 1: wallet.v1.Direction
@@ -1078,49 +1148,51 @@ var file_wallet_v1_ledger_proto_goTypes = []any{
 	(*CreateAccountResponse)(nil), // 4: wallet.v1.CreateAccountResponse
 	(*Posting)(nil),               // 5: wallet.v1.Posting
 	(*PostRequest)(nil),           // 6: wallet.v1.PostRequest
-	(*LedgerEntry)(nil),           // 7: wallet.v1.LedgerEntry
-	(*PostResponse)(nil),          // 8: wallet.v1.PostResponse
-	(*GetBalancesRequest)(nil),    // 9: wallet.v1.GetBalancesRequest
-	(*AccountBalance)(nil),        // 10: wallet.v1.AccountBalance
-	(*GetBalancesResponse)(nil),   // 11: wallet.v1.GetBalancesResponse
-	(*ListEntriesRequest)(nil),    // 12: wallet.v1.ListEntriesRequest
-	(*ListEntriesResponse)(nil),   // 13: wallet.v1.ListEntriesResponse
-	(*SetFrozenRequest)(nil),      // 14: wallet.v1.SetFrozenRequest
-	(*SetFrozenResponse)(nil),     // 15: wallet.v1.SetFrozenResponse
-	(*Money)(nil),                 // 16: wallet.v1.Money
-	(*timestamppb.Timestamp)(nil), // 17: google.protobuf.Timestamp
+	(*BalanceFloor)(nil),          // 7: wallet.v1.BalanceFloor
+	(*LedgerEntry)(nil),           // 8: wallet.v1.LedgerEntry
+	(*PostResponse)(nil),          // 9: wallet.v1.PostResponse
+	(*GetBalancesRequest)(nil),    // 10: wallet.v1.GetBalancesRequest
+	(*AccountBalance)(nil),        // 11: wallet.v1.AccountBalance
+	(*GetBalancesResponse)(nil),   // 12: wallet.v1.GetBalancesResponse
+	(*ListEntriesRequest)(nil),    // 13: wallet.v1.ListEntriesRequest
+	(*ListEntriesResponse)(nil),   // 14: wallet.v1.ListEntriesResponse
+	(*SetFrozenRequest)(nil),      // 15: wallet.v1.SetFrozenRequest
+	(*SetFrozenResponse)(nil),     // 16: wallet.v1.SetFrozenResponse
+	(*Money)(nil),                 // 17: wallet.v1.Money
+	(*timestamppb.Timestamp)(nil), // 18: google.protobuf.Timestamp
 }
 var file_wallet_v1_ledger_proto_depIdxs = []int32{
 	0,  // 0: wallet.v1.LedgerAccount.type:type_name -> wallet.v1.AccountType
 	0,  // 1: wallet.v1.CreateAccountRequest.type:type_name -> wallet.v1.AccountType
 	2,  // 2: wallet.v1.CreateAccountResponse.account:type_name -> wallet.v1.LedgerAccount
 	1,  // 3: wallet.v1.Posting.direction:type_name -> wallet.v1.Direction
-	16, // 4: wallet.v1.Posting.amount:type_name -> wallet.v1.Money
+	17, // 4: wallet.v1.Posting.amount:type_name -> wallet.v1.Money
 	5,  // 5: wallet.v1.PostRequest.postings:type_name -> wallet.v1.Posting
-	1,  // 6: wallet.v1.LedgerEntry.direction:type_name -> wallet.v1.Direction
-	16, // 7: wallet.v1.LedgerEntry.amount:type_name -> wallet.v1.Money
-	17, // 8: wallet.v1.LedgerEntry.create_time:type_name -> google.protobuf.Timestamp
-	7,  // 9: wallet.v1.PostResponse.entries:type_name -> wallet.v1.LedgerEntry
-	17, // 10: wallet.v1.PostResponse.create_time:type_name -> google.protobuf.Timestamp
-	16, // 11: wallet.v1.AccountBalance.balance:type_name -> wallet.v1.Money
-	10, // 12: wallet.v1.GetBalancesResponse.balances:type_name -> wallet.v1.AccountBalance
-	7,  // 13: wallet.v1.ListEntriesResponse.entries:type_name -> wallet.v1.LedgerEntry
-	2,  // 14: wallet.v1.SetFrozenResponse.account:type_name -> wallet.v1.LedgerAccount
-	3,  // 15: wallet.v1.LedgerService.CreateAccount:input_type -> wallet.v1.CreateAccountRequest
-	6,  // 16: wallet.v1.LedgerService.Post:input_type -> wallet.v1.PostRequest
-	9,  // 17: wallet.v1.LedgerService.GetBalances:input_type -> wallet.v1.GetBalancesRequest
-	12, // 18: wallet.v1.LedgerService.ListEntries:input_type -> wallet.v1.ListEntriesRequest
-	14, // 19: wallet.v1.LedgerService.SetFrozen:input_type -> wallet.v1.SetFrozenRequest
-	4,  // 20: wallet.v1.LedgerService.CreateAccount:output_type -> wallet.v1.CreateAccountResponse
-	8,  // 21: wallet.v1.LedgerService.Post:output_type -> wallet.v1.PostResponse
-	11, // 22: wallet.v1.LedgerService.GetBalances:output_type -> wallet.v1.GetBalancesResponse
-	13, // 23: wallet.v1.LedgerService.ListEntries:output_type -> wallet.v1.ListEntriesResponse
-	15, // 24: wallet.v1.LedgerService.SetFrozen:output_type -> wallet.v1.SetFrozenResponse
-	20, // [20:25] is the sub-list for method output_type
-	15, // [15:20] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	7,  // 6: wallet.v1.PostRequest.floors:type_name -> wallet.v1.BalanceFloor
+	1,  // 7: wallet.v1.LedgerEntry.direction:type_name -> wallet.v1.Direction
+	17, // 8: wallet.v1.LedgerEntry.amount:type_name -> wallet.v1.Money
+	18, // 9: wallet.v1.LedgerEntry.create_time:type_name -> google.protobuf.Timestamp
+	8,  // 10: wallet.v1.PostResponse.entries:type_name -> wallet.v1.LedgerEntry
+	18, // 11: wallet.v1.PostResponse.create_time:type_name -> google.protobuf.Timestamp
+	17, // 12: wallet.v1.AccountBalance.balance:type_name -> wallet.v1.Money
+	11, // 13: wallet.v1.GetBalancesResponse.balances:type_name -> wallet.v1.AccountBalance
+	8,  // 14: wallet.v1.ListEntriesResponse.entries:type_name -> wallet.v1.LedgerEntry
+	2,  // 15: wallet.v1.SetFrozenResponse.account:type_name -> wallet.v1.LedgerAccount
+	3,  // 16: wallet.v1.LedgerService.CreateAccount:input_type -> wallet.v1.CreateAccountRequest
+	6,  // 17: wallet.v1.LedgerService.Post:input_type -> wallet.v1.PostRequest
+	10, // 18: wallet.v1.LedgerService.GetBalances:input_type -> wallet.v1.GetBalancesRequest
+	13, // 19: wallet.v1.LedgerService.ListEntries:input_type -> wallet.v1.ListEntriesRequest
+	15, // 20: wallet.v1.LedgerService.SetFrozen:input_type -> wallet.v1.SetFrozenRequest
+	4,  // 21: wallet.v1.LedgerService.CreateAccount:output_type -> wallet.v1.CreateAccountResponse
+	9,  // 22: wallet.v1.LedgerService.Post:output_type -> wallet.v1.PostResponse
+	12, // 23: wallet.v1.LedgerService.GetBalances:output_type -> wallet.v1.GetBalancesResponse
+	14, // 24: wallet.v1.LedgerService.ListEntries:output_type -> wallet.v1.ListEntriesResponse
+	16, // 25: wallet.v1.LedgerService.SetFrozen:output_type -> wallet.v1.SetFrozenResponse
+	21, // [21:26] is the sub-list for method output_type
+	16, // [16:21] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_wallet_v1_ledger_proto_init() }
@@ -1135,7 +1207,7 @@ func file_wallet_v1_ledger_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_wallet_v1_ledger_proto_rawDesc), len(file_wallet_v1_ledger_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   14,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

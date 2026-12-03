@@ -56,7 +56,8 @@ message CreateAccountRequest {
   AccountType type = 1;
   // Required for a customer account; empty for cash.
   string owner_id = 2;
-  // Unique among cash accounts in a currency, like vault:<branch>.
+  // Unique among cash accounts in a currency, like vault:<branch>. Opening
+  // a cash account whose name exists returns it, so a retry is safe.
   string name = 3;
   string currency = 4;
 }
@@ -80,6 +81,16 @@ message PostRequest {
   repeated Posting postings = 3;
   // Accounts that must not go below zero after this transaction.
   repeated string no_overdraft_account_ids = 4;
+  // Accounts that must keep at least a minimum after this transaction, like
+  // a savings account's minimum balance. Checked under the same locks.
+  repeated BalanceFloor floors = 5;
+}
+
+// BalanceFloor is the least an account may hold after a transaction.
+message BalanceFloor {
+  string account_id = 1;
+  // In minor units of the account's currency.
+  int64 min_minor = 2;
 }
 
 // LedgerEntry is one posted line, with its transaction's description.
