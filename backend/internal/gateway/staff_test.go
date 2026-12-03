@@ -69,6 +69,20 @@ func TestStaffAndCoreRoutes(t *testing.T) {
 		{"staff", "GET", "/v1/staff/customers/" + uuid.NewString() + "/documents/" + uuid.NewString(), "core"},
 		{"staff", "POST", "/v1/staff/branches", "core"},
 		{"customer", "PATCH", "/v1/staff/branches/" + uuid.NewString(), "401"},
+		{"customer", "GET", "/v1/products", "core"},
+		{"customer", "GET", "/v1/accounts", "core"},
+		{"customer", "POST", "/v1/accounts", "core"},
+		{"customer", "GET", "/v1/accounts/" + uuid.NewString() + "/transactions", "core"},
+		{"staff", "GET", "/v1/accounts", "401"},
+		{"staff", "GET", "/v1/staff/dashboard", "core"},
+		{"staff", "POST", "/v1/staff/cash/deposit", "core"},
+		{"staff", "POST", "/v1/staff/tills/" + uuid.NewString() + "/close", "core"},
+		{"staff", "POST", "/v1/staff/approvals/" + uuid.NewString() + "/approve", "core"},
+		{"staff", "GET", "/v1/staff/vaults", "core"},
+		{"customer", "POST", "/v1/staff/cash/withdrawal", "401"},
+		// No self-service deposits, unless a load test turns them on.
+		{"customer", "POST", "/v1/wallets/" + uuid.NewString() + "/deposits", "Not Found"},
+		{"customer", "POST", "/v1/wallets", "Not Found"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.who+" "+tt.method+" "+tt.path, func(t *testing.T) {

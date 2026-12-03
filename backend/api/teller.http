@@ -1,0 +1,88 @@
+# A teller's day at the second branch, through the gateway. Run make
+# seed-demo first, and put DEMO_STAFF_PASSWORD from .env below.
+@baseUrl = http://localhost:8090
+@password = paste DEMO_STAFF_PASSWORD from .env here
+@teller = {{tellerLogin.response.body.access_token}}
+@manager = {{managerLogin.response.body.access_token}}
+@tillId = {{till.response.body.tills[0].id}}
+@accountId = {{lookup.response.body.id}}
+
+### The teller signs in
+# @name tellerLogin
+POST {{baseUrl}}/v1/staff/auth/login
+Content-Type: application/json
+
+{"email": "teller.br2@bank.test", "password": "{{password}}"}
+
+### And the branch manager
+# @name managerLogin
+POST {{baseUrl}}/v1/staff/auth/login
+Content-Type: application/json
+
+{"email": "manager.br2@bank.test", "password": "{{password}}"}
+
+### The branch's vault
+GET {{baseUrl}}/v1/staff/vaults
+Authorization: Bearer {{manager}}
+
+### Open a till in shillings (409 if it's open already: fine)
+POST {{baseUrl}}/v1/staff/tills
+Authorization: Bearer {{teller}}
+Content-Type: application/json
+
+{"currency": "TZS"}
+
+### Ask for a TSh 2,000,000 float from the vault: it waits for the manager
+# @name float
+POST {{baseUrl}}/v1/staff/tills/float
+Authorization: Bearer {{teller}}
+Content-Type: application/json
+
+{"currency": "TZS", "amount": 200000000, "note": "Morning float"}
+
+### What waits for the manager
+GET {{baseUrl}}/v1/staff/approvals
+Authorization: Bearer {{manager}}
+
+### The manager approves it
+POST {{baseUrl}}/v1/staff/approvals/{{float.response.body.id}}/approve
+Authorization: Bearer {{manager}}
+
+### The teller's till, with what's in it
+# @name till
+GET {{baseUrl}}/v1/staff/tills
+Authorization: Bearer {{teller}}
+
+### Grace is at the counter: find her account by number (seed-demo printed it)
+# @name lookup
+GET {{baseUrl}}/v1/staff/accounts?number=0020000000032
+Authorization: Bearer {{teller}}
+
+### TSh 150,000 in
+POST {{baseUrl}}/v1/staff/cash/deposit
+Authorization: Bearer {{teller}}
+Content-Type: application/json
+
+{"account_id": "{{accountId}}", "amount": 15000000}
+
+### TSh 50,000 out: under the threshold, so at once
+POST {{baseUrl}}/v1/staff/cash/withdrawal
+Authorization: Bearer {{teller}}
+Content-Type: application/json
+
+{"account_id": "{{accountId}}", "amount": 5000000}
+
+### The till's movements
+GET {{baseUrl}}/v1/staff/tills/{{tillId}}/transactions
+Authorization: Bearer {{teller}}
+
+### The day's dashboard, for the manager
+GET {{baseUrl}}/v1/staff/dashboard
+Authorization: Bearer {{manager}}
+
+### Close the till: count the cash and enter it. Count TSh 1,000 short to see a shortage.
+POST {{baseUrl}}/v1/staff/tills/{{tillId}}/close
+Authorization: Bearer {{teller}}
+Content-Type: application/json
+
+{"counted_amount": 0}

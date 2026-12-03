@@ -30,7 +30,11 @@ type Config struct {
 	IPLimit       int                  // requests per minute from one IP address, to public routes
 	UserLimit     int                  // requests per minute from one user
 	Origins       []string             // browser apps that may call us
-	Logger        *slog.Logger
+	// DevDeposits serves the course's self-service wallets and deposits,
+	// for load tests and chaos experiments. Off by default: in the bank,
+	// cash comes in through a teller, and accounts open through core.
+	DevDeposits bool
+	Logger      *slog.Logger
 }
 
 // How long each service gets to answer. Auth hashes passwords, slowly.
@@ -79,10 +83,12 @@ func New(cfg Config) http.Handler {
 	mux.Handle("/v1/auth/", private(authTimeout, auth))
 
 	wallet := &walletAPI{client: cfg.Wallet}
-	mux.Handle("POST /v1/wallets", private(walletTimeout, rpc(wallet.create)))
+	if cfg.DevDeposits {
+		mux.Handle("POST /v1/wallets", private(walletTimeout, rpc(wallet.create)))
+		mux.Handle("POST /v1/wallets/{id}/deposits", private(walletTimeout, rpc(wallet.deposit)))
+	}
 	mux.Handle("GET /v1/wallets/{id}", private(walletTimeout, rpc(wallet.get)))
 	mux.Handle("GET /v1/wallets/{id}/balance", private(walletTimeout, rpc(wallet.balance)))
-	mux.Handle("POST /v1/wallets/{id}/deposits", private(walletTimeout, rpc(wallet.deposit)))
 	// Statements are files, not messages: the wallet's REST API streams them.
 	mux.Handle("GET /v1/wallets/{id}/statement.csv", private(reportTimeout, newProxy(cfg.WalletAPI)))
 	// Quotes and conversions: only our users call them, so they stay REST.
@@ -115,6 +121,15 @@ func New(cfg Config) http.Handler {
 	mux.Handle("/v1/staff/customers", staff(coreTimeout, core))
 	mux.Handle("/v1/staff/customers/", staff(coreTimeout, core))
 	mux.Handle("GET /v1/staff/customers/{id}/documents/{doc}", slow(documentTimeout, staff(documentTimeout, core)))
+
+	// Accounts, tills, cash and approvals, at core too.
+	mux.Handle("GET /v1/products", private(coreTimeout, core))
+	mux.Handle("/v1/accounts", private(coreTimeout, core))
+	mux.Handle("/v1/accounts/", private(coreTimeout, core))
+	for _, p := range []string{"products", "dashboard", "accounts", "tills", "cash", "approvals", "vaults"} {
+		mux.Handle("/v1/staff/"+p, staff(coreTimeout, core))
+		mux.Handle("/v1/staff/"+p+"/", staff(coreTimeout, core))
+	}
 	mux.HandleFunc("/", httpx.NotFound)
 
 	// Observe goes first. We face the internet, so a client's trace context

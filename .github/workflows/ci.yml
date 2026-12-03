@@ -127,6 +127,7 @@ jobs:
         env:
           GATEWAY_IP_LIMIT: 1000 # k6 signs up fifty users, from one address
           TRANSFER_RISK_MAX_COUNT: 1000 # and each sends far more than five transfers
+          GATEWAY_DEV_DEPOSITS: true # and funds its wallet the course's way
       - run: make loadtest
       - if: failure()
         run: docker compose --profile app logs

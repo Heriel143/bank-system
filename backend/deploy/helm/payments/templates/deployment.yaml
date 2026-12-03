@@ -96,9 +96,17 @@ spec:
             {{- range $dir, $secret := $svc.files }}
             - {name: {{ $dir }}, mountPath: /run/secrets/{{ $dir }}, readOnly: true}
             {{- end }}
+            # The one place a service may write, when it needs one.
+            {{- range $dir, $path := $svc.writable }}
+            - {name: {{ $dir }}, mountPath: {{ $path }}}
+            {{- end }}
       volumes:
         {{- range $dir, $secret := $svc.files }}
         - name: {{ $dir }}
           secret: {secretName: {{ $secret }}, defaultMode: 0440}
+        {{- end }}
+        {{- range $dir, $path := $svc.writable }}
+        - name: {{ $dir }}
+          emptyDir: {}
         {{- end }}
 {{- end }}

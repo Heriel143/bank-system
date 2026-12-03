@@ -1,0 +1,37 @@
+# A customer's accounts, through the gateway. Run make seed-demo first:
+# Amina is a customer at the main branch who passed KYC.
+@baseUrl = http://localhost:8090
+@customer = {{login.response.body.access_token}}
+@accountId = {{accounts.response.body.accounts[0].id}}
+
+### Amina signs in
+# @name login
+POST {{baseUrl}}/v1/auth/login
+Content-Type: application/json
+
+{"email": "amina@example.com", "password": "correct horse battery staple"}
+
+### What she can open
+# @name products
+GET {{baseUrl}}/v1/products
+Authorization: Bearer {{customer}}
+
+### A current account, in shillings
+POST {{baseUrl}}/v1/accounts
+Authorization: Bearer {{customer}}
+Content-Type: application/json
+
+{"product_id": "{{products.response.body.products[1].id}}"}
+
+### Her accounts, with balances
+# @name accounts
+GET {{baseUrl}}/v1/accounts
+Authorization: Bearer {{customer}}
+
+### One account
+GET {{baseUrl}}/v1/accounts/{{accountId}}
+Authorization: Bearer {{customer}}
+
+### Its history, newest first
+GET {{baseUrl}}/v1/accounts/{{accountId}}/transactions?limit=10
+Authorization: Bearer {{customer}}

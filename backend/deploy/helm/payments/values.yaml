@@ -27,6 +27,7 @@ services:
       GATEWAY_WALLET_ADDR: dns:///wallet-grpc:9081
       GATEWAY_WALLET_URL: http://wallet:8081
       GATEWAY_AUTH_URL: http://auth:8082
+      GATEWAY_CORE_URL: http://core:8086
       GATEWAY_TRANSFER_URL: http://transfer:8083
       GATEWAY_WEBHOOK_URL: http://webhook:8085
       GATEWAY_REDIS_URL: redis://redis:6379/0
@@ -102,4 +103,23 @@ services:
       WEBHOOK_AUTH_PUBLIC_KEY_FILE: /run/secrets/auth/public.pem
     resources:
       requests: {cpu: 25m, memory: 32Mi}
+      limits: {memory: 256Mi}
+
+  # Branches, customers, KYC, accounts and cash. One replica: its documents
+  # are on a disk of its own, an emptyDir, gone with the pod. In production,
+  # an object store takes its place, and it scales like the others.
+  core:
+    replicas: 1
+    ports: {http: 8086, internal: 9096}
+    database: core-db
+    files: {tls: core-tls, auth: auth-public-key}
+    writable: {docs: /data}
+    env:
+      CORE_WALLET_ADDR: dns:///wallet-grpc:9081
+      CORE_NATS_URL: nats://nats:4222
+      CORE_AUTH_PUBLIC_KEY_FILE: /run/secrets/auth/public.pem
+      CORE_TLS_DIR: /run/secrets/tls
+      CORE_DOCS_DIR: /data/kyc-documents
+    resources:
+      requests: {cpu: 50m, memory: 32Mi}
       limits: {memory: 256Mi}

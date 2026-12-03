@@ -104,6 +104,7 @@ func main() {
 			IPLimit:       cfg.IPLimit,
 			UserLimit:     cfg.UserLimit,
 			Origins:       cfg.Origins,
+			DevDeposits:   cfg.DevDeposits,
 			Logger:        logger,
 		}),
 		// We face the internet: every phase of a request has a limit.

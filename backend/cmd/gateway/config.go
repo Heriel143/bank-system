@@ -25,6 +25,7 @@ type Config struct {
 	IPLimit         int
 	UserLimit       int
 	Origins         []string
+	DevDeposits     bool
 	AuthURL         *url.URL
 	CoreURL         *url.URL
 	TransferURL     *url.URL
@@ -50,6 +51,7 @@ func loadConfig(env *config.Env) (Config, error) {
 		IPLimit:         env.Int("GATEWAY_IP_LIMIT", 20),
 		UserLimit:       env.Int("GATEWAY_USER_LIMIT", 120),
 		Origins:         strings.Split(env.String("GATEWAY_CORS_ORIGINS", "http://localhost:5173"), ","),
+		DevDeposits:     env.OneOf("GATEWAY_DEV_DEPOSITS", "false", "false", "true") == "true",
 		AuthURL: config.Parse(env, "GATEWAY_AUTH_URL",
 			&url.URL{Scheme: "http", Host: "localhost:8082"}, url.Parse),
 		CoreURL: config.Parse(env, "GATEWAY_CORE_URL",

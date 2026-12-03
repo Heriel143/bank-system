@@ -62,7 +62,8 @@ loadtest:
 # ten minutes that our velocity limit allows.
 .PHONY: loadtest-up sagas
 loadtest-up:
-	@GATEWAY_IP_LIMIT=1000 TRANSFER_RISK_MAX_COUNT=1000 docker compose --profile app up -d --build --wait
+	@GATEWAY_IP_LIMIT=1000 TRANSFER_RISK_MAX_COUNT=1000 GATEWAY_DEV_DEPOSITS=true \
+		docker compose --profile app up -d --build --wait
 
 # How long the last load test's sagas took: what people waiting for their
 # money feel, after the 202.
@@ -155,6 +156,12 @@ admin:
 	@AUTH_ADMIN_PASSWORD="$(ADMIN_PASSWORD)" docker compose run --rm --no-deps \
 		-e AUTH_ADMIN_PASSWORD auth -create-admin "$(ADMIN_EMAIL)"
 
+# Demo data, through the gateway: staff at both branches, cash in the vaults,
+# and customers with accounts. Run after make admin; again changes nothing.
+.PHONY: seed-demo
+seed-demo:
+	@scripts/seed-demo.sh
+
 # A new Ed25519 key pair for signing access tokens, readable only by you. The
 # auth service gets the private key, every other service the public one.
 keys:
@@ -184,10 +191,10 @@ k8s-secrets:
 		--from-file=private.pem=secrets/auth_ed25519.pem $(KUBE_APPLY)
 	@kubectl create secret generic auth-public-key \
 		--from-file=public.pem=secrets/auth_ed25519.pub.pem $(KUBE_APPLY)
-	@for s in gateway wallet auth transfer notification; do \
+	@for s in gateway wallet auth transfer notification core; do \
 		kubectl create secret generic $$s-tls --from-file=secrets/tls/$$s $(KUBE_APPLY); \
 	done
-	@for s in wallet auth transfer notification webhook; do \
+	@for s in wallet auth transfer notification webhook core; do \
 		kubectl create secret generic $$s-db \
 			--from-literal=url=postgres://$${s}_app:$${s}_app@postgres:5432/$$s?sslmode=disable \
 			--from-literal=owner-url=postgres://$${s}_owner:$${s}_owner@postgres:5432/$$s?sslmode=disable \
@@ -197,7 +204,7 @@ k8s-secrets:
 # An image's tag says what's in it: never latest. kind loads our images
 # straight into its nodes, so there's no registry to push them to.
 TAG ?= $(shell git describe --always --dirty)
-SERVICES := gateway wallet auth transfer notification webhook
+SERVICES := gateway wallet auth transfer notification webhook core
 
 .PHONY: images deploy
 images:
@@ -217,6 +224,6 @@ deploy:
 # the transfer service and the wallet. Then: go run ./cmd/chaos
 .PHONY: chaos-up
 chaos-up:
-	@GATEWAY_IP_LIMIT=1000 TRANSFER_RISK_MAX_COUNT=1000 \
+	@GATEWAY_IP_LIMIT=1000 TRANSFER_RISK_MAX_COUNT=1000 GATEWAY_DEV_DEPOSITS=true \
 		GATEWAY_TRANSFER_URL=http://toxiproxy:18083 TRANSFER_WALLET_ADDR=dns:///toxiproxy:19081 \
 		docker compose --profile app --profile chaos up -d --build --wait $(SERVICES) toxiproxy
