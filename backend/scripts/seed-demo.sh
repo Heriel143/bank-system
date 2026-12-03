@@ -17,7 +17,7 @@ ADMIN_EMAIL=$(env_get ADMIN_EMAIL)
 ADMIN_PASSWORD=$(env_get ADMIN_PASSWORD)
 DEMO_PASSWORD=$(env_get DEMO_STAFF_PASSWORD || true)
 if [[ -z "$DEMO_PASSWORD" ]]; then
-  DEMO_PASSWORD=$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24)
+  DEMO_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=\n')
   printf '\n# Every demo staff member signs in with this, from make seed-demo.\nDEMO_STAFF_PASSWORD=%s\n' "$DEMO_PASSWORD" >> .env
   echo "added DEMO_STAFF_PASSWORD to .env"
 fi
@@ -27,22 +27,34 @@ BR2=b7a2c3d4-0002-4a00-8000-000000000002
 BODY=$(mktemp); trap 'rm -f "$BODY"' EXIT
 
 # call METHOD PATH TOKEN [JSON]: prints the status; the body is in $BODY.
+# The gateway limits sign-ins per address: on a 429, wait and try again.
 call() {
   local args=(-s -o "$BODY" -w '%{http_code}' -X "$1" "$API$2" -H 'Content-Type: application/json')
   [[ -n "$3" ]] && args+=(-H "Authorization: Bearer $3")
   [[ $# -ge 4 ]] && args+=(-d "$4")
-  curl "${args[@]}"
+  local status
+  for _ in $(seq 1 20); do
+    status=$(curl "${args[@]}")
+    [[ $status != 429 ]] && break
+    echo "  (rate limited: waiting 5s)" >&2
+    sleep 5
+  done
+  echo "$status"
 }
 field() { jq -r "$1" "$BODY"; }
 fail() { echo "seed-demo: $1: $(cat "$BODY")" >&2; exit 1; }
 
-staff_login() { # email password: prints a staff access token
-  [[ $(call POST /v1/staff/auth/login "" "{\"email\":\"$1\",\"password\":\"$2\"}") == 200 ]] || fail "sign in as $1"
-  field .access_token
+declare -A TOKENS # staff tokens, by email: each signs in once
+staff_login() { # email password: sets TOKEN to a staff access token
+  if [[ -z "${TOKENS[$1]:-}" ]]; then
+    [[ $(call POST /v1/staff/auth/login "" "{\"email\":\"$1\",\"password\":\"$2\"}") == 200 ]] || fail "sign in as $1"
+    TOKENS[$1]=$(field .access_token)
+  fi
+  TOKEN=${TOKENS[$1]}
 }
 
 echo "signing in as $ADMIN_EMAIL"
-ADMIN=$(staff_login "$ADMIN_EMAIL" "$ADMIN_PASSWORD")
+staff_login "$ADMIN_EMAIL" "$ADMIN_PASSWORD"; ADMIN=$TOKEN
 
 # staff EMAIL NAME ROLE BRANCH: creates them once, with the demo password.
 staff() {
@@ -70,7 +82,7 @@ staff reviewer@bank.test    "Dana Massawe"  reviewer       null
 
 # Cash in each vault, the first time only.
 for b in hq br2; do
-  manager=$(staff_login "manager.$b@bank.test" "$DEMO_PASSWORD")
+  staff_login "manager.$b@bank.test" "$DEMO_PASSWORD"; manager=$TOKEN
   call GET /v1/staff/vaults "$manager" >/dev/null
   if [[ $(field '[.vaults[] | select(.currency=="TZS")] | length') == 0 ]]; then
     branch=$([[ $b == hq ]] && echo $HQ || echo $BR2)
@@ -84,39 +96,56 @@ for b in hq br2; do
   fi
 done
 
-# customer BRANCH_CODE EMAIL FIRST LAST PHONE NIDA DEPOSIT_SHILLINGS
+# customer BRANCH_CODE EMAIL FIRST LAST PHONE NIDA DEPOSIT_SHILLINGS: each
+# step checks where they are first, so a run cut short picks up from there.
 customer() {
-  local b=$1 email=$2 password="correct horse battery staple"
+  local b=$1 email=$2 first=$3 last=$4 phone=$5 nida=$6 deposit=$7
+  local password="correct horse battery staple"
   local branch; branch=$([[ $b == hq ]] && echo $HQ || echo $BR2)
   [[ $(call POST /v1/auth/register "" "{\"email\":\"$email\",\"password\":\"$password\"}") =~ ^(201|409)$ ]] \
     || fail "register $email"
   [[ $(call POST /v1/auth/login "" "{\"email\":\"$email\",\"password\":\"$password\"}") == 200 ]] || fail "sign in as $email"
   local token; token=$(field .access_token)
-  if [[ $(call GET /v1/customers/me "$token") == 200 && $(field .status) == active ]]; then
-    return # done before
+
+  if [[ $(call GET /v1/customers/me "$token") == 404 ]]; then
+    [[ $(call POST /v1/customers/me "$token" "{\"first_name\":\"$first\",\"last_name\":\"$last\",
+      \"date_of_birth\":\"1990-05-17\",\"gender\":\"female\",\"phone\":\"$phone\",\"nida_number\":\"$nida\",
+      \"region\":\"Dar es Salaam\",\"district\":\"Ilala\",\"street\":\"Samora Avenue\",\"occupation\":\"Trader\",
+      \"home_branch_id\":\"$branch\"}") == 201 ]] || fail "profile for $email"
   fi
-  [[ $(call POST /v1/customers/me "$token" "{\"first_name\":\"$3\",\"last_name\":\"$4\",\"date_of_birth\":\"1990-05-17\",
-    \"gender\":\"female\",\"phone\":\"$5\",\"nida_number\":\"$6\",\"region\":\"Dar es Salaam\",\"district\":\"Ilala\",
-    \"street\":\"Samora Avenue\",\"occupation\":\"Trader\",\"home_branch_id\":\"$branch\"}") =~ ^(201|409)$ ]] \
-    || fail "profile for $email"
-  local id; call GET /v1/customers/me "$token" >/dev/null; id=$(field .id)
-  for doc in "national_id api/samples/national-id.pdf" "selfie api/samples/selfie.jpg"; do
-    set -- $doc
-    curl -s -o /dev/null "$API/v1/customers/me/documents" -H "Authorization: Bearer $token" -F "type=$1" -F "file=@$2"
-  done
-  call POST /v1/customers/me/kyc/submit "$token" >/dev/null
-  local kyc; kyc=$(staff_login "kyc.$b@bank.test" "$DEMO_PASSWORD")
-  [[ $(call POST "/v1/staff/customers/$id/kyc/approve" "$kyc" '{"risk_rating":"low"}') == 200 ]] || fail "approve $email"
-  call GET /v1/products "$token" >/dev/null
-  local savings; savings=$(field '.products[] | select(.code=="SAV-TZS") | .id')
-  [[ $(call POST /v1/accounts "$token" "{\"product_id\":\"$savings\"}") == 201 ]] || fail "open an account for $email"
-  local account number; account=$(field .id); number=$(field .account_number)
-  # The teller takes their first deposit.
-  local teller; teller=$(staff_login "teller.$b@bank.test" "$DEMO_PASSWORD")
-  call POST /v1/staff/tills "$teller" '{"currency":"TZS"}' >/dev/null # opened, or already open
-  [[ $(call POST /v1/staff/cash/deposit "$teller" "{\"account_id\":\"$account\",\"amount\":$(( $7 * 100 ))}") =~ ^20[12]$ ]] \
-    || fail "deposit for $email"
-  echo "  customer: $email, account $number, TSh $7"
+  local id status; id=$(field .id); status=$(field .status)
+  if [[ $status == pending_kyc || $status == rejected ]]; then
+    curl -s -o /dev/null "$API/v1/customers/me/documents" -H "Authorization: Bearer $token" \
+      -F type=national_id -F file=@api/samples/national-id.pdf
+    curl -s -o /dev/null "$API/v1/customers/me/documents" -H "Authorization: Bearer $token" \
+      -F type=selfie -F file=@api/samples/selfie.jpg
+    [[ $(call POST /v1/customers/me/kyc/submit "$token") == 200 ]] || fail "submit KYC for $email"
+    status=kyc_submitted
+  fi
+  if [[ $status == kyc_submitted ]]; then
+    staff_login "kyc.$b@bank.test" "$DEMO_PASSWORD"; local kyc=$TOKEN
+    [[ $(call POST "/v1/staff/customers/$id/kyc/approve" "$kyc" '{"risk_rating":"low"}') == 200 ]] || fail "approve $email"
+  fi
+
+  call GET /v1/accounts "$token" >/dev/null
+  local account number balance
+  account=$(field '[.accounts[] | select(.product.code=="SAV-TZS")][0].id')
+  if [[ $account == null ]]; then
+    call GET /v1/products "$token" >/dev/null
+    local savings; savings=$(field '.products[] | select(.code=="SAV-TZS") | .id')
+    [[ $(call POST /v1/accounts "$token" "{\"product_id\":\"$savings\"}") == 201 ]] || fail "open an account for $email"
+    account=$(field .id)
+  fi
+  call GET "/v1/accounts/$account" "$token" >/dev/null
+  number=$(field .account_number); balance=$(field .balance)
+  if [[ $balance == 0 ]]; then
+    # The teller takes their first deposit.
+    staff_login "teller.$b@bank.test" "$DEMO_PASSWORD"; local teller=$TOKEN
+    call POST /v1/staff/tills "$teller" '{"currency":"TZS"}' >/dev/null # opened, or open already
+    [[ $(call POST /v1/staff/cash/deposit "$teller" "{\"account_id\":\"$account\",\"amount\":$((deposit * 100))}") =~ ^20[12]$ ]] \
+      || fail "deposit for $email"
+  fi
+  echo "  customer: $email, account $number"
 }
 echo "customers"
 customer hq  amina@example.com  Amina  Juma    +255754000101 19900517000000000101 750000
