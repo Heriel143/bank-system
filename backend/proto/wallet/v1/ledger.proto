@@ -1,0 +1,138 @@
+syntax = "proto3";
+
+package wallet.v1;
+
+import "google/protobuf/timestamp.proto";
+import "wallet/v1/wallet.proto";
+
+// LedgerService is the ledger, for the core service: the bank's accounts and
+// cash live in core, and every movement of their money is posted here, as one
+// balanced transaction. Only core's certificate may call it. The ledger checks
+// what only it can: that a transaction balances, that no protected account
+// goes below zero, and that a key is posted once.
+service LedgerService {
+  // CreateAccount opens a ledger account: a customer's, or cash in a vault or till.
+  rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse);
+  // Post records a balanced transaction, once per idempotency key: the same
+  // key again returns the first transaction, and posts nothing.
+  rpc Post(PostRequest) returns (PostResponse);
+  // GetBalances returns accounts' balances, derived from their entries.
+  rpc GetBalances(GetBalancesRequest) returns (GetBalancesResponse);
+  // ListEntries returns a page of an account's entries, newest first.
+  rpc ListEntries(ListEntriesRequest) returns (ListEntriesResponse);
+  // SetFrozen freezes or unfreezes an account. Nothing posts to a frozen account.
+  rpc SetFrozen(SetFrozenRequest) returns (SetFrozenResponse);
+}
+
+// AccountType is what a ledger account holds.
+enum AccountType {
+  ACCOUNT_TYPE_UNSPECIFIED = 0;
+  // A customer's money: a liability of the bank, so credits raise it.
+  ACCOUNT_TYPE_CUSTOMER = 1;
+  // Cash the bank holds, in a vault or a till, or a cash difference: an asset,
+  // so debits raise it.
+  ACCOUNT_TYPE_CASH = 2;
+}
+
+// Direction is the side of an entry.
+enum Direction {
+  DIRECTION_UNSPECIFIED = 0;
+  DIRECTION_DEBIT = 1;
+  DIRECTION_CREDIT = 2;
+}
+
+// LedgerAccount is an account in the ledger.
+message LedgerAccount {
+  string id = 1;
+  AccountType type = 2;
+  // A customer account's owner: the auth service's user. Empty for cash.
+  string owner_id = 3;
+  string name = 4;
+  string currency = 5;
+  bool frozen = 6;
+}
+
+message CreateAccountRequest {
+  AccountType type = 1;
+  // Required for a customer account; empty for cash.
+  string owner_id = 2;
+  // Unique among cash accounts in a currency, like vault:<branch>.
+  string name = 3;
+  string currency = 4;
+}
+
+message CreateAccountResponse {
+  LedgerAccount account = 1;
+}
+
+// Posting is one line of a transaction.
+message Posting {
+  string account_id = 1;
+  Direction direction = 2;
+  Money amount = 3;
+}
+
+message PostRequest {
+  // The caller's own ID for this movement of money, like a cash transaction's.
+  string idempotency_key = 1;
+  // What people read in a statement, like "Cash deposit at Main Branch".
+  string description = 2;
+  repeated Posting postings = 3;
+  // Accounts that must not go below zero after this transaction.
+  repeated string no_overdraft_account_ids = 4;
+}
+
+// LedgerEntry is one posted line, with its transaction's description.
+message LedgerEntry {
+  int64 id = 1;
+  string transaction_id = 2;
+  string account_id = 3;
+  Direction direction = 4;
+  Money amount = 5;
+  string description = 6;
+  google.protobuf.Timestamp create_time = 7;
+}
+
+message PostResponse {
+  string transaction_id = 1;
+  repeated LedgerEntry entries = 2;
+  // True when the key had been posted before, and nothing new was posted.
+  bool replayed = 3;
+  google.protobuf.Timestamp create_time = 4;
+}
+
+message GetBalancesRequest {
+  repeated string account_ids = 1;
+}
+
+// AccountBalance is one account's balance.
+message AccountBalance {
+  string account_id = 1;
+  Money balance = 2;
+}
+
+message GetBalancesResponse {
+  repeated AccountBalance balances = 1;
+}
+
+message ListEntriesRequest {
+  string account_id = 1;
+  // From a previous response's next_page_token; empty for the newest page.
+  string page_token = 2;
+  int32 page_size = 3;
+}
+
+message ListEntriesResponse {
+  repeated LedgerEntry entries = 1;
+  // Empty on the last page.
+  string next_page_token = 2;
+}
+
+message SetFrozenRequest {
+  string account_id = 1;
+  bool frozen = 2;
+}
+
+message SetFrozenResponse {
+  LedgerAccount account = 1;
+}

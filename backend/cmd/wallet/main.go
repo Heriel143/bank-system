@@ -200,18 +200,23 @@ func main() {
 	noToken := []string{
 		healthpb.Health_ServiceDesc.ServiceName,
 		walletv1.HoldService_ServiceDesc.ServiceName,
+		walletv1.LedgerService_ServiceDesc.ServiceName,
 	}
 	grpcSrv := grpcx.NewServer(logger, credentials.NewTLS(certs.Server()),
 		// Who may call what, by their certificates. The gateway calls the
-		// wallet API for its users, and only sagas may hold money.
+		// wallet API for its users, only sagas may hold money, and only the
+		// core service posts the bank's accounts and cash: ops too, for the
+		// development tools that fund test accounts.
 		mtls.Authorize(map[string][]string{
 			walletv1.WalletService_ServiceDesc.ServiceName: {"gateway"},
 			walletv1.HoldService_ServiceDesc.ServiceName:   {"transfer"},
-			healthpb.Health_ServiceDesc.ServiceName:        {"gateway", "transfer"},
+			walletv1.LedgerService_ServiceDesc.ServiceName: {"core", "ops"},
+			healthpb.Health_ServiceDesc.ServiceName:        {"gateway", "transfer", "core"},
 		}),
 		verifier.UnaryInterceptor(noToken...))
 	walletv1.RegisterWalletServiceServer(grpcSrv, wallet.NewGRPCServer(svc, keys))
 	walletv1.RegisterHoldServiceServer(grpcSrv, wallet.NewHoldServer(svc))
+	walletv1.RegisterLedgerServiceServer(grpcSrv, wallet.NewLedgerServer(store))
 	healthSrv := grpchealth.NewServer()
 	healthpb.RegisterHealthServer(grpcSrv, healthSrv)
 	// Reflection lets tools like grpcurl discover our API. Handy in

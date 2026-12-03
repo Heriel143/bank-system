@@ -53,3 +53,29 @@ FROM (
 ) AS lines
 GROUP BY currency, ROLLUP (account)
 ORDER BY currency, account IS NULL, account;
+
+-- name: CreateKeyedTransaction :one
+-- A transaction posted for another service, under its idempotency key.
+INSERT INTO transactions (description, idempotency_key)
+VALUES ($1, $2)
+RETURNING *;
+
+-- name: GetTransactionByKey :one
+SELECT * FROM transactions
+WHERE idempotency_key = $1;
+
+-- name: ListEntriesByTransaction :many
+SELECT * FROM entries
+WHERE transaction_id = $1
+ORDER BY id;
+
+-- name: ListAccountActivity :many
+-- An account's entries with their transactions' descriptions, newest first,
+-- one page at a time: what a customer's transaction history shows.
+SELECT e.id, e.transaction_id, e.account_id, e.direction, e.amount, e.currency, e.created_at, t.description
+FROM entries e
+JOIN transactions t ON t.id = e.transaction_id
+WHERE e.account_id = @account_id
+  AND e.id < @before_id
+ORDER BY e.id DESC
+LIMIT @page_size;

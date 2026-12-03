@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const balanceBefore = `-- name: BalanceBefore :one
@@ -68,17 +69,121 @@ func (q *Queries) CreateEntry(ctx context.Context, arg CreateEntryParams) (Entry
 	return i, err
 }
 
+const createKeyedTransaction = `-- name: CreateKeyedTransaction :one
+INSERT INTO transactions (description, idempotency_key)
+VALUES ($1, $2)
+RETURNING id, description, created_at, idempotency_key
+`
+
+type CreateKeyedTransactionParams struct {
+	Description    string      `json:"description"`
+	IdempotencyKey pgtype.Text `json:"idempotency_key"`
+}
+
+// A transaction posted for another service, under its idempotency key.
+func (q *Queries) CreateKeyedTransaction(ctx context.Context, arg CreateKeyedTransactionParams) (Transaction, error) {
+	row := q.db.QueryRow(ctx, createKeyedTransaction, arg.Description, arg.IdempotencyKey)
+	var i Transaction
+	err := row.Scan(
+		&i.ID,
+		&i.Description,
+		&i.CreatedAt,
+		&i.IdempotencyKey,
+	)
+	return i, err
+}
+
 const createTransaction = `-- name: CreateTransaction :one
 INSERT INTO transactions (description)
 VALUES ($1)
-RETURNING id, description, created_at
+RETURNING id, description, created_at, idempotency_key
 `
 
 func (q *Queries) CreateTransaction(ctx context.Context, description string) (Transaction, error) {
 	row := q.db.QueryRow(ctx, createTransaction, description)
 	var i Transaction
-	err := row.Scan(&i.ID, &i.Description, &i.CreatedAt)
+	err := row.Scan(
+		&i.ID,
+		&i.Description,
+		&i.CreatedAt,
+		&i.IdempotencyKey,
+	)
 	return i, err
+}
+
+const getTransactionByKey = `-- name: GetTransactionByKey :one
+SELECT id, description, created_at, idempotency_key FROM transactions
+WHERE idempotency_key = $1
+`
+
+func (q *Queries) GetTransactionByKey(ctx context.Context, idempotencyKey pgtype.Text) (Transaction, error) {
+	row := q.db.QueryRow(ctx, getTransactionByKey, idempotencyKey)
+	var i Transaction
+	err := row.Scan(
+		&i.ID,
+		&i.Description,
+		&i.CreatedAt,
+		&i.IdempotencyKey,
+	)
+	return i, err
+}
+
+const listAccountActivity = `-- name: ListAccountActivity :many
+SELECT e.id, e.transaction_id, e.account_id, e.direction, e.amount, e.currency, e.created_at, t.description
+FROM entries e
+JOIN transactions t ON t.id = e.transaction_id
+WHERE e.account_id = $1
+  AND e.id < $2
+ORDER BY e.id DESC
+LIMIT $3
+`
+
+type ListAccountActivityParams struct {
+	AccountID uuid.UUID `json:"account_id"`
+	BeforeID  int64     `json:"before_id"`
+	PageSize  int32     `json:"page_size"`
+}
+
+type ListAccountActivityRow struct {
+	ID            int64          `json:"id"`
+	TransactionID uuid.UUID      `json:"transaction_id"`
+	AccountID     uuid.UUID      `json:"account_id"`
+	Direction     EntryDirection `json:"direction"`
+	Amount        int64          `json:"amount"`
+	Currency      string         `json:"currency"`
+	CreatedAt     time.Time      `json:"created_at"`
+	Description   string         `json:"description"`
+}
+
+// An account's entries with their transactions' descriptions, newest first,
+// one page at a time: what a customer's transaction history shows.
+func (q *Queries) ListAccountActivity(ctx context.Context, arg ListAccountActivityParams) ([]ListAccountActivityRow, error) {
+	rows, err := q.db.Query(ctx, listAccountActivity, arg.AccountID, arg.BeforeID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAccountActivityRow{}
+	for rows.Next() {
+		var i ListAccountActivityRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TransactionID,
+			&i.AccountID,
+			&i.Direction,
+			&i.Amount,
+			&i.Currency,
+			&i.CreatedAt,
+			&i.Description,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listEntriesByAccount = `-- name: ListEntriesByAccount :many
@@ -98,6 +203,40 @@ type ListEntriesByAccountParams struct {
 // Newest first, one page at a time: pass the last id you saw as before_id.
 func (q *Queries) ListEntriesByAccount(ctx context.Context, arg ListEntriesByAccountParams) ([]Entry, error) {
 	rows, err := q.db.Query(ctx, listEntriesByAccount, arg.AccountID, arg.BeforeID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Entry{}
+	for rows.Next() {
+		var i Entry
+		if err := rows.Scan(
+			&i.ID,
+			&i.TransactionID,
+			&i.AccountID,
+			&i.Direction,
+			&i.Amount,
+			&i.Currency,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEntriesByTransaction = `-- name: ListEntriesByTransaction :many
+SELECT id, transaction_id, account_id, direction, amount, currency, created_at FROM entries
+WHERE transaction_id = $1
+ORDER BY id
+`
+
+func (q *Queries) ListEntriesByTransaction(ctx context.Context, transactionID uuid.UUID) ([]Entry, error) {
+	rows, err := q.db.Query(ctx, listEntriesByTransaction, transactionID)
 	if err != nil {
 		return nil, err
 	}

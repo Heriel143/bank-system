@@ -16,6 +16,7 @@ var exponents = map[string]int{
 	"GBP": 2,
 	"JPY": 0,
 	"KWD": 3,
+	"TZS": 2,
 	"USD": 2,
 }
 
