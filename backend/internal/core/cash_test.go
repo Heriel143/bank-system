@@ -162,6 +162,9 @@ func TestLargeWithdrawalNeedsAnotherManager(t *testing.T) {
 	if err != nil || len(pending) != 1 || pending[0].ID != big.ID {
 		t.Fatalf("pending: %+v, %v", pending, err)
 	}
+	if pending[0].AccountNumber != current.AccountNumber {
+		t.Errorf("pending account number = %q, want %q", pending[0].AccountNumber, current.AccountNumber)
+	}
 	// A manager elsewhere doesn't see it.
 	if _, err := e.svc.Approve(t.Context(), atBranch(e.newBranch(t).ID, authn.RoleBranchManager), big.ID); !errors.Is(err, core.ErrCashNotFound) {
 		t.Errorf("another branch's manager: err = %v, want ErrCashNotFound", err)
@@ -269,6 +272,23 @@ func TestCloseTillWithShortage(t *testing.T) {
 	// A new shift opens a new till.
 	if _, err := e.svc.OpenTill(t.Context(), d.teller, "TZS"); err != nil {
 		t.Errorf("next shift: %v", err)
+	}
+
+	// The count stays to be seen: by the teller, and by their manager.
+	for _, who := range []authn.User{d.teller, d.manager} {
+		closed, err := e.svc.ClosedTills(t.Context(), who)
+		if err != nil || len(closed) != 1 || closed[0].ID != d.till.ID || *closed[0].Variance != -tzs(1_000) {
+			t.Errorf("closed tills for %v: %+v, %v", who.Roles, closed, err)
+		}
+	}
+	// Not by another teller, or another branch's manager.
+	for _, who := range []authn.User{
+		atBranch(d.branch, authn.RoleTeller),
+		atBranch(e.newBranch(t).ID, authn.RoleBranchManager),
+	} {
+		if closed, err := e.svc.ClosedTills(t.Context(), who); err != nil || len(closed) != 0 {
+			t.Errorf("closed tills for an outsider %v: %+v, %v", who.Roles, closed, err)
+		}
 	}
 }
 

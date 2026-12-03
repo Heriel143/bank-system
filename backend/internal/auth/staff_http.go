@@ -38,6 +38,15 @@ type (
 	staffListResponse struct {
 		Staff []Staff `json:"staff"`
 	}
+	// A name in the directory: who made or approved something, for any
+	// member of staff to read. Nothing else about them.
+	directoryEntry struct {
+		ID       uuid.UUID `json:"id"`
+		FullName string    `json:"full_name"`
+	}
+	directoryResponse struct {
+		Staff []directoryEntry `json:"staff"`
+	}
 )
 
 // registerStaff adds the staff routes. Signing in and changing a password
@@ -49,6 +58,7 @@ func (h *Handler) registerStaff(mux *http.ServeMux) {
 	mux.Handle("POST /v1/staff/auth/logout", httpx.HandlerFunc(h.staffLogout))
 	mux.Handle("POST /v1/staff/auth/password", httpx.HandlerFunc(h.changeStaffPassword))
 	mux.Handle("GET /v1/staff/auth/me", h.staffVerifier.Require(httpx.HandlerFunc(h.staffMe)))
+	mux.Handle("GET /v1/staff/directory", h.staffVerifier.Require(httpx.HandlerFunc(h.staffDirectory)))
 
 	admin := func(f httpx.HandlerFunc) http.Handler {
 		return httpx.Chain(f, h.staffVerifier.Require, authn.RequireRole(RoleAdmin))
@@ -117,6 +127,21 @@ func (h *Handler) staffMe(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	httpx.WriteJSON(w, r, http.StatusOK, st)
+	return nil
+}
+
+// staffDirectory names every member of staff, disabled ones too: they may
+// have made a cash movement or a KYC decision that someone still reads.
+func (h *Handler) staffDirectory(w http.ResponseWriter, r *http.Request) error {
+	list, err := h.svc.ListStaff(r.Context())
+	if err != nil {
+		return err
+	}
+	entries := make([]directoryEntry, len(list))
+	for i, st := range list {
+		entries[i] = directoryEntry{ID: st.ID, FullName: st.FullName}
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, directoryResponse{Staff: entries})
 	return nil
 }
 

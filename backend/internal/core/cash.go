@@ -71,6 +71,7 @@ type CashTransaction struct {
 	Kind           string     `json:"kind"`
 	BranchID       uuid.UUID  `json:"branch_id"`
 	AccountID      *uuid.UUID `json:"account_id,omitempty"`
+	AccountNumber  string     `json:"account_number,omitempty"` // in the approvals list
 	TillID         *uuid.UUID `json:"till_id,omitempty"`
 	Amount         int64      `json:"amount"`
 	Currency       string     `json:"currency"`
@@ -271,6 +272,25 @@ func (s *Service) MyTills(ctx context.Context, teller authn.User) ([]Till, error
 			b := balances[ids[i]]
 			tills[i].Balance = &b
 		}
+	}
+	return tills, nil
+}
+
+// ClosedTills returns tills closed in the last 30 days, newest first, with
+// their count and variance: a teller sees their own; a branch manager or an
+// admin sees their branch's, or every branch's from head office.
+func (s *Service) ClosedTills(ctx context.Context, staff authn.User) ([]Till, error) {
+	p := coredb.ClosedTillsParams{BranchID: staff.BranchID}
+	if !authn.HasAnyRole(staff, authn.RoleBranchManager, authn.RoleAdmin) {
+		p.TellerStaffID = &staff.ID
+	}
+	rows, err := s.q.ClosedTills(ctx, p)
+	if err != nil {
+		return nil, fmt.Errorf("closed tills: %w", err)
+	}
+	tills := make([]Till, len(rows))
+	for i, r := range rows {
+		tills[i] = toTill(r)
 	}
 	return tills, nil
 }
@@ -512,7 +532,10 @@ func (s *Service) PendingApprovals(ctx context.Context, staff authn.User) ([]Cas
 	}
 	list := make([]CashTransaction, len(rows))
 	for i, r := range rows {
-		list[i] = toCash(r)
+		list[i] = toCash(r.CashTransaction)
+		if r.AccountNumber != nil {
+			list[i].AccountNumber = *r.AccountNumber
+		}
 	}
 	return list, nil
 }

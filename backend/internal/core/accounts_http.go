@@ -42,6 +42,7 @@ func (h *Handler) registerAccounts(mux *http.ServeMux) {
 
 	mux.Handle("GET /v1/staff/tills", staff(h.myTills, teller))
 	mux.Handle("POST /v1/staff/tills", staff(h.openTill, teller))
+	mux.Handle("GET /v1/staff/tills/closed", staff(h.closedTills, teller, manager, admin))
 	mux.Handle("POST /v1/staff/tills/float", staff(h.tillTransfer(h.svc.RequestFloat), teller))
 	mux.Handle("POST /v1/staff/tills/return", staff(h.tillTransfer(h.svc.ReturnCash), teller))
 	mux.Handle("POST /v1/staff/tills/{id}/close", staff(h.closeTill, teller))
@@ -226,6 +227,15 @@ func (h *Handler) changeAccount(
 
 func (h *Handler) myTills(w http.ResponseWriter, r *http.Request) error {
 	list, err := h.svc.MyTills(r.Context(), caller(r))
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, map[string][]Till{"tills": list})
+	return nil
+}
+
+func (h *Handler) closedTills(w http.ResponseWriter, r *http.Request) error {
+	list, err := h.svc.ClosedTills(r.Context(), caller(r))
 	if err != nil {
 		return err
 	}

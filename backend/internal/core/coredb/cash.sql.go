@@ -50,6 +50,55 @@ func (q *Queries) CloseTill(ctx context.Context, arg CloseTillParams) (TillSessi
 	return i, err
 }
 
+const closedTills = `-- name: ClosedTills :many
+SELECT id, teller_staff_id, branch_id, currency, ledger_account_id, status, opened_at, counted_amount, expected_amount, variance, closed_at FROM till_sessions
+WHERE status = 'closed'
+  AND closed_at > now() - interval '30 days'
+  AND ($1::uuid IS NULL OR teller_staff_id = $1::uuid)
+  AND ($2::uuid IS NULL OR branch_id = $2::uuid)
+ORDER BY closed_at DESC
+LIMIT 100
+`
+
+type ClosedTillsParams struct {
+	TellerStaffID *uuid.UUID
+	BranchID      *uuid.UUID
+}
+
+// Tills closed in the last 30 days, newest first: one teller's, one branch's,
+// or every branch's, for the variance after the count.
+func (q *Queries) ClosedTills(ctx context.Context, arg ClosedTillsParams) ([]TillSession, error) {
+	rows, err := q.db.Query(ctx, closedTills, arg.TellerStaffID, arg.BranchID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TillSession{}
+	for rows.Next() {
+		var i TillSession
+		if err := rows.Scan(
+			&i.ID,
+			&i.TellerStaffID,
+			&i.BranchID,
+			&i.Currency,
+			&i.LedgerAccountID,
+			&i.Status,
+			&i.OpenedAt,
+			&i.CountedAmount,
+			&i.ExpectedAmount,
+			&i.Variance,
+			&i.ClosedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createTill = `-- name: CreateTill :one
 INSERT INTO till_sessions (teller_staff_id, branch_id, currency, ledger_account_id)
 VALUES ($1, $2, $3, $4)
@@ -484,40 +533,49 @@ func (q *Queries) OpenTills(ctx context.Context, tellerStaffID uuid.UUID) ([]Til
 }
 
 const pendingApprovals = `-- name: PendingApprovals :many
-SELECT id, seq, kind, branch_id, account_id, till_session_id, amount, currency, status, note, failure_reason, maker_staff_id, checker_staff_id, ledger_tx_id, created_at, decided_at, posted_at FROM cash_transactions
-WHERE status = 'pending_approval'
-  AND ($1::uuid IS NULL OR branch_id = $1::uuid)
-ORDER BY seq
+SELECT cash_transactions.id, cash_transactions.seq, cash_transactions.kind, cash_transactions.branch_id, cash_transactions.account_id, cash_transactions.till_session_id, cash_transactions.amount, cash_transactions.currency, cash_transactions.status, cash_transactions.note, cash_transactions.failure_reason, cash_transactions.maker_staff_id, cash_transactions.checker_staff_id, cash_transactions.ledger_tx_id, cash_transactions.created_at, cash_transactions.decided_at, cash_transactions.posted_at, accounts.account_number
+FROM cash_transactions
+LEFT JOIN accounts ON accounts.id = cash_transactions.account_id
+WHERE cash_transactions.status = 'pending_approval'
+  AND ($1::uuid IS NULL OR cash_transactions.branch_id = $1::uuid)
+ORDER BY cash_transactions.seq
 `
 
-// What waits for a manager: every branch's, or one branch's, oldest first.
-func (q *Queries) PendingApprovals(ctx context.Context, branchID *uuid.UUID) ([]CashTransaction, error) {
+type PendingApprovalsRow struct {
+	CashTransaction CashTransaction
+	AccountNumber   *string
+}
+
+// What waits for a manager: every branch's, or one branch's, oldest first,
+// with the account's number for a deposit or withdrawal.
+func (q *Queries) PendingApprovals(ctx context.Context, branchID *uuid.UUID) ([]PendingApprovalsRow, error) {
 	rows, err := q.db.Query(ctx, pendingApprovals, branchID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []CashTransaction{}
+	items := []PendingApprovalsRow{}
 	for rows.Next() {
-		var i CashTransaction
+		var i PendingApprovalsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.Seq,
-			&i.Kind,
-			&i.BranchID,
-			&i.AccountID,
-			&i.TillSessionID,
-			&i.Amount,
-			&i.Currency,
-			&i.Status,
-			&i.Note,
-			&i.FailureReason,
-			&i.MakerStaffID,
-			&i.CheckerStaffID,
-			&i.LedgerTxID,
-			&i.CreatedAt,
-			&i.DecidedAt,
-			&i.PostedAt,
+			&i.CashTransaction.ID,
+			&i.CashTransaction.Seq,
+			&i.CashTransaction.Kind,
+			&i.CashTransaction.BranchID,
+			&i.CashTransaction.AccountID,
+			&i.CashTransaction.TillSessionID,
+			&i.CashTransaction.Amount,
+			&i.CashTransaction.Currency,
+			&i.CashTransaction.Status,
+			&i.CashTransaction.Note,
+			&i.CashTransaction.FailureReason,
+			&i.CashTransaction.MakerStaffID,
+			&i.CashTransaction.CheckerStaffID,
+			&i.CashTransaction.LedgerTxID,
+			&i.CashTransaction.CreatedAt,
+			&i.CashTransaction.DecidedAt,
+			&i.CashTransaction.PostedAt,
+			&i.AccountNumber,
 		); err != nil {
 			return nil, err
 		}
