@@ -55,6 +55,29 @@ abstract class BankApi {
   /// [month] is YYYY-MM.
   Future<Statement> statement(String accountId, String month);
   Future<DownloadedFile> statementPdf(String accountId, String month);
+
+  Future<List<LoanProduct>> loanProducts();
+
+  /// What borrowing [amount] (minor units) over [termMonths] would cost.
+  Future<LoanQuote> loanQuote(String productId, int amount, int termMonths);
+
+  Future<LoanApplication> applyForLoan(LoanApplicationRequest request);
+
+  /// Withdraws an application before it's approved.
+  Future<LoanApplication> cancelLoanApplication(String id);
+
+  Future<MyLoans> myLoans();
+
+  /// A loan with its schedule and postings.
+  Future<Loan> loan(String id);
+
+  /// What clears the loan today.
+  Future<LoanPayoff> loanPayoff(String id);
+
+  /// Pays toward a loan from its repayment account. [idempotencyKey] is one
+  /// per payment the customer confirmed: sent again with the same key, the
+  /// server answers with the first payment rather than taking a second.
+  Future<Repayment> repayLoan(String loanId, int amount, {required String idempotencyKey});
 }
 
 /// [BankApi] over HTTP, through the gateway. Every failure is an
@@ -295,4 +318,51 @@ class HttpBankApi implements BankApi {
       throw ApiException.fromDio(e);
     }
   }
+
+  static String _loan(String id) => '/v1/loans/${Uri.encodeComponent(id)}';
+
+  @override
+  Future<List<LoanProduct>> loanProducts() =>
+      _call(() => dio.get<dynamic>('/v1/loan-products'), (d) => _list(d, 'products', LoanProduct.fromJson));
+
+  @override
+  Future<LoanQuote> loanQuote(String productId, int amount, int termMonths) => _call(
+    () => dio.get<dynamic>(
+      '/v1/loans/quote',
+      queryParameters: {'product': productId, 'amount': amount, 'term': termMonths},
+    ),
+    (d) => LoanQuote.fromJson(_map(d)),
+  );
+
+  @override
+  Future<LoanApplication> applyForLoan(LoanApplicationRequest request) => _call(
+    () => dio.post<dynamic>('/v1/loans/applications', data: request.toJson()),
+    (d) => LoanApplication.fromJson(_map(d)),
+  );
+
+  @override
+  Future<LoanApplication> cancelLoanApplication(String id) => _call(
+    () => dio.post<dynamic>('/v1/loans/applications/${Uri.encodeComponent(id)}/cancel'),
+    (d) => LoanApplication.fromJson(_map(d)),
+  );
+
+  @override
+  Future<MyLoans> myLoans() => _call(() => dio.get<dynamic>('/v1/loans'), (d) => MyLoans.fromJson(_map(d)));
+
+  @override
+  Future<Loan> loan(String id) => _call(() => dio.get<dynamic>(_loan(id)), (d) => Loan.fromJson(_map(d)));
+
+  @override
+  Future<LoanPayoff> loanPayoff(String id) =>
+      _call(() => dio.get<dynamic>('${_loan(id)}/payoff'), (d) => LoanPayoff.fromJson(_map(d)));
+
+  @override
+  Future<Repayment> repayLoan(String loanId, int amount, {required String idempotencyKey}) => _call(
+    () => dio.post<dynamic>(
+      '${_loan(loanId)}/repayments',
+      data: {'amount': amount},
+      options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+    ),
+    (d) => Repayment.fromJson(_map(d)),
+  );
 }

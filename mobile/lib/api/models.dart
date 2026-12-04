@@ -623,3 +623,513 @@ class DownloadedFile {
   final String filename;
   final String contentType;
 }
+
+// Loans.
+
+/// A date the server sends as YYYY-MM-DD, or as a timestamp at midnight: the
+/// calendar day, without moving it to another time zone.
+DateTime parseDay(String s) => DateTime.parse(s.length >= 10 ? s.substring(0, 10) : s);
+
+/// A kind of loan the bank offers.
+class LoanProduct {
+  const LoanProduct({
+    required this.id,
+    required this.code,
+    required this.name,
+    required this.currency,
+    required this.annualRateBps,
+    required this.minAmount,
+    required this.maxAmount,
+    required this.minTermMonths,
+    required this.maxTermMonths,
+    required this.processingFeeBps,
+    this.penaltyBps = 0,
+    this.graceDays = 0,
+  });
+
+  factory LoanProduct.fromJson(Map<String, dynamic> json) => LoanProduct(
+    id: json['id'] as String,
+    code: json['code'] as String? ?? '',
+    name: json['name'] as String,
+    currency: json['currency'] as String? ?? 'TZS',
+    annualRateBps: (json['annual_rate_bps'] as num?)?.toInt() ?? 0,
+    minAmount: (json['min_amount'] as num?)?.toInt() ?? 0,
+    maxAmount: (json['max_amount'] as num?)?.toInt() ?? 0,
+    minTermMonths: (json['min_term_months'] as num?)?.toInt() ?? 1,
+    maxTermMonths: (json['max_term_months'] as num?)?.toInt() ?? 1,
+    processingFeeBps: (json['processing_fee_bps'] as num?)?.toInt() ?? 0,
+    penaltyBps: (json['penalty_bps'] as num?)?.toInt() ?? 0,
+    graceDays: (json['grace_days'] as num?)?.toInt() ?? 0,
+  );
+
+  final String id;
+  final String code;
+  final String name;
+  final String currency;
+  final int annualRateBps;
+  final int minAmount; // minor units
+  final int maxAmount;
+  final int minTermMonths;
+  final int maxTermMonths;
+  final int processingFeeBps; // taken from the money disbursed
+  final int penaltyBps; // a month, on what's overdue
+  final int graceDays; // before a penalty
+
+  bool allowsAmount(int amount) => amount >= minAmount && amount <= maxAmount;
+  bool allowsTerm(int months) => months >= minTermMonths && months <= maxTermMonths;
+}
+
+/// One instalment of a quoted schedule.
+class ScheduledInstalment {
+  const ScheduledInstalment({
+    required this.number,
+    required this.dueDate,
+    required this.principal,
+    required this.interest,
+    required this.payment,
+    required this.balance,
+  });
+
+  factory ScheduledInstalment.fromJson(Map<String, dynamic> json) => ScheduledInstalment(
+    number: (json['number'] as num).toInt(),
+    dueDate: parseDay(json['due_date'] as String),
+    principal: (json['principal'] as num?)?.toInt() ?? 0,
+    interest: (json['interest'] as num?)?.toInt() ?? 0,
+    payment: (json['payment'] as num?)?.toInt() ?? 0,
+    balance: (json['balance'] as num?)?.toInt() ?? 0,
+  );
+
+  final int number;
+  final DateTime dueDate;
+  final int principal;
+  final int interest;
+  final int payment;
+  final int balance; // principal still owed after it
+}
+
+/// What borrowing an amount over a term would cost, if disbursed today.
+class LoanQuote {
+  const LoanQuote({
+    required this.product,
+    required this.amount,
+    required this.termMonths,
+    required this.instalment,
+    required this.totalInterest,
+    required this.totalRepaid,
+    required this.fee,
+    required this.netDisbursed,
+    required this.schedule,
+  });
+
+  factory LoanQuote.fromJson(Map<String, dynamic> json) => LoanQuote(
+    product: LoanProduct.fromJson(json['product'] as Map<String, dynamic>),
+    amount: (json['amount'] as num).toInt(),
+    termMonths: (json['term_months'] as num).toInt(),
+    instalment: (json['instalment'] as num).toInt(),
+    totalInterest: (json['total_interest'] as num?)?.toInt() ?? 0,
+    totalRepaid: (json['total_repaid'] as num?)?.toInt() ?? 0,
+    fee: (json['fee'] as num?)?.toInt() ?? 0,
+    netDisbursed: (json['net_disbursed'] as num?)?.toInt() ?? 0,
+    schedule: [
+      for (final e in json['schedule'] as List<dynamic>? ?? const [])
+        ScheduledInstalment.fromJson(e as Map<String, dynamic>),
+    ],
+  );
+
+  final LoanProduct product;
+  final int amount;
+  final int termMonths;
+  final int instalment;
+  final int totalInterest;
+  final int totalRepaid;
+  final int fee;
+  final int netDisbursed; // what reaches the account
+  final List<ScheduledInstalment> schedule;
+}
+
+/// The body of POST /v1/loans/applications.
+class LoanApplicationRequest {
+  const LoanApplicationRequest({
+    required this.productId,
+    required this.amount,
+    required this.termMonths,
+    required this.purpose,
+    required this.monthlyIncome,
+    required this.repaymentAccountId,
+  });
+
+  final String productId;
+  final int amount;
+  final int termMonths;
+  final String purpose;
+  final int monthlyIncome;
+  final String repaymentAccountId;
+
+  Map<String, dynamic> toJson() => {
+    'product_id': productId,
+    'amount': amount,
+    'term_months': termMonths,
+    'purpose': purpose,
+    'monthly_income': monthlyIncome,
+    'repayment_account_id': repaymentAccountId,
+  };
+}
+
+/// Where an application is.
+enum LoanApplicationStatus {
+  submitted('submitted'),
+  recommended('recommended'),
+  declined('declined'),
+  approved('approved'),
+  rejected('rejected'),
+  disbursed('disbursed'),
+  cancelled('cancelled'),
+  unknown('');
+
+  const LoanApplicationStatus(this.wire);
+  final String wire;
+
+  static LoanApplicationStatus parse(String? s) => values.firstWhere((v) => v.wire == s, orElse: () => unknown);
+
+  /// Before approval, the customer may still withdraw it.
+  bool get canCancel => this == submitted || this == recommended;
+
+  /// Still with the bank: neither decided against, withdrawn nor paid out.
+  bool get isOpen => this == submitted || this == recommended || this == approved;
+}
+
+class LoanApplication {
+  const LoanApplication({
+    required this.id,
+    required this.number,
+    required this.product,
+    required this.amount,
+    required this.termMonths,
+    required this.purpose,
+    required this.monthlyIncome,
+    required this.repaymentAccountId,
+    required this.instalment,
+    required this.status,
+    this.recommendReason = '',
+    this.decisionReason = '',
+    this.loanId,
+    required this.createdAt,
+  });
+
+  factory LoanApplication.fromJson(Map<String, dynamic> json) => LoanApplication(
+    id: json['id'] as String,
+    number: json['number'] as String? ?? '',
+    product: LoanProduct.fromJson(json['product'] as Map<String, dynamic>),
+    amount: (json['amount'] as num).toInt(),
+    termMonths: (json['term_months'] as num).toInt(),
+    purpose: json['purpose'] as String? ?? '',
+    monthlyIncome: (json['monthly_income'] as num?)?.toInt() ?? 0,
+    repaymentAccountId: json['repayment_account_id'] as String? ?? '',
+    instalment: (json['instalment'] as num?)?.toInt() ?? 0,
+    status: LoanApplicationStatus.parse(json['status'] as String?),
+    recommendReason: json['recommend_reason'] as String? ?? '',
+    decisionReason: json['decision_reason'] as String? ?? '',
+    loanId: json['loan_id'] as String?,
+    createdAt: DateTime.parse(json['created_at'] as String),
+  );
+
+  final String id;
+  final String number; // LA0000001
+  final LoanProduct product;
+  final int amount;
+  final int termMonths;
+  final String purpose;
+  final int monthlyIncome;
+  final String repaymentAccountId;
+  final int instalment;
+  final LoanApplicationStatus status;
+  final String recommendReason;
+  final String decisionReason;
+  final String? loanId; // once disbursed
+  final DateTime createdAt;
+
+  /// Why the bank said no: the officer's reason for a decline, the
+  /// approver's for a rejection.
+  String get refusalReason => switch (status) {
+    LoanApplicationStatus.declined => recommendReason,
+    LoanApplicationStatus.rejected => decisionReason,
+    _ => '',
+  };
+}
+
+/// Where an instalment is.
+enum InstalmentStatus {
+  due('due'),
+  overdue('overdue'),
+  paid('paid'),
+  unknown('');
+
+  const InstalmentStatus(this.wire);
+  final String wire;
+
+  static InstalmentStatus parse(String? s) => values.firstWhere((v) => v.wire == s, orElse: () => unknown);
+}
+
+/// One instalment of a loan, with what has been paid of it.
+class InstalmentLine {
+  const InstalmentLine({
+    required this.number,
+    required this.dueDate,
+    required this.principal,
+    required this.interest,
+    this.penalty = 0,
+    required this.payment,
+    this.paidPrincipal = 0,
+    this.paidInterest = 0,
+    this.paidPenalty = 0,
+    required this.owed,
+    required this.status,
+  });
+
+  factory InstalmentLine.fromJson(Map<String, dynamic> json) => InstalmentLine(
+    number: (json['number'] as num).toInt(),
+    dueDate: parseDay(json['due_date'] as String),
+    principal: (json['principal'] as num?)?.toInt() ?? 0,
+    interest: (json['interest'] as num?)?.toInt() ?? 0,
+    penalty: (json['penalty'] as num?)?.toInt() ?? 0,
+    payment: (json['payment'] as num?)?.toInt() ?? 0,
+    paidPrincipal: (json['paid_principal'] as num?)?.toInt() ?? 0,
+    paidInterest: (json['paid_interest'] as num?)?.toInt() ?? 0,
+    paidPenalty: (json['paid_penalty'] as num?)?.toInt() ?? 0,
+    owed: (json['owed'] as num?)?.toInt() ?? 0,
+    status: InstalmentStatus.parse(json['status'] as String?),
+  );
+
+  final int number;
+  final DateTime dueDate;
+  final int principal;
+  final int interest;
+  final int penalty;
+  final int payment; // all three
+  final int paidPrincipal;
+  final int paidInterest;
+  final int paidPenalty;
+  final int owed; // still unpaid
+  final InstalmentStatus status;
+
+  int get paid => paidPrincipal + paidInterest + paidPenalty;
+}
+
+/// Money that moved on a loan: the disbursement, interest, penalties,
+/// repayments.
+class LoanPosting {
+  const LoanPosting({
+    required this.id,
+    required this.kind,
+    required this.amount,
+    required this.source,
+    required this.status,
+    this.failureReason = '',
+    this.instalment,
+    required this.createdAt,
+  });
+
+  factory LoanPosting.fromJson(Map<String, dynamic> json) => LoanPosting(
+    id: json['id'] as String,
+    kind: json['kind'] as String? ?? '',
+    amount: (json['amount'] as num?)?.toInt() ?? 0,
+    source: json['source'] as String? ?? '',
+    status: json['status'] as String? ?? '',
+    failureReason: json['failure_reason'] as String? ?? '',
+    instalment: (json['instalment'] as num?)?.toInt(),
+    createdAt: DateTime.parse(json['created_at'] as String),
+  );
+
+  final String id;
+  final String kind; // disbursement, interest, penalty, repayment, ...
+  final int amount;
+  final String source; // system, auto, app or branch
+  final String status; // posting, posted or failed
+  final String failureReason; // a code, like insufficient_funds
+  final int? instalment;
+  final DateTime createdAt;
+}
+
+/// Where a loan is.
+enum LoanStatus {
+  disbursing('disbursing'),
+  active('active'),
+  closed('closed'),
+  writtenOff('written_off'),
+  failed('failed'),
+  unknown('');
+
+  const LoanStatus(this.wire);
+  final String wire;
+
+  static LoanStatus parse(String? s) => values.firstWhere((v) => v.wire == s, orElse: () => unknown);
+}
+
+class Loan {
+  const Loan({
+    required this.id,
+    required this.number,
+    required this.product,
+    required this.principal,
+    required this.fee,
+    required this.annualRateBps,
+    required this.termMonths,
+    required this.instalment,
+    required this.repaymentAccountId,
+    required this.status,
+    this.daysInArrears = 0,
+    this.classification = 'current',
+    required this.outstanding,
+    required this.principalOutstanding,
+    this.overdue = 0,
+    this.nextDue,
+    this.schedule = const [],
+    this.postings = const [],
+    this.disbursedAt,
+    this.closedAt,
+  });
+
+  factory Loan.fromJson(Map<String, dynamic> json) => Loan(
+    id: json['id'] as String,
+    number: json['number'] as String? ?? '',
+    product: LoanProduct.fromJson(json['product'] as Map<String, dynamic>),
+    principal: (json['principal'] as num).toInt(),
+    fee: (json['fee'] as num?)?.toInt() ?? 0,
+    annualRateBps: (json['annual_rate_bps'] as num?)?.toInt() ?? 0,
+    termMonths: (json['term_months'] as num?)?.toInt() ?? 0,
+    instalment: (json['instalment'] as num?)?.toInt() ?? 0,
+    repaymentAccountId: json['repayment_account_id'] as String? ?? '',
+    status: LoanStatus.parse(json['status'] as String?),
+    daysInArrears: (json['days_in_arrears'] as num?)?.toInt() ?? 0,
+    classification: json['classification'] as String? ?? 'current',
+    outstanding: (json['outstanding'] as num?)?.toInt() ?? 0,
+    principalOutstanding: (json['principal_outstanding'] as num?)?.toInt() ?? 0,
+    overdue: (json['overdue'] as num?)?.toInt() ?? 0,
+    nextDue: json['next_due'] == null ? null : InstalmentLine.fromJson(json['next_due'] as Map<String, dynamic>),
+    schedule: [
+      for (final e in json['schedule'] as List<dynamic>? ?? const [])
+        InstalmentLine.fromJson(e as Map<String, dynamic>),
+    ],
+    postings: [
+      for (final e in json['postings'] as List<dynamic>? ?? const []) LoanPosting.fromJson(e as Map<String, dynamic>),
+    ],
+    disbursedAt: json['disbursed_at'] == null ? null : DateTime.parse(json['disbursed_at'] as String),
+    closedAt: json['closed_at'] == null ? null : DateTime.parse(json['closed_at'] as String),
+  );
+
+  final String id;
+  final String number; // LN0000001
+  final LoanProduct product;
+  final int principal;
+  final int fee;
+  final int annualRateBps;
+  final int termMonths;
+  final int instalment;
+  final String repaymentAccountId;
+  final LoanStatus status;
+  final int daysInArrears;
+  final String classification; // current, especially_mentioned, substandard, doubtful, loss
+  final int outstanding; // what the ledger says is owed now
+  final int principalOutstanding;
+  final int overdue; // charged and unpaid
+  final InstalmentLine? nextDue;
+  final List<InstalmentLine> schedule; // only on GET /v1/loans/{id}
+  final List<LoanPosting> postings; // likewise
+  final DateTime? disbursedAt;
+  final DateTime? closedAt;
+
+  String get currency => product.currency;
+  bool get inArrears => daysInArrears > 0 || overdue > 0;
+
+  /// The customer's repayments, newest first.
+  List<LoanPosting> get repayments => [
+    for (final p in postings.reversed)
+      if (p.kind == 'repayment') p,
+  ];
+}
+
+/// A customer's applications and loans.
+class MyLoans {
+  const MyLoans({required this.applications, required this.loans});
+
+  factory MyLoans.fromJson(Map<String, dynamic> json) => MyLoans(
+    applications: [
+      for (final e in json['applications'] as List<dynamic>? ?? const [])
+        LoanApplication.fromJson(e as Map<String, dynamic>),
+    ],
+    loans: [
+      for (final e in json['loans'] as List<dynamic>? ?? const [])
+        if (LoanStatus.parse((e as Map<String, dynamic>)['status'] as String?) != LoanStatus.failed) Loan.fromJson(e),
+    ],
+  );
+
+  final List<LoanApplication> applications;
+  final List<Loan> loans;
+}
+
+/// What clears a loan today.
+class LoanPayoff {
+  const LoanPayoff({
+    required this.overdue,
+    required this.principalOutstanding,
+    required this.accruedInterest,
+    required this.amount,
+    required this.asOf,
+  });
+
+  factory LoanPayoff.fromJson(Map<String, dynamic> json) => LoanPayoff(
+    overdue: (json['overdue'] as num?)?.toInt() ?? 0,
+    principalOutstanding: (json['principal_outstanding'] as num?)?.toInt() ?? 0,
+    accruedInterest: (json['accrued_interest'] as num?)?.toInt() ?? 0,
+    amount: (json['amount'] as num).toInt(),
+    asOf: parseDay(json['as_of'] as String),
+  );
+
+  final int overdue; // charged and unpaid: penalties, interest, principal
+  final int principalOutstanding; // not yet due
+  final int accruedInterest; // since the last due date
+  final int amount; // all of it
+  final DateTime asOf;
+}
+
+/// A repayment's status.
+enum RepaymentStatus {
+  posting('posting'),
+  posted('posted'),
+  failed('failed'),
+  unknown('');
+
+  const RepaymentStatus(this.wire);
+  final String wire;
+
+  static RepaymentStatus parse(String? s) => values.firstWhere((v) => v.wire == s, orElse: () => unknown);
+}
+
+/// A payment toward a loan, as POST /v1/loans/{id}/repayments answers.
+class Repayment {
+  const Repayment({
+    required this.id,
+    required this.amount,
+    required this.status,
+    this.failureReason = '',
+    this.prepaid = 0,
+  });
+
+  factory Repayment.fromJson(Map<String, dynamic> json) => Repayment(
+    id: json['id'] as String,
+    amount: (json['amount'] as num).toInt(),
+    status: RepaymentStatus.parse(json['status'] as String?),
+    failureReason: json['failure_reason'] as String? ?? '',
+    prepaid: ((json['allocation'] as Map<String, dynamic>?)?['prepay'] as num?)?.toInt() ?? 0,
+  );
+
+  final String id;
+  final int amount;
+  final RepaymentStatus status;
+
+  /// The ledger's refusal, as a code: insufficient_funds, min_balance.
+  final String failureReason;
+
+  /// Beyond what was due: it lowers the instalments to come.
+  final int prepaid;
+}

@@ -418,5 +418,327 @@
   "noStatementLines": "Nothing moved in this month.",
   "statementTruncated": "Only the first lines are shown here. Download the PDF for the whole month.",
   "downloadPdf": "Download PDF",
-  "statementDownloaded": "Statement downloaded."
+  "statementDownloaded": "Statement downloaded.",
+  "loansTitle": "Loans",
+  "borrow": "Borrow",
+  "noLoans": "You have no loans or applications. See what you could borrow, and what it would cost.",
+  "seeLoanOffers": "See loan offers",
+  "yourLoans": "Your loans",
+  "loanApplications": "Applications",
+  "loanCalculatorTitle": "What could I borrow?",
+  "chooseLoan": "Choose a loan",
+  "noLoanProducts": "No loans are on offer right now.",
+  "loanRate": "{rate} a year",
+  "@loanRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "loanRange": "{min} to {max}",
+  "@loanRange": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "loanTerms": "{min} to {max} months",
+  "@loanTerms": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "loanFeeShort": "{rate} fee",
+  "@loanFeeShort": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "repayOver": "Repay over",
+  "monthsCount": "{count, plural, =1{1 month} other{{count} months}}",
+  "@monthsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calculate": "See what it costs",
+  "issueLoanAmount": "Between {min} and {max}",
+  "@issueLoanAmount": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "issueLoanTerm": "Between {min} and {max} months",
+  "@issueLoanTerm": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "issueOutOfRange": "Outside what this loan allows.",
+  "issueLoanAccount": "Choose one of your accounts.",
+  "monthlyInstalment": "Monthly instalment",
+  "totalInterest": "Total interest",
+  "processingFee": "Processing fee",
+  "netReceived": "You receive",
+  "totalToRepay": "Total to repay",
+  "quoteNote": "The fee comes off the money paid in. Instalments start a month after the money arrives: these dates are for a loan paid out today.",
+  "repaymentSchedule": "Repayment schedule",
+  "scheduleLine": "Principal {principal} · Interest {interest}",
+  "@scheduleLine": {
+    "placeholders": {
+      "principal": {
+        "type": "String"
+      },
+      "interest": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceAfter": "Left after: {amount}",
+  "@balanceAfter": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "applyForLoan": "Apply for this loan",
+  "applyTitle": "Apply for a loan",
+  "monthlyIncome": "Monthly income ({currency})",
+  "@monthlyIncome": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "loanPurpose": "What is it for?",
+  "loanPurposeHint": "School fees, stock for the shop…",
+  "repaymentAccount": "Repayment account",
+  "repaymentAccountHelp": "The money arrives here, and instalments are collected from it on their due dates.",
+  "noLoanAccount": "Loans are paid into, and repaid from, an active {currency} account. Open one first.",
+  "@noLoanAccount": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "affordabilityWarning": "This instalment and any others you pay come to more than 40% of your income. The loan officer will look at it closely.",
+  "sendApplication": "Send application",
+  "applicationSent": "Application sent.",
+  "applicationTitle": "Application {number}",
+  "@applicationTitle": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "appStatusSubmitted": "Received",
+  "appStatusRecommended": "Recommended",
+  "appStatusApproved": "Approved",
+  "appStatusDisbursed": "Paid out",
+  "appStatusDeclined": "Declined",
+  "appStatusRejected": "Not approved",
+  "appStatusCancelled": "Cancelled",
+  "appBodySubmitted": "We have your application. A loan officer will look at it soon.",
+  "appBodyRecommended": "A loan officer has recommended your loan. It now waits for a second person to approve it.",
+  "appBodyApproved": "Approved. The money will be paid into your account shortly.",
+  "appBodyDisbursed": "The money is in your account, and your loan has begun.",
+  "appBodyDeclined": "The loan officer declined this application.",
+  "appBodyRejected": "The bank didn't approve this application.",
+  "appBodyCancelled": "You cancelled this application.",
+  "appliedOn": "Applied on",
+  "loanTerm": "Term",
+  "seeLoan": "See the loan",
+  "cancelApplication": "Cancel application",
+  "cancelApplicationQuestion": "Cancel this application? You can apply again later.",
+  "keepApplication": "Keep it",
+  "applicationCancelled": "Application cancelled.",
+  "applicationNotFound": "This application isn't here any more.",
+  "loanOutstanding": "Left to pay",
+  "loanBorrowed": "Borrowed",
+  "loanRateLabel": "Interest",
+  "nextDue": "Next instalment",
+  "dueOn": "Due {date}",
+  "@dueOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "arrearsWarning": "{days, plural, =1{1 day late: {amount} is overdue.} other{{days} days late: {amount} is overdue.}}",
+  "@arrearsWarning": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "dueNowWarning": "{amount} is due now. Pay it to keep the loan up to date.",
+  "@dueNowWarning": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "penaltyNote": "After {days} days' grace, a penalty of {rate} a month is charged on what's overdue.",
+  "@penaltyNote": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "repayNow": "Repay now",
+  "payOff": "Pay off",
+  "loanStatusDisbursing": "Being paid out",
+  "loanStatusClosed": "Paid off",
+  "loanStatusWrittenOff": "Written off",
+  "loanDisbursingBody": "The money is on its way to your account.",
+  "loanClosedBody": "This loan is paid off. Thank you.",
+  "instPaid": "Paid",
+  "instDue": "Due",
+  "instOverdue": "Overdue",
+  "instPaidPart": "{paid} of {payment} paid",
+  "@instPaidPart": {
+    "placeholders": {
+      "paid": {
+        "type": "String"
+      },
+      "payment": {
+        "type": "String"
+      }
+    }
+  },
+  "penaltyAmount": "Penalty {amount}",
+  "@penaltyAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "loanPayments": "Payments",
+  "noLoanPayments": "No payments yet.",
+  "paymentSourceApp": "From the app",
+  "paymentSourceBranch": "At the branch",
+  "paymentSourceAuto": "Collected on the due date",
+  "repayTitle": "Repay",
+  "payOffTitle": "Pay off the loan",
+  "fillDue": "Due: {amount}",
+  "@fillDue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "fillOverdue": "Overdue: {amount}",
+  "@fillOverdue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "repayAmountHelp": "Paying more than is due lowers the instalments to come.",
+  "confirmRepayIntro": "Check the payment, then confirm.",
+  "payoffIntro": "This clears the loan today:",
+  "payoffOverdue": "Overdue",
+  "payoffPrincipal": "Principal not yet due",
+  "payoffInterest": "Interest since the last due date",
+  "payoffAsOf": "Good for today, {date}. Tomorrow it changes.",
+  "@payoffAsOf": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmPay": "Pay {amount}",
+  "@confirmPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "repaidTitle": "Payment made",
+  "repaidBody": "{amount} went to loan {number}.",
+  "@repaidBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "prepaidNote": "{amount} beyond what was due lowers your instalments to come.",
+  "@prepaidNote": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "paidOffTitle": "Loan paid off",
+  "paidOffBody": "Loan {number} is cleared. Thank you.",
+  "@paidOffBody": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "repayPostingTitle": "On its way",
+  "repayPostingBody": "Your payment is being posted. It shows on the loan in a moment.",
+  "backToLoan": "Back to the loan",
+  "errLoanNotActive": "This loan isn't active, so there is nothing to pay on it.",
+  "errLoanBusy": "A payment on this loan is still going through. Try again in a moment.",
+  "errNothingOwed": "Nothing is owed on this loan.",
+  "errMoreThanOwed": "This is more than you owe. To clear the loan, use Pay off.",
+  "errPayoffAmount": "This would clear the loan, so it needs the payoff amount, with the interest since the last due date. Use Pay off.",
+  "errPayoffChanged": "The amount that clears the loan has changed. Check the new amount, then pay.",
+  "errRepaymentAccountCurrency": "Loans are repaid from an account in the loan's currency.",
+  "errApplicationStatus": "This application has moved on, so it can no longer be changed.",
+  "errRepaymentKeyReused": "This payment was already sent with a different amount. Start again.",
+  "errRepayInsufficientFunds": "There isn't enough money in your repayment account for this payment.",
+  "errRepayMinBalance": "Your repayment account must keep its minimum balance. Pay less, or add money first.",
+  "errLoanCustomerNotActive": "You can borrow once the bank approves you."
 }

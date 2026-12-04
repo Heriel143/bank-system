@@ -285,6 +285,194 @@ class FakeBankApi implements BankApi {
       contentType: 'application/pdf',
     );
   }
+
+  // Loans.
+
+  static const salaryLoan = LoanProduct(
+    id: 'lp-salary',
+    code: 'LN-SALARY',
+    name: 'Salary Loan',
+    currency: 'TZS',
+    annualRateBps: 1800,
+    minAmount: 10000000,
+    maxAmount: 1000000000,
+    minTermMonths: 3,
+    maxTermMonths: 24,
+    processingFeeBps: 100,
+    penaltyBps: 200,
+    graceDays: 3,
+  );
+
+  static const emergencyLoan = LoanProduct(
+    id: 'lp-emergency',
+    code: 'LN-EMERGENCY',
+    name: 'Emergency Loan',
+    currency: 'TZS',
+    annualRateBps: 2400,
+    minAmount: 5000000,
+    maxAmount: 100000000,
+    minTermMonths: 1,
+    maxTermMonths: 6,
+    processingFeeBps: 50,
+  );
+
+  final loanProductList = <LoanProduct>[emergencyLoan, salaryLoan];
+  final applicationList = <LoanApplication>[];
+  final loanList = <Loan>[];
+  final quotes = <String>[];
+  final applications = <LoanApplicationRequest>[];
+  LoanPayoff? payoffToReturn;
+
+  /// What the next applications do: an [ApiException] to throw.
+  final applyOutcomes = <ApiException>[];
+
+  /// What the next repayments do, in turn: a [RepaymentStatus] to answer
+  /// with, or an [ApiException] to throw. When empty, a repayment is posted.
+  final repayOutcomes = <Object>[];
+
+  /// Every repayment, with the idempotency key it carried.
+  final repayments = <({String loan, int amount, String key})>[];
+
+  /// A quote much as the server makes it: equal instalments on the reducing
+  /// balance, a month apart from 4 January 2027.
+  static LoanQuote quoteFor(LoanProduct p, int amount, int term) {
+    final r = p.annualRateBps / 10000 / 12;
+    var pow = 1.0;
+    for (var i = 0; i < term; i++) {
+      pow *= 1 + r;
+    }
+    final instalment = (amount * r * pow / (pow - 1)).round();
+    var balance = amount;
+    var interest = 0;
+    final schedule = <ScheduledInstalment>[];
+    for (var i = 1; i <= term; i++) {
+      final due = (balance * r).round();
+      final principal = i == term ? balance : instalment - due;
+      balance -= principal;
+      interest += due;
+      schedule.add(
+        ScheduledInstalment(
+          number: i,
+          dueDate: DateTime(2027, i, 4),
+          principal: principal,
+          interest: due,
+          payment: principal + due,
+          balance: balance,
+        ),
+      );
+    }
+    final fee = (amount * p.processingFeeBps / 10000).round();
+    return LoanQuote(
+      product: p,
+      amount: amount,
+      termMonths: term,
+      instalment: instalment,
+      totalInterest: interest,
+      totalRepaid: amount + interest,
+      fee: fee,
+      netDisbursed: amount - fee,
+      schedule: schedule,
+    );
+  }
+
+  @override
+  Future<List<LoanProduct>> loanProducts() async => List.of(loanProductList);
+
+  @override
+  Future<LoanQuote> loanQuote(String productId, int amount, int termMonths) async {
+    quotes.add('$productId:$amount:$termMonths');
+    final p = loanProductList.firstWhere((x) => x.id == productId);
+    if (!p.allowsAmount(amount) || !p.allowsTerm(termMonths)) {
+      throw ApiException(
+        code: 'invalid_input',
+        message: 'invalid input',
+        status: 422,
+        fields: {
+          if (!p.allowsAmount(amount)) 'amount': 'must be between',
+          if (!p.allowsTerm(termMonths)) 'term_months': 'must be between',
+        },
+        fieldCodes: {
+          if (!p.allowsAmount(amount)) 'amount': 'out_of_range',
+          if (!p.allowsTerm(termMonths)) 'term_months': 'out_of_range',
+        },
+      );
+    }
+    return quoteFor(p, amount, termMonths);
+  }
+
+  @override
+  Future<LoanApplication> applyForLoan(LoanApplicationRequest request) async {
+    applications.add(request);
+    if (applyOutcomes.isNotEmpty) throw applyOutcomes.removeAt(0);
+    final p = loanProductList.firstWhere((x) => x.id == request.productId);
+    final a = LoanApplication(
+      id: 'la${applicationList.length + 1}',
+      number: 'LA000000${applicationList.length + 1}',
+      product: p,
+      amount: request.amount,
+      termMonths: request.termMonths,
+      purpose: request.purpose,
+      monthlyIncome: request.monthlyIncome,
+      repaymentAccountId: request.repaymentAccountId,
+      instalment: quoteFor(p, request.amount, request.termMonths).instalment,
+      status: LoanApplicationStatus.submitted,
+      createdAt: DateTime.utc(2026, 12, 4, 9),
+    );
+    applicationList.insert(0, a);
+    return a;
+  }
+
+  @override
+  Future<LoanApplication> cancelLoanApplication(String id) async {
+    calls.add('cancelApplication:$id');
+    final i = applicationList.indexWhere((a) => a.id == id);
+    final a = applicationList[i];
+    if (!a.status.canCancel) {
+      throw const ApiException(code: 'invalid_application_status', message: "can't be cancelled", status: 422);
+    }
+    return applicationList[i] = LoanApplication(
+      id: a.id,
+      number: a.number,
+      product: a.product,
+      amount: a.amount,
+      termMonths: a.termMonths,
+      purpose: a.purpose,
+      monthlyIncome: a.monthlyIncome,
+      repaymentAccountId: a.repaymentAccountId,
+      instalment: a.instalment,
+      status: LoanApplicationStatus.cancelled,
+      createdAt: a.createdAt,
+    );
+  }
+
+  @override
+  Future<MyLoans> myLoans() async => MyLoans(applications: List.of(applicationList), loans: List.of(loanList));
+
+  @override
+  Future<Loan> loan(String id) async => loanList.firstWhere((x) => x.id == id);
+
+  @override
+  Future<LoanPayoff> loanPayoff(String id) async {
+    calls.add('payoff:$id');
+    return payoffToReturn!;
+  }
+
+  @override
+  Future<Repayment> repayLoan(String loanId, int amount, {required String idempotencyKey}) async {
+    repayments.add((loan: loanId, amount: amount, key: idempotencyKey));
+    final outcome = repayOutcomes.isEmpty ? RepaymentStatus.posted : repayOutcomes.removeAt(0);
+    if (outcome is ApiException) throw outcome;
+    final status = outcome as RepaymentStatus;
+    final l = loanList.firstWhere((x) => x.id == loanId);
+    final due = l.overdue > 0 ? l.overdue : l.nextDue?.owed ?? 0;
+    return Repayment(
+      id: 'rp${repayments.length}',
+      amount: amount,
+      status: status,
+      failureReason: status == RepaymentStatus.failed ? 'insufficient_funds' : '',
+      prepaid: amount > due ? amount - due : 0,
+    );
+  }
 }
 
 /// Keeps the files the app saves, rather than downloading them.

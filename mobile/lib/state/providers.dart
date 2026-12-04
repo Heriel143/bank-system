@@ -115,5 +115,20 @@ final statementProvider = FutureProvider.autoDispose.family<Statement, ({String 
   (ref, key) => ref.watch(apiProvider).statement(key.accountId, key.month),
 );
 
+final loanProductsProvider = FutureProvider.autoDispose<List<LoanProduct>>(
+  (ref) => ref.watch(apiProvider).loanProducts(),
+);
+
+/// What a loan would cost: the quote behind an application.
+final loanQuoteProvider = FutureProvider.autoDispose.family<LoanQuote, ({String productId, int amount, int term})>(
+  (ref, k) => ref.watch(apiProvider).loanQuote(k.productId, k.amount, k.term),
+);
+
+/// The customer's applications and loans, in brief.
+final myLoansProvider = FutureProvider.autoDispose<MyLoans>((ref) => ref.watch(apiProvider).myLoans());
+
+/// A loan with its schedule.
+final loanProvider = FutureProvider.autoDispose.family<Loan, String>((ref, id) => ref.watch(apiProvider).loan(id));
+
 /// How the app hands a downloaded file to the customer. Tests replace it.
 final fileSaverProvider = Provider<FileSaver>((ref) => const PlatformFileSaver());

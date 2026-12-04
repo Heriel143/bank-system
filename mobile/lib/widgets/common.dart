@@ -67,6 +67,9 @@ String serverFieldText(AppLocalizations l, String field, String? code, String me
   'currency_mismatch' => l.issueCurrencyMismatch,
   'invalid_amount' => l.issueAmount,
   'invalid_month' => l.issueMonth,
+  'out_of_range' => l.issueOutOfRange,
+  'invalid' when field == 'amount' || field == 'monthly_income' => l.issueAmount,
+  'not_found' when field == 'repayment_account_id' => l.issueLoanAccount,
   _ => message,
 };
 
@@ -107,6 +110,22 @@ String errorText(AppLocalizations l, Object error) {
         return l.errRecipientUnavailable;
       case 'account_not_active':
         return l.errAccountNotActive;
+      case 'loan_not_active':
+        return l.errLoanNotActive;
+      case 'loan_busy':
+        return l.errLoanBusy;
+      case 'nothing_owed':
+        return l.errNothingOwed;
+      case 'more_than_owed':
+        return l.errMoreThanOwed;
+      case 'payoff_amount':
+        return l.errPayoffAmount;
+      case 'repayment_account_currency':
+        return l.errRepaymentAccountCurrency;
+      case 'invalid_application_status':
+        return l.errApplicationStatus;
+      case 'idempotency_key_reused':
+        return l.errRepaymentKeyReused;
     }
     // The app's own mistake, not the customer's: sending again makes a new key.
     if (error.fields.containsKey('idempotency_key')) return l.errTransferIncomplete;
@@ -219,6 +238,71 @@ class SectionTitle extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 20, bottom: 8),
       child: Text(text, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+    );
+  }
+}
+
+/// A label and its value on one line, the value on the right.
+class ValueRow extends StatelessWidget {
+  const ValueRow({super.key, required this.label, required this.value, this.valueKey, this.strong = false});
+
+  final String label;
+  final String value;
+  final Key? valueKey;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = strong
+        ? theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)
+        : theme.textTheme.bodyLarge;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Text(label, style: strong ? style : theme.textTheme.bodyMedium)),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 2,
+            child: Text(value, key: valueKey, style: style, textAlign: TextAlign.end),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A coloured card with an icon and a message: a warning, or an error.
+class NoticeCard extends StatelessWidget {
+  const NoticeCard({super.key, required this.text, this.icon = Icons.error_outline, this.error = true});
+
+  final String text;
+  final IconData icon;
+
+  /// An error's colours, or a quieter note's.
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final bg = error ? scheme.errorContainer : scheme.secondaryContainer;
+    final fg = error ? scheme.onErrorContainer : scheme.onSecondaryContainer;
+    return Card(
+      color: bg,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Icon(icon, color: fg),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(text, style: TextStyle(color: fg)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

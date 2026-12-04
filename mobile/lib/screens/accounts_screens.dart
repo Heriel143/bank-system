@@ -474,6 +474,7 @@ class _QuickActions extends StatelessWidget {
           action(const Key('home-send'), Icons.send, l.sendMoney, '/send'),
           action(const Key('home-transfers'), Icons.swap_horiz, l.transfersTitle, '/transfers'),
           action(const Key('home-recipients'), Icons.people_outline, l.recipientsTitle, '/recipients'),
+          action(const Key('home-loans'), Icons.savings_outlined, l.loansTitle, '/loans'),
         ],
       ),
     );
