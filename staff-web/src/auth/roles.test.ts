@@ -12,20 +12,20 @@ describe('navFor', () => {
     expect(keys(['kyc_officer'])).toEqual(['dashboard', 'kyc', 'customers'])
   })
 
-  it('gives a branch manager approvals and the vault', () => {
-    expect(keys(['branch_manager'])).toEqual(['dashboard', 'kyc', 'customers', 'approvals', 'vaults'])
+  it('gives a branch manager approvals, dormant accounts and the vault', () => {
+    expect(keys(['branch_manager'])).toEqual(['dashboard', 'kyc', 'customers', 'approvals', 'dormant', 'vaults'])
   })
 
-  it('gives an admin staff and branches, but no till', () => {
-    expect(keys(['admin'])).toEqual(['dashboard', 'kyc', 'customers', 'vaults', 'staff', 'branches'])
+  it('gives an admin staff, branches and jobs, but no till', () => {
+    expect(keys(['admin'])).toEqual(['dashboard', 'kyc', 'customers', 'dormant', 'vaults', 'staff', 'branches', 'jobs'])
   })
 
   it('combines roles', () => {
     expect(keys(['kyc_officer', 'teller'])).toEqual(['dashboard', 'kyc', 'customers', 'teller'])
   })
 
-  it('gives a reviewer only what everyone has', () => {
-    expect(keys(['reviewer'])).toEqual(['dashboard', 'customers'])
+  it('gives a reviewer the transfer reviews', () => {
+    expect(keys(['reviewer'])).toEqual(['dashboard', 'customers', 'transfers'])
   })
 })
 
@@ -37,5 +37,11 @@ describe('can', () => {
     expect(can(['kyc_officer'], 'account.open')).toBe(false)
     expect(can(['teller'], 'cash.approve')).toBe(false)
     expect(can(['admin'], 'staff.manage')).toBe(true)
+    expect(can(['reviewer'], 'transfer.review')).toBe(true)
+    expect(can(['branch_manager'], 'transfer.review')).toBe(false)
+    expect(can(['branch_manager'], 'account.reactivate')).toBe(true)
+    expect(can(['admin'], 'account.reactivate')).toBe(false)
+    expect(can(['admin'], 'jobs.run')).toBe(true)
+    expect(can(['branch_manager'], 'jobs.run')).toBe(false)
   })
 })

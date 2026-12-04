@@ -13,6 +13,9 @@ const ApprovalsPage = lazy(() => import('./pages/ApprovalsPage').then((m) => ({ 
 const BranchesPage = lazy(() => import('./pages/BranchesPage').then((m) => ({ default: m.BranchesPage })))
 const CustomerPage = lazy(() => import('./pages/CustomerPage').then((m) => ({ default: m.CustomerPage })))
 const CustomersPage = lazy(() => import('./pages/CustomersPage').then((m) => ({ default: m.CustomersPage })))
+const DormantAccountsPage = lazy(() => import('./pages/DormantAccountsPage').then((m) => ({ default: m.DormantAccountsPage })))
+const JobsPage = lazy(() => import('./pages/JobsPage').then((m) => ({ default: m.JobsPage })))
+const TransferReviewsPage = lazy(() => import('./pages/TransferReviewsPage').then((m) => ({ default: m.TransferReviewsPage })))
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
 const KycQueuePage = lazy(() => import('./pages/KycQueuePage').then((m) => ({ default: m.KycQueuePage })))
 const StaffPage = lazy(() => import('./pages/StaffPage').then((m) => ({ default: m.StaffPage })))
@@ -42,12 +45,15 @@ export function AppRoutes() {
         <Route path="kyc/:id" element={only('kyc', <CustomerPage review />)} />
         <Route path="customers" element={<CustomersPage />} />
         <Route path="customers/:id" element={<CustomerPage />} />
+        <Route path="accounts/dormant" element={only('dormant', <DormantAccountsPage />)} />
         <Route path="accounts/:id" element={<AccountPage />} />
         <Route path="teller" element={only('teller', <TellerPage />)} />
         <Route path="approvals" element={only('approvals', <ApprovalsPage />)} />
+        <Route path="transfers/reviews" element={only('transfers', <TransferReviewsPage />)} />
         <Route path="vaults" element={only('vaults', <VaultsPage />)} />
         <Route path="admin/staff" element={only('staff', <StaffPage />)} />
         <Route path="admin/branches" element={only('branches', <BranchesPage />)} />
+        <Route path="admin/jobs" element={only('jobs', <JobsPage />)} />
         <Route
           path="*"
           element={<Result status="404" title="Page not found" extra={<Link to="/"><Button type="primary">Dashboard</Button></Link>} />}

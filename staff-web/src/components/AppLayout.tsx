@@ -2,10 +2,13 @@ import {
   AuditOutlined,
   BankOutlined,
   CheckSquareOutlined,
+  ClockCircleOutlined,
   DashboardOutlined,
+  FieldTimeOutlined,
   LogoutOutlined,
   SafetyCertificateOutlined,
   ShopOutlined,
+  SwapOutlined,
   TeamOutlined,
   UserOutlined,
   WalletOutlined,
@@ -24,9 +27,12 @@ const icons: Record<string, ReactNode> = {
   customers: <UserOutlined />,
   teller: <WalletOutlined />,
   approvals: <CheckSquareOutlined />,
+  transfers: <SwapOutlined />,
+  dormant: <ClockCircleOutlined />,
   vaults: <BankOutlined />,
   staff: <TeamOutlined />,
   branches: <ShopOutlined />,
+  jobs: <FieldTimeOutlined />,
 }
 
 /** selectedKey is the menu item for a path: the longest one that starts it. */

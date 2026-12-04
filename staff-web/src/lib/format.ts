@@ -29,6 +29,10 @@ export const labels: Record<string, string> = {
   proof_of_address: 'Proof of address',
   'request-info': 'More information requested',
   request_info: 'More information requested',
+  pending_review: 'Waiting for review',
+  monthly_fee: 'Monthly fee',
+  'accrue-interest': 'Accrue interest',
+  'month-end': 'Month-end',
 }
 
 export function label(value: string): string {

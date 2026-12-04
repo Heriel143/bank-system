@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api'
 import type { Entry } from '../api/types'
 import { useCan } from '../auth/context'
+import { AccountMoney } from '../components/AccountMoney'
 import { Money } from '../components/Money'
 import { PageHeader } from '../components/PageHeader'
 import { ReasonButton } from '../components/ReasonButton'
@@ -19,6 +20,7 @@ export function AccountPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const canChange = useCan('account.change')
+  const canReactivate = useCan('account.reactivate')
   const { branchName } = useBranches()
   const account = useQuery({ queryKey: ['account', id], queryFn: () => api.account(id) })
   const history = useInfiniteQuery({
@@ -33,6 +35,11 @@ export function AccountPage() {
   const a = account.data
   const change = (kind: 'freeze' | 'unfreeze' | 'close') => (reason: string) =>
     api.changeAccount(a.id, kind, reason).then(() => queryClient.invalidateQueries({ queryKey: ['account', id] }))
+  const reactivate = (reason: string) =>
+    api.reactivateAccount(a.id, reason).then(() => {
+      void queryClient.invalidateQueries({ queryKey: ['account', id] })
+      void queryClient.invalidateQueries({ queryKey: ['dormant-accounts'] })
+    })
 
   return (
     <>
@@ -45,11 +52,14 @@ export function AccountPage() {
         }
         subtitle={a.product.name}
         extra={
-          canChange && (
+          (canChange || canReactivate) && (
             <Space>
-              {a.status === 'active' && <ReasonButton label="Freeze" title="Freeze account" danger onConfirm={change('freeze')} />}
-              {a.status === 'frozen' && <ReasonButton label="Unfreeze" title="Unfreeze account" onConfirm={change('unfreeze')} />}
-              {a.status !== 'closed' && <ReasonButton label="Close" title="Close account" danger onConfirm={change('close')} />}
+              {canReactivate && a.status === 'dormant' && (
+                <ReasonButton label="Reactivate" title="Reactivate account" onConfirm={reactivate} />
+              )}
+              {canChange && a.status === 'active' && <ReasonButton label="Freeze" title="Freeze account" danger onConfirm={change('freeze')} />}
+              {canChange && a.status === 'frozen' && <ReasonButton label="Unfreeze" title="Unfreeze account" onConfirm={change('unfreeze')} />}
+              {canChange && a.status !== 'closed' && <ReasonButton label="Close" title="Close account" danger onConfirm={change('close')} />}
             </Space>
           )
         }
@@ -64,6 +74,9 @@ export function AccountPage() {
           <Descriptions.Item label="Opened">{formatDateTime(a.opened_at)} ({a.opened_channel})</Descriptions.Item>
         </Descriptions>
       </Card>
+      <div style={{ marginBottom: 16 }}>
+        <AccountMoney accounts={[a]} />
+      </div>
       <Card title="History">
         {history.error && <Alert type="error" showIcon title={errorMessage(history.error)} />}
         <Table<Entry>

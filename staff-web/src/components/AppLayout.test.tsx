@@ -57,13 +57,23 @@ describe('navigation by role', () => {
 
   it('shows an admin staff and branches', () => {
     renderAs(['admin'])
-    expect(menuLabels()).toEqual(['Dashboard', 'KYC queue', 'Customers', 'Vaults', 'Staff', 'Branches'])
+    expect(menuLabels()).toEqual(['Dashboard', 'KYC queue', 'Customers', 'Dormant accounts', 'Vaults', 'Staff', 'Branches', 'Jobs'])
     expect(screen.getByText('Head office')).toBeInTheDocument()
   })
 
-  it('refuses a page to a role it is not for', () => {
+  it('shows a reviewer the transfer reviews and nothing of the branch', () => {
+    renderAs(['reviewer'])
+    expect(menuLabels()).toEqual(['Dashboard', 'Customers', 'Transfer reviews'])
+  })
+
+  it('shows a branch manager approvals and dormant accounts, but not jobs', () => {
+    renderAs(['branch_manager'])
+    expect(menuLabels()).toEqual(['Dashboard', 'KYC queue', 'Customers', 'Approvals', 'Dormant accounts', 'Vaults'])
+  })
+
+  it('refuses a page to a role it is not for', async () => {
     renderAs(['teller'], '/approvals')
-    expect(screen.getByText('Not for your role')).toBeInTheDocument()
+    expect(await screen.findByText('Not for your role')).toBeInTheDocument()
     expect(screen.queryByText('approvals page')).not.toBeInTheDocument()
   })
 
