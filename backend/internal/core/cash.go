@@ -884,6 +884,11 @@ func (s *Service) RetryPostings(ctx context.Context) (int, error) {
 	if err != nil {
 		return done, err
 	}
+	loans, err := s.retryLoanPostings(ctx)
+	done += loans
+	if err != nil {
+		return done, err
+	}
 	for _, ct := range stuck {
 		got, err := s.post(ctx, ct)
 		if err != nil && !isFinal(err) {

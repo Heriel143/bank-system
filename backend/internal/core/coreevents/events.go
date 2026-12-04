@@ -31,6 +31,16 @@ const (
 
 	InterestPaid = "core.interest.paid.v1" // month-end interest, with tax withheld
 	FeeCharged   = "core.fee.charged.v1"   // a monthly fee, or one an account couldn't pay
+
+	LoanApplied   = "core.loan.applied.v1"   // an application, received
+	LoanApproved  = "core.loan.approved.v1"  // approved, to be disbursed
+	LoanDeclined  = "core.loan.declined.v1"  // declined or rejected, with a reason
+	LoanDisbursed = "core.loan.disbursed.v1" // the money is in the customer's account
+	LoanDueSoon   = "core.loan.due_soon.v1"  // an instalment is due in a few days
+	LoanRepaid    = "core.loan.repaid.v1"    // a payment, collected or made
+	LoanOverdue   = "core.loan.overdue.v1"   // an instalment wasn't paid in full
+	LoanPenalty   = "core.loan.penalty.v1"   // a late penalty, charged
+	LoanPaidOff   = "core.loan.paid_off.v1"  // nothing more is owed
 )
 
 // Subject is the subject events of type t are published on, like
@@ -115,4 +125,19 @@ type Charge struct {
 	Tax     int64     `json:"tax"`
 	Net     int64     `json:"net"`
 	Unpaid  bool      `json:"unpaid,omitempty"` // a fee the account couldn't pay
+}
+
+// Loan is the data of every loan event: whose, and what happened.
+type Loan struct {
+	ID          uuid.UUID `json:"id"` // the loan's, or the application's before disbursement
+	Number      string    `json:"number"`
+	UserID      uuid.UUID `json:"user_id"` // the auth service's user, for their email
+	FirstName   string    `json:"first_name"`
+	ProductName string    `json:"product_name"`
+	Currency    string    `json:"currency"`
+	Amount      int64     `json:"amount"`                // what the event is about: the loan, a payment, a penalty
+	Instalment  int64     `json:"instalment,omitempty"`  // the monthly payment
+	DueDate     string    `json:"due_date,omitempty"`    // YYYY-MM-DD
+	Outstanding int64     `json:"outstanding,omitempty"` // still owed after it
+	Reason      string    `json:"reason,omitempty"`      // a decline's
 }

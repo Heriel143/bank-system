@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"go.opentelemetry.io/otel/propagation"
 )
 
@@ -182,6 +183,128 @@ type KycReview struct {
 	RiskRating      *string
 	ReviewerStaffID uuid.UUID
 	DecidedAt       time.Time
+}
+
+type Loan struct {
+	ID                 uuid.UUID
+	Seq                int64
+	ApplicationID      uuid.UUID
+	CustomerID         uuid.UUID
+	BranchID           uuid.UUID
+	ProductID          uuid.UUID
+	Principal          int64
+	Fee                int64
+	AnnualRateBps      int32
+	TermMonths         int32
+	Instalment         int64
+	RepaymentAccountID uuid.UUID
+	LedgerAccountID    uuid.UUID
+	Status             string
+	DaysInArrears      int32
+	Classification     string
+	DisbursedAt        *time.Time
+	ClosedAt           *time.Time
+	WriteoffProposedBy *uuid.UUID
+	WrittenOffBy       *uuid.UUID
+	WrittenOffAt       *time.Time
+	CreatedAt          time.Time
+}
+
+type LoanApplication struct {
+	ID                  uuid.UUID
+	Seq                 int64
+	CustomerID          uuid.UUID
+	ProductID           uuid.UUID
+	BranchID            uuid.UUID
+	Amount              int64
+	TermMonths          int32
+	Purpose             string
+	MonthlyIncome       int64
+	RepaymentAccountID  uuid.UUID
+	Channel             string
+	CreatedBy           uuid.UUID
+	Instalment          int64
+	ExistingInstalments int64
+	Affordable          bool
+	Status              string
+	RecommendedBy       *uuid.UUID
+	RecommendReason     string
+	RecommendedAt       *time.Time
+	DecidedBy           *uuid.UUID
+	DecisionReason      string
+	DecidedAt           *time.Time
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
+type LoanClass struct {
+	Classification string
+	MinDays        int32
+	ProvisionBps   int32
+}
+
+type LoanInstalment struct {
+	LoanID          uuid.UUID
+	Number          int32
+	DueDate         time.Time
+	Principal       int64
+	Interest        int64
+	InterestCharged bool
+	Penalty         int64
+	PaidPrincipal   int64
+	PaidInterest    int64
+	PaidPenalty     int64
+	Reminded        bool
+	OverdueNotified bool
+	Status          string
+}
+
+type LoanPosting struct {
+	ID               uuid.UUID
+	Seq              int64
+	LoanID           *uuid.UUID
+	Kind             string
+	Amount           int64
+	Source           string
+	InstalmentNumber pgtype.Int4
+	Period           pgtype.Date
+	Allocation       []byte
+	ClientKey        *string
+	TillSessionID    *uuid.UUID
+	CreatedBy        *uuid.UUID
+	Status           string
+	FailureReason    string
+	LedgerTxID       *uuid.UUID
+	CreatedAt        time.Time
+	PostedAt         *time.Time
+}
+
+type LoanProduct struct {
+	ID               uuid.UUID
+	Code             string
+	Name             string
+	Currency         string
+	AnnualRateBps    int32
+	MinAmount        int64
+	MaxAmount        int64
+	MinTermMonths    int32
+	MaxTermMonths    int32
+	ProcessingFeeBps int32
+	PenaltyBps       int32
+	GraceDays        int32
+	ApprovalLimit    int64
+	Status           string
+	CreatedAt        time.Time
+}
+
+type LoanProvision struct {
+	Period         time.Time
+	Classification string
+	Loans          int32
+	Outstanding    int64
+	ProvisionBps   int32
+	Provision      int64
+	CreatedAt      time.Time
 }
 
 type Outbox struct {
