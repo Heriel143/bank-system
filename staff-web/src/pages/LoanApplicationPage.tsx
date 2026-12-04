@@ -190,6 +190,9 @@ export function LoanApplicationPage() {
   const { message } = App.useApp()
   const queryClient = useQueryClient()
   const { data: app, isLoading, error } = useQuery({ queryKey: ['loan-application', id], queryFn: () => api.loanApplication(id) })
+  // One application comes without the customer's name (only lists carry it): it's read from the customer.
+  const customerId = app?.customer_id ?? ''
+  const customer = useQuery({ queryKey: ['customer', customerId], queryFn: () => api.customer(customerId), enabled: !!customerId })
 
   if (isLoading) return <Skeleton active />
   if (error || !app) return <Alert type="error" showIcon title={errorMessage(error)} />
@@ -213,10 +216,12 @@ export function LoanApplicationPage() {
     )
   const acts = applicationActions(me, app)
   const cur = app.product.currency
+  const name = app.customer_name || (customer.data ? fullName(customer.data.customer) : 'the customer')
+  const number = app.customer_number || customer.data?.customer.customer_number
   const pct = affordabilityPercent(app)
   const summary = (
     <p>
-      {app.number}: {formatMoney(app.amount, cur)} over {app.term_months} months for {app.customer_name}.
+      {app.number}: {formatMoney(app.amount, cur)} over {app.term_months} months for {name}.
     </p>
   )
 
@@ -229,7 +234,7 @@ export function LoanApplicationPage() {
             {app.number} <StatusTag value={app.status} />
           </Space>
         }
-        subtitle={`${app.product.name} for ${app.customer_name ?? 'the customer'}`}
+        subtitle={`${app.product.name} for ${name}`}
         extra={
           <Space wrap>
             {acts.recommend && (
@@ -288,7 +293,7 @@ export function LoanApplicationPage() {
           <Card title="Application">
             <Descriptions size="small" column={{ xs: 1, md: 2 }} bordered>
               <Descriptions.Item label="Customer">
-                <Link to={`/customers/${app.customer_id}`}>{app.customer_name ?? 'Open'}</Link> {app.customer_number}
+                <Link to={`/customers/${app.customer_id}`}>{name}</Link> {number}
               </Descriptions.Item>
               <Descriptions.Item label="Product">{app.product.name}</Descriptions.Item>
               <Descriptions.Item label="Amount"><Money amount={app.amount} currency={cur} /></Descriptions.Item>

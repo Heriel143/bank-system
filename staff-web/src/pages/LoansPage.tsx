@@ -103,7 +103,7 @@ export function LoansPage() {
               title: 'Overdue',
               align: 'right' as const,
               render: (_, l) =>
-                l.overdue > 0 ? <Typography.Text type="danger"><Money amount={l.overdue} currency={l.product.currency} /></Typography.Text> : '—',
+                l.status === 'active' && l.overdue > 0 ? <Typography.Text type="danger"><Money amount={l.overdue} currency={l.product.currency} /></Typography.Text> : '—',
             },
             {
               title: 'Days behind',

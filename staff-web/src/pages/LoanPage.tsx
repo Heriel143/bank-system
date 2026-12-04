@@ -28,7 +28,7 @@ import { PageHeader } from '../components/PageHeader'
 import { ReasonButton } from '../components/ReasonButton'
 import { StatusTag } from '../components/StatusTag'
 import { errorMessage } from '../lib/errors'
-import { formatDate, formatDateTime } from '../lib/format'
+import { formatDate, formatDateTime, fullName } from '../lib/format'
 import { useBranches, useStaffNames } from '../lib/hooks'
 import { classInfo, formatBps } from '../lib/loans'
 import { formatMoney, parseMoney } from '../lib/money'
@@ -76,7 +76,7 @@ function RepaymentButton({ loan, payoff }: { loan: Loan; payoff?: Payoff }) {
 
   return (
     <>
-      <Button type="primary" onClick={() => { form.resetFields(); setOpen(true) }}>Take repayment</Button>
+      <Button type="primary" onClick={() => setOpen(true)}>Take repayment</Button>
       <Modal
         open={open}
         title={`Cash repayment for ${loan.number}`}
@@ -221,11 +221,15 @@ export function LoanPage() {
   const navigate = useNavigate()
   const { branchName } = useBranches()
   const canRepay = useCan('loan.repay')
+  const canSeeApplications = useCan('loan.applications')
   const { data: loan, isLoading, error } = useQuery({ queryKey: ['loan', id], queryFn: () => api.loan(id) })
   const active = loan?.status === 'active'
   const payoff = useQuery({ queryKey: ['loan-payoff', id], queryFn: () => api.loanPayoff(id), enabled: active })
   const accountId = loan?.repayment_account_id ?? ''
   const account = useQuery({ queryKey: ['account', accountId], queryFn: () => api.account(accountId), enabled: !!accountId })
+  // One loan comes without the customer's name (only lists carry it): it's read from the customer.
+  const customerId = loan?.customer_id ?? ''
+  const customer = useQuery({ queryKey: ['customer', customerId], queryFn: () => api.customer(customerId), enabled: !!customerId })
 
   if (isLoading) return <Skeleton active />
   if (error || !loan) return <Alert type="error" showIcon title={errorMessage(error)} />
@@ -244,7 +248,10 @@ export function LoanPage() {
         subtitle={
           <>
             {loan.product.name} for{' '}
-            <Link to={`/customers/${loan.customer_id}`}>{loan.customer_name ?? 'the customer'}</Link> {loan.customer_number}
+            <Link to={`/customers/${loan.customer_id}`}>
+              {loan.customer_name || (customer.data ? fullName(customer.data.customer) : 'the customer')}
+            </Link>{' '}
+            {loan.customer_number || customer.data?.customer.customer_number}
           </>
         }
         extra={canRepay && active && <RepaymentButton loan={loan} payoff={payoff.data} />}
@@ -292,9 +299,11 @@ export function LoanPage() {
               </Descriptions.Item>
               <Descriptions.Item label="Branch">{branchName(loan.branch_id)}</Descriptions.Item>
               <Descriptions.Item label="Disbursed">{formatDateTime(loan.disbursed_at)}</Descriptions.Item>
-              <Descriptions.Item label="Application">
-                <Link to={`/loans/applications/${loan.application_id}`}>Open</Link>
-              </Descriptions.Item>
+              {canSeeApplications && (
+                <Descriptions.Item label="Application">
+                  <Link to={`/loans/applications/${loan.application_id}`}>Open</Link>
+                </Descriptions.Item>
+              )}
               {loan.closed_at && <Descriptions.Item label="Closed">{formatDateTime(loan.closed_at)}</Descriptions.Item>}
               {loan.written_off_at && <Descriptions.Item label="Written off">{formatDateTime(loan.written_off_at)}</Descriptions.Item>}
             </Descriptions>

@@ -16,6 +16,7 @@ vi.mock('../api', () => ({
     loan: vi.fn(async () => state.loan),
     loanPayoff: vi.fn(async () => ({ loan_id: 'l1', as_of: '2026-12-04', overdue: 10_500_000, principal_outstanding: 10_150_000, accrued_interest: 15_000, amount: 20_665_000 })),
     account: vi.fn(async () => ({ id: 'a1', account_number: '0010000000017' })),
+    customer: vi.fn(async () => ({ customer: { id: 'c1', first_name: 'Amina', last_name: 'Juma', customer_number: 'C0000001' }, documents: [], reviews: [] })),
     repayLoan,
     proposeWriteOff,
     confirmWriteOff: vi.fn(),
@@ -48,6 +49,13 @@ describe('the loan page', () => {
     open(['loan_officer'])
     expect(await screen.findByText('LN0000001')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Take repayment' })).not.toBeInTheDocument()
+    expect(screen.getByText('Application')).toBeInTheDocument()
+  })
+
+  it('does not link a teller to the application, which they may not open', async () => {
+    open(['teller'])
+    expect(await screen.findByRole('button', { name: 'Take repayment' })).toBeInTheDocument()
+    expect(screen.queryByText('Application')).not.toBeInTheDocument()
   })
 
   it('lets a teller take cash, refusing more than the payoff', async () => {

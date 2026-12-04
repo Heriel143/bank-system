@@ -46,6 +46,7 @@ export const permissions = {
   'transfer.review': ['reviewer'],
   'account.reactivate': ['branch_manager'],
   'jobs.run': ['admin'],
+  'loan.applications': ['loan_officer', 'branch_manager', 'admin'],
   'loan.apply': ['loan_officer'],
   'loan.recommend': ['loan_officer'],
   'loan.decide': ['loan_officer', 'branch_manager'],

@@ -106,6 +106,8 @@ export function ApplyLoanButton({ customer }: { customer: Customer }) {
   const loans = useQuery({ queryKey: ['customer-loans', customer.id], queryFn: () => api.customerLoans(customer.id), enabled: open })
   const values = Form.useWatch([], form) ?? {}
   const product = products.data?.find((p) => p.id === values.product_id)
+  // Validators run when the product changes, before this render's product: they look it up then.
+  const chosen = () => products.data?.find((p) => p.id === form.getFieldValue('product_id'))
   const cur = product?.currency ?? 'TZS'
   const amount = values.amount ? parseMoney(values.amount, cur) : null
   const income = values.monthly_income ? parseMoney(values.monthly_income, cur) : null
@@ -145,7 +147,7 @@ export function ApplyLoanButton({ customer }: { customer: Customer }) {
 
   return (
     <>
-      <Button type="primary" onClick={() => { form.resetFields(); setOpen(true) }}>Apply for a loan</Button>
+      <Button type="primary" onClick={() => setOpen(true)}>Apply for a loan</Button>
       <Modal
         open={open}
         width={880}
@@ -179,6 +181,7 @@ export function ApplyLoanButton({ customer }: { customer: Customer }) {
                   ...(moneyRules(cur) ?? []),
                   {
                     validator: (_, value: string) => {
+                      const product = chosen()
                       const minor = value ? parseMoney(value, cur) : null
                       if (!product || minor === null) return Promise.resolve()
                       if (minor < product.min_amount || minor > product.max_amount) {
@@ -201,6 +204,7 @@ export function ApplyLoanButton({ customer }: { customer: Customer }) {
                   { required: true, message: 'Enter a term' },
                   {
                     validator: (_, value?: number) => {
+                      const product = chosen()
                       if (!product || value == null) return Promise.resolve()
                       if (value < product.min_term_months || value > product.max_term_months) {
                         return Promise.reject(new Error(`Between ${product.min_term_months} and ${product.max_term_months} months`))

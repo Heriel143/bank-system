@@ -14,7 +14,7 @@ import { StatusTag } from './StatusTag'
 /** CustomerLoans is a customer's loans and applications, with applying at the branch for a loan officer. */
 export function CustomerLoans({ customer }: { customer: Customer }) {
   const canApply = useCan('loan.apply')
-  const canReview = useCan('loan.decide')
+  const canSeeApplications = useCan('loan.applications')
   const { data, isLoading, error } = useQuery({
     queryKey: ['customer-loans', customer.id],
     queryFn: () => api.customerLoans(customer.id),
@@ -51,7 +51,7 @@ export function CustomerLoans({ customer }: { customer: Customer }) {
             columns={[
               {
                 title: 'Application',
-                render: (_, a) => (canReview || canApply ? <Link to={`/loans/applications/${a.id}`}>{a.number}</Link> : a.number),
+                render: (_, a) => (canSeeApplications ? <Link to={`/loans/applications/${a.id}`}>{a.number}</Link> : a.number),
               },
               { title: 'Product', render: (_, a) => a.product.name },
               { title: 'Amount', align: 'right', render: (_, a) => <Money amount={a.amount} currency={a.product.currency} /> },
