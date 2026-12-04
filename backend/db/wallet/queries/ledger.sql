@@ -4,8 +4,8 @@ VALUES ($1)
 RETURNING *;
 
 -- name: CreateEntry :one
-INSERT INTO entries (transaction_id, account_id, direction, amount, currency)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO entries (transaction_id, account_id, direction, amount, currency, memo)
+VALUES ($1, $2, $3, $4, $5, sqlc.narg(memo))
 RETURNING *;
 
 -- name: ListEntriesByAccount :many
@@ -29,7 +29,7 @@ WHERE e.account_id = @account_id AND e.created_at < @before;
 -- entry at (after_at, after_id): keyset pagination, in the order of the index
 -- on (account_id, created_at, id), as fast for the last page as the first.
 -- The first page starts after (since, 0).
-SELECT e.id, e.created_at, e.transaction_id, t.description, e.direction, e.amount
+SELECT e.id, e.created_at, e.transaction_id, coalesce(e.memo, t.description)::text AS description, e.direction, e.amount
 FROM entries e
 JOIN transactions t ON t.id = e.transaction_id
 WHERE e.account_id = @account_id
@@ -72,7 +72,8 @@ ORDER BY id;
 -- name: ListAccountActivity :many
 -- An account's entries with their transactions' descriptions, newest first,
 -- one page at a time: what a customer's transaction history shows.
-SELECT e.id, e.transaction_id, e.account_id, e.direction, e.amount, e.currency, e.created_at, t.description
+SELECT e.id, e.transaction_id, e.account_id, e.direction, e.amount, e.currency, e.created_at,
+       coalesce(e.memo, t.description)::text AS description
 FROM entries e
 JOIN transactions t ON t.id = e.transaction_id
 WHERE e.account_id = @account_id

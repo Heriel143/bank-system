@@ -68,6 +68,16 @@ func TestTransfers(t *testing.T) {
 	if got := d.balance(t, baraka.UserID, theirs.ID); got != tzs(50_000) {
 		t.Errorf("Baraka's account: %d", got)
 	}
+	// Each side reads its own line, and the fee is a line of its own.
+	his, err := e.svc.MyAccountHistory(t.Context(), baraka.UserID, theirs.ID, "", 10)
+	if err != nil || len(his.Entries) != 1 || his.Entries[0].Description != "Transfer from "+current.AccountNumber+" (Neema M.)" {
+		t.Errorf("Baraka's history: %+v, %v", his.Entries, err)
+	}
+	hers, err := e.svc.MyAccountHistory(t.Context(), amina.UserID, current.ID, "", 10)
+	if err != nil || len(hers.Entries) < 2 || hers.Entries[0].Description != "Transfer fee: to "+theirs.AccountNumber ||
+		hers.Entries[1].Description != "Transfer to "+theirs.AccountNumber+" (Neema M.)" {
+		t.Errorf("Amina's history: %+v, %v", hers.Entries, err)
+	}
 
 	// The same key twice: one transfer. The same key for another amount: refused.
 	key := uuid.NewString()
@@ -196,8 +206,12 @@ func TestTransferReview(t *testing.T) {
 
 	// TSh 6,000,000 is over USD 2,000, to someone she has never paid: held.
 	held, err := send(t, e, amina.UserID, current.ID, theirs.AccountNumber, tzs(6_000_000))
-	if err != nil || held.Status != core.TransferPendingReview || len(held.RiskReasons) == 0 {
+	if err != nil || held.Status != core.TransferPendingReview {
 		t.Fatalf("large transfer: %+v, %v", held, err)
+	}
+	// She learns it's held, never which rules held it.
+	if len(held.RiskReasons) != 0 || held.ReviewerStaffID != nil {
+		t.Errorf("the customer sees the risk rules: %+v", held)
 	}
 	if got := d.balance(t, amina.UserID, current.ID); got != tzs(9_000_000) {
 		t.Errorf("held, nothing moves: %d", got)
@@ -205,7 +219,7 @@ func TestTransferReview(t *testing.T) {
 	reviews, err := e.svc.TransferReviews(t.Context())
 	found := false
 	for _, r := range reviews {
-		found = found || r.ID == held.ID
+		found = found || (r.ID == held.ID && len(r.RiskReasons) > 0) // staff see the reasons
 	}
 	if err != nil || !found {
 		t.Fatalf("reviews: %v, found %v", err, found)
@@ -233,6 +247,19 @@ func TestTransferReview(t *testing.T) {
 	rejected, err := e.svc.RejectTransfer(t.Context(), reviewer, held2.ID, "Couldn't reach her")
 	if err != nil || rejected.Status != core.TransferRejected || rejected.DecisionReason != "Couldn't reach her" {
 		t.Errorf("reject: %+v, %v", rejected, err)
+	}
+	// In her history: the rejection's reason, written for her, but not who decided, nor the rules.
+	mine, err := e.svc.MyTransfers(t.Context(), amina.UserID, "", 10)
+	if err != nil || len(mine.Transfers) == 0 {
+		t.Fatal(err)
+	}
+	for _, tr := range mine.Transfers {
+		if len(tr.RiskReasons) != 0 || tr.ReviewerStaffID != nil {
+			t.Errorf("her history shows the review: %+v", tr)
+		}
+		if tr.ID == held2.ID && tr.DecisionReason != "Couldn't reach her" {
+			t.Errorf("her rejected transfer lost its reason: %+v", tr)
+		}
 	}
 	if got := d.balance(t, amina.UserID, current.ID); got != tzs(2_999_500) {
 		t.Errorf("after rejection: %d", got)
@@ -270,4 +297,14 @@ func mustOwner(t *testing.T, e env, a core.Account) uuid.UUID {
 		t.Fatal(err)
 	}
 	return user
+}
+
+// Two conflicts, two codes: a client tells them apart without guessing.
+func TestConflictCodes(t *testing.T) {
+	for err, code := range map[error]string{core.ErrKeyReused: "idempotency_key_reused", core.ErrBeneficiaryExists: "beneficiary_exists"} {
+		var c *apperr.ConflictError
+		if !errors.As(err, &c) || c.Code != code || !errors.Is(err, apperr.ErrConflict) {
+			t.Errorf("%v: code %v, want %s, and a conflict", err, c, code)
+		}
+	}
 }

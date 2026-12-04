@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Heriel143/bank-system/backend/internal/core/coredb"
 	"github.com/Heriel143/bank-system/backend/internal/platform/apperr"
 	"github.com/Heriel143/bank-system/backend/internal/platform/audit"
 	"github.com/Heriel143/bank-system/backend/internal/platform/authn"
@@ -65,7 +66,25 @@ func (s *Service) RunJob(ctx context.Context, admin authn.User, name string, asO
 		}
 		at = *asOf
 	}
+	if _, ok := map[string]bool{JobAccrueInterest: true, JobMonthEnd: true, JobDormancy: true}[name]; !ok {
+		return nil, fmt.Errorf("%w: no job %q", apperr.ErrNotFound, name)
+	}
+	// In the jobs' history too, beside the scheduled runs, marked as by hand.
+	id, err := s.q.StartJobRun(ctx, coredb.StartJobRunParams{Job: name, Slot: s.Now()})
+	if err != nil {
+		return nil, fmt.Errorf("start job run: %w", err)
+	}
 	result, err := s.runJob(ctx, name, at)
+	status, summary := "succeeded", map[string]any{"manual": true, "by": admin.ID, "as_of": at, "result": result}
+	if err != nil {
+		status, summary = "failed", map[string]any{"manual": true, "by": admin.ID, "as_of": at, "error": err.Error()}
+	}
+	body, _ := json.Marshal(summary) // maps of plain values always encode
+	if ferr := s.q.FinishJobRun(context.WithoutCancel(ctx), coredb.FinishJobRunParams{
+		ID: id, Status: status, Summary: body,
+	}); ferr != nil {
+		return nil, fmt.Errorf("finish job run: %w", ferr)
+	}
 	if err != nil {
 		return nil, err
 	}

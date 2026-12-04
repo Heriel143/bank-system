@@ -88,3 +88,22 @@ func NewRule(code, message string) *RuleError {
 func (e *RuleError) Error() string {
 	return e.Message
 }
+
+// ConflictError is a conflict with a stable reason, like beneficiary_exists,
+// so clients can tell one clash from another. It is an ErrConflict, so
+// errors.Is(err, ErrConflict) still finds it.
+type ConflictError struct {
+	Code    string
+	Message string
+}
+
+// NewConflict returns a ConflictError. Declare one per reason as a package
+// variable, to compare with errors.Is.
+func NewConflict(code, message string) *ConflictError {
+	return &ConflictError{Code: code, Message: message}
+}
+
+func (e *ConflictError) Error() string { return e.Message }
+
+// Is makes a ConflictError an ErrConflict.
+func (e *ConflictError) Is(target error) bool { return target == ErrConflict }

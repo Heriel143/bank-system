@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -101,6 +102,21 @@ func TestMonthEnd(t *testing.T) {
 		t.Errorf("after a second run, the saver has %d", got)
 	}
 
+	// Runs by hand are in the jobs' history, marked as such.
+	runs, err := e.svc.JobRuns(t.Context())
+	manual := 0
+	for _, r := range runs {
+		var sum struct {
+			Manual bool `json:"manual"`
+		}
+		if r.Job == core.JobMonthEnd && r.Status == "succeeded" && json.Unmarshal(r.Summary, &sum) == nil && sum.Manual {
+			manual++
+		}
+	}
+	if err != nil || manual < 2 {
+		t.Errorf("manual month-end runs in the history: %d, %v", manual, err)
+	}
+
 	// Outside development, no time travel.
 	e.svc.TimeTravel = false
 	if _, err := e.svc.RunJob(t.Context(), admin, core.JobMonthEnd, &asOf); !errors.Is(err, core.ErrNoTimeTravel) {
@@ -119,7 +135,8 @@ func TestMonthEnd(t *testing.T) {
 		total += l.Amount
 	}
 	if st.Opening != 0 || len(st.Lines) != 3 || total != st.Closing || st.Closing != tzs(1_000_000)+net ||
-		st.MoneyIn != tzs(1_000_000)+gross || st.MoneyOut != wantTax || !strings.HasPrefix(st.Lines[1].Description, "Interest for ") {
+		st.MoneyIn != tzs(1_000_000)+gross || st.MoneyOut != wantTax || !strings.HasPrefix(st.Lines[1].Description, "Interest for ") ||
+		!strings.HasPrefix(st.Lines[2].Description, "Withholding tax (10%) on interest for ") {
 		t.Errorf("statement: %+v", st)
 	}
 	pdf, err := st.PDF()

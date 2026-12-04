@@ -43,13 +43,17 @@ type Product struct {
 	Currency             string    `json:"currency"`
 	MinBalance           int64     `json:"min_balance"`
 	DailyWithdrawalLimit int64     `json:"daily_withdrawal_limit"`
+	DailyTransferLimit   int64     `json:"daily_transfer_limit"`
+	MonthlyFee           int64     `json:"monthly_fee"`
+	TransferFee          int64     `json:"transfer_fee"` // to another customer; free between one's own accounts
 	InterestRateBps      int32     `json:"interest_rate_bps"`
 }
 
 func toProduct(p coredb.AccountProduct) Product {
 	return Product{
 		ID: p.ID, Code: p.Code, Name: p.Name, Type: p.Type, Currency: p.Currency,
-		MinBalance: p.MinBalance, DailyWithdrawalLimit: p.DailyWithdrawalLimit, InterestRateBps: p.InterestRateBps,
+		MinBalance: p.MinBalance, DailyWithdrawalLimit: p.DailyWithdrawalLimit, DailyTransferLimit: p.DailyTransferLimit,
+		MonthlyFee: p.MonthlyFee, TransferFee: p.TransferFee, InterestRateBps: p.InterestRateBps,
 	}
 }
 

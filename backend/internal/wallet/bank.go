@@ -154,7 +154,7 @@ func (s *Store) PostKeyed(
 		for _, p := range nt.Postings {
 			entry, err := q.CreateEntry(ctx, walletdb.CreateEntryParams{
 				TransactionID: journal.ID, AccountID: p.AccountID, Direction: p.Direction,
-				Amount: p.Amount, Currency: p.Currency,
+				Amount: p.Amount, Currency: p.Currency, Memo: p.memo(),
 			})
 			if fk, ok := errors.AsType[*pgconn.PgError](err); ok && fk.Code == "23503" {
 				var v apperr.ValidationError
@@ -202,6 +202,12 @@ func checkPostings(key string, nt NewTransaction) error {
 	}
 	if nt.Description == "" || len(nt.Description) > 200 {
 		v.Add("description", "must be 1 to 200 characters long")
+	}
+	for _, p := range nt.Postings {
+		if len(p.Memo) > 200 {
+			v.Add("postings", "a memo must be at most 200 characters long")
+			break
+		}
 	}
 	if len(nt.Postings) < 2 {
 		v.Add("postings", "a transaction needs at least two postings")

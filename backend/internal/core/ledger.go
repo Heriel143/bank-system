@@ -44,6 +44,8 @@ type Posting struct {
 	Description string
 	Debit       uuid.UUID // the account whose balance the money raises, as its kind defines it
 	Credit      uuid.UUID
+	DebitMemo   string // what the debited side reads, instead of Description; "" for Description
+	CreditMemo  string // what the credited side reads
 	Amount      int64
 	Currency    string
 	Extra       []Leg               // more lines, in the same currency: they must balance too
@@ -55,6 +57,7 @@ type Leg struct {
 	Account uuid.UUID
 	Debit   bool // false: a credit
 	Amount  int64
+	Memo    string // this line's own words; "" for the posting's Description
 }
 
 // Book is a kind of the bank's own account.
@@ -146,8 +149,8 @@ func (l *GRPCLedger) Post(ctx context.Context, p Posting) (uuid.UUID, error) {
 		IdempotencyKey: p.Key,
 		Description:    p.Description,
 		Postings: []*walletv1.Posting{
-			{AccountId: p.Debit.String(), Direction: walletv1.Direction_DIRECTION_DEBIT, Amount: money},
-			{AccountId: p.Credit.String(), Direction: walletv1.Direction_DIRECTION_CREDIT, Amount: money},
+			{AccountId: p.Debit.String(), Direction: walletv1.Direction_DIRECTION_DEBIT, Amount: money, Memo: p.DebitMemo},
+			{AccountId: p.Credit.String(), Direction: walletv1.Direction_DIRECTION_CREDIT, Amount: money, Memo: p.CreditMemo},
 		},
 	}
 	for _, l := range p.Extra {
@@ -156,7 +159,7 @@ func (l *GRPCLedger) Post(ctx context.Context, p Posting) (uuid.UUID, error) {
 			d = walletv1.Direction_DIRECTION_DEBIT
 		}
 		req.Postings = append(req.Postings, &walletv1.Posting{
-			AccountId: l.Account.String(), Direction: d,
+			AccountId: l.Account.String(), Direction: d, Memo: l.Memo,
 			Amount: &walletv1.Money{AmountMinor: l.Amount, Currency: p.Currency},
 		})
 	}

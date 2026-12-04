@@ -143,6 +143,22 @@ func (q *Queries) FeeCandidates(ctx context.Context, period time.Time) ([]FeeCan
 	return items, nil
 }
 
+const finishJobRun = `-- name: FinishJobRun :exec
+UPDATE job_runs SET status = $2, summary = $3, finished_at = now()
+WHERE id = $1
+`
+
+type FinishJobRunParams struct {
+	ID      int64
+	Status  string
+	Summary []byte
+}
+
+func (q *Queries) FinishJobRun(ctx context.Context, arg FinishJobRunParams) error {
+	_, err := q.db.Exec(ctx, finishJobRun, arg.ID, arg.Status, arg.Summary)
+	return err
+}
+
 const getCharge = `-- name: GetCharge :one
 SELECT id, account_id, period, kind, gross, tax, net, carried_micro, status, failure_reason, ledger_tx_id, created_at, posted_at FROM account_charges
 WHERE id = $1
@@ -494,6 +510,24 @@ func (q *Queries) RecentJobRuns(ctx context.Context) ([]JobRun, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const startJobRun = `-- name: StartJobRun :one
+INSERT INTO job_runs (job, slot) VALUES ($1, $2)
+RETURNING id
+`
+
+type StartJobRunParams struct {
+	Job  string
+	Slot time.Time
+}
+
+// A run an admin started by hand, beside the scheduled ones.
+func (q *Queries) StartJobRun(ctx context.Context, arg StartJobRunParams) (int64, error) {
+	row := q.db.QueryRow(ctx, startJobRun, arg.Job, arg.Slot)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const stuckCharges = `-- name: StuckCharges :many

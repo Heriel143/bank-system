@@ -94,3 +94,12 @@ ORDER BY last_activity_at;
 SELECT id, job, slot, status, summary, started_at, finished_at FROM job_runs
 ORDER BY id DESC
 LIMIT 50;
+
+-- name: StartJobRun :one
+-- A run an admin started by hand, beside the scheduled ones.
+INSERT INTO job_runs (job, slot) VALUES ($1, $2)
+RETURNING id;
+
+-- name: FinishJobRun :exec
+UPDATE job_runs SET status = $2, summary = $3, finished_at = now()
+WHERE id = $1;

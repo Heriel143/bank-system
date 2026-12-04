@@ -83,7 +83,8 @@ func TestOpenAccount(t *testing.T) {
 		t.Fatalf("open: %v", err)
 	}
 	if !core.ValidAccountNumber(a.AccountNumber) || a.OpenedChannel != "app" || a.Status != core.AccountActive ||
-		a.Product.Code != "SAV-TZS" || a.Currency != "TZS" {
+		a.Product.Code != "SAV-TZS" || a.Currency != "TZS" || a.Product.TransferFee != tzs(1_000) ||
+		a.Product.DailyTransferLimit != tzs(5_000_000) || a.Product.MonthlyFee != 0 {
 		t.Errorf("opened: %+v", a)
 	}
 	if _, err := e.svc.OpenMyAccount(t.Context(), c.UserID, savings.ID); !errors.Is(err, core.ErrAlreadyHasProduct) {

@@ -31,6 +31,7 @@ func classify(err error) (int, string) {
 	var reqErr *requestError
 	var valErr *apperr.ValidationError
 	var ruleErr *apperr.RuleError
+	var conflictErr *apperr.ConflictError
 	switch {
 	case errors.As(err, &reqErr):
 		return reqErr.status, reqErr.code
@@ -40,6 +41,8 @@ func classify(err error) (int, string) {
 		return http.StatusUnprocessableEntity, ruleErr.Code
 	case errors.Is(err, apperr.ErrNotFound):
 		return http.StatusNotFound, "not_found"
+	case errors.As(err, &conflictErr):
+		return http.StatusConflict, conflictErr.Code
 	case errors.Is(err, apperr.ErrConflict):
 		return http.StatusConflict, "conflict"
 	case errors.Is(err, apperr.ErrUnauthenticated):

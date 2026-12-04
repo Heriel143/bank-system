@@ -229,14 +229,18 @@ func (s *Service) postCharge(ctx context.Context, ch coredb.AccountCharge) (core
 		if err != nil {
 			return ch, err
 		}
-		p.Description = fmt.Sprintf("Interest for %s, %d%% tax withheld", month, WithholdingTaxPercent)
+		p.Description = "Interest for " + month
 		p.Debit, p.Credit, p.Amount = expense, a.LedgerAccountID, ch.Gross
 		if ch.Tax > 0 {
 			tax, err := s.bookAccount(ctx, BookLiability, "withholding_tax", a.Currency)
 			if err != nil {
 				return ch, err
 			}
-			p.Extra = []Leg{{Account: a.LedgerAccountID, Debit: true, Amount: ch.Tax}, {Account: tax, Amount: ch.Tax}}
+			withheld := fmt.Sprintf("Withholding tax (%d%%) on interest for %s", WithholdingTaxPercent, month)
+			p.Extra = []Leg{
+				{Account: a.LedgerAccountID, Debit: true, Amount: ch.Tax, Memo: withheld},
+				{Account: tax, Amount: ch.Tax, Memo: withheld},
+			}
 		}
 	case ChargeMonthlyFee:
 		income, err := s.bookAccount(ctx, BookIncome, "fee_income", a.Currency)

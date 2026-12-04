@@ -340,10 +340,13 @@ func (x *CreateAccountResponse) GetAccount() *LedgerAccount {
 
 // Posting is one line of a transaction.
 type Posting struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	Direction     Direction              `protobuf:"varint,2,opt,name=direction,proto3,enum=wallet.v1.Direction" json:"direction,omitempty"`
-	Amount        *Money                 `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Direction Direction              `protobuf:"varint,2,opt,name=direction,proto3,enum=wallet.v1.Direction" json:"direction,omitempty"`
+	Amount    *Money                 `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	// This line's own words, shown in statements instead of the transaction's
+	// description: "Transfer from …" for the recipient, "Transfer fee". Optional.
+	Memo          string `protobuf:"bytes,4,opt,name=memo,proto3" json:"memo,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -397,6 +400,13 @@ func (x *Posting) GetAmount() *Money {
 		return x.Amount
 	}
 	return nil
+}
+
+func (x *Posting) GetMemo() string {
+	if x != nil {
+		return x.Memo
+	}
+	return ""
 }
 
 type PostRequest struct {
@@ -1299,12 +1309,13 @@ const file_wallet_v1_ledger_proto_rawDesc = "" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1a\n" +
 	"\bcurrency\x18\x04 \x01(\tR\bcurrency\"K\n" +
 	"\x15CreateAccountResponse\x122\n" +
-	"\aaccount\x18\x01 \x01(\v2\x18.wallet.v1.LedgerAccountR\aaccount\"\x86\x01\n" +
+	"\aaccount\x18\x01 \x01(\v2\x18.wallet.v1.LedgerAccountR\aaccount\"\x9a\x01\n" +
 	"\aPosting\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x122\n" +
 	"\tdirection\x18\x02 \x01(\x0e2\x14.wallet.v1.DirectionR\tdirection\x12(\n" +
-	"\x06amount\x18\x03 \x01(\v2\x10.wallet.v1.MoneyR\x06amount\"\xf2\x01\n" +
+	"\x06amount\x18\x03 \x01(\v2\x10.wallet.v1.MoneyR\x06amount\x12\x12\n" +
+	"\x04memo\x18\x04 \x01(\tR\x04memo\"\xf2\x01\n" +
 	"\vPostRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12.\n" +

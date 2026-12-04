@@ -1,6 +1,7 @@
 package wallet
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
@@ -106,6 +107,7 @@ func (s *LedgerServer) Post(ctx context.Context, req *walletv1.PostRequest) (*wa
 		}
 		nt.Postings = append(nt.Postings, Posting{
 			AccountID: id, Direction: d, Amount: p.GetAmount().GetAmountMinor(), Currency: p.GetAmount().GetCurrency(),
+			Memo: p.GetMemo(),
 		})
 	}
 	var floors []Floor
@@ -141,7 +143,7 @@ func (s *LedgerServer) Post(ctx context.Context, req *walletv1.PostRequest) (*wa
 		resp.Entries = append(resp.Entries, &walletv1.LedgerEntry{
 			Id: e.ID, TransactionId: e.TransactionID.String(), AccountId: e.AccountID.String(),
 			Direction: directionPB(e.Direction), Amount: &walletv1.Money{AmountMinor: e.Amount, Currency: e.Currency},
-			Description: posted.Description, CreateTime: timestamppb.New(e.CreatedAt),
+			Description: cmp.Or(e.Memo.String, posted.Description), CreateTime: timestamppb.New(e.CreatedAt),
 		})
 	}
 	return resp, nil

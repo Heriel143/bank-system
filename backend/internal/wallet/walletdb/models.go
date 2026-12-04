@@ -197,6 +197,7 @@ type Entry struct {
 	Amount        int64          `json:"amount"`
 	Currency      string         `json:"currency"`
 	CreatedAt     time.Time      `json:"created_at"`
+	Memo          pgtype.Text    `json:"memo"`
 }
 
 type FXQuote struct {

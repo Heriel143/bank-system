@@ -80,6 +80,9 @@ message Posting {
   string account_id = 1;
   Direction direction = 2;
   Money amount = 3;
+  // This line's own words, shown in statements instead of the transaction's
+  // description: "Transfer from …" for the recipient, "Transfer fee". Optional.
+  string memo = 4;
 }
 
 message PostRequest {

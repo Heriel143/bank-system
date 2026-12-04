@@ -9,6 +9,7 @@ import (
 	"github.com/Heriel143/bank-system/backend/internal/wallet/walletevents"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // Posting is one line of a transaction: money in or out of one account.
@@ -17,6 +18,12 @@ type Posting struct {
 	Direction Direction
 	Amount    int64
 	Currency  string
+	Memo      string // this line's own words, shown instead of the transaction's; "" for none
+}
+
+// memo is a posting's memo for the database: NULL for none.
+func (p Posting) memo() pgtype.Text {
+	return pgtype.Text{String: p.Memo, Valid: p.Memo != ""}
 }
 
 // NewTransaction is a transaction we want to record.
@@ -127,6 +134,7 @@ func insertTransaction(ctx context.Context, q *walletdb.Queries, nt NewTransacti
 			Direction:     p.Direction,
 			Amount:        p.Amount,
 			Currency:      p.Currency,
+			Memo:          p.memo(),
 		})
 		if err != nil {
 			return Transaction{}, fmt.Errorf("insert entry: %w", err)

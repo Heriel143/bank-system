@@ -12,11 +12,11 @@ import (
 	"github.com/Heriel143/bank-system/backend/internal/core"
 	"github.com/Heriel143/bank-system/backend/internal/core/docstore"
 	"github.com/Heriel143/bank-system/backend/internal/fx"
-	"github.com/Heriel143/bank-system/backend/internal/platform/redis"
-	"github.com/Heriel143/bank-system/backend/internal/transfer/risk"
 	"github.com/Heriel143/bank-system/backend/internal/platform/apperr"
 	"github.com/Heriel143/bank-system/backend/internal/platform/authn"
 	"github.com/Heriel143/bank-system/backend/internal/platform/postgres"
+	"github.com/Heriel143/bank-system/backend/internal/platform/redis"
+	"github.com/Heriel143/bank-system/backend/internal/transfer/risk"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

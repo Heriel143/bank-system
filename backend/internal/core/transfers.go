@@ -50,7 +50,7 @@ var (
 	ErrAccountDormant   = apperr.NewRule("account_dormant", "this account is dormant: visit your branch to reactivate it")
 	ErrTransferLimit    = apperr.NewRule("transfer_limit", "this would pass the account's daily transfer limit")
 	ErrRiskDenied       = apperr.NewRule("risk_denied", "this transfer can't be made: please contact your branch")
-	ErrKeyReused        = fmt.Errorf("%w: this idempotency key was used for a different transfer", apperr.ErrConflict)
+	ErrKeyReused        = apperr.NewConflict("idempotency_key_reused", "this idempotency key was used for a different transfer")
 	ErrNotUnderReview   = apperr.NewRule("not_pending", "this transfer isn't waiting for review")
 	ErrMissingClientKey = apperr.FieldError("idempotency_key", "required",
 		"send an Idempotency-Key header: a new one for each transfer")
@@ -343,25 +343,39 @@ func (s *Service) postTransfer(ctx context.Context, t coredb.Transfer) (coredb.T
 		return t, fmt.Errorf("get product: %w", err)
 	}
 	// Customers' accounts rise with credits: the sender is debited, the
-	// recipient credited, and the sender keeps their minimum balance.
+	// recipient credited, and the sender keeps their minimum balance. Each
+	// side reads its own line: to whom, from whom, and the fee apart.
+	name := func(a coredb.Account) string {
+		if c, err := s.q.GetCustomer(ctx, a.CustomerID); err == nil {
+			return " (" + MaskedName(c.FirstName, c.LastName) + ")"
+		}
+		return ""
+	}
+	note := ""
+	if t.Note != "" {
+		note = ": " + t.Note
+	}
 	p := Posting{
 		Key:         t.ID.String(),
-		Description: "Transfer to " + to.AccountNumber,
+		Description: "Transfer " + from.AccountNumber + " to " + to.AccountNumber,
 		Debit:       from.LedgerAccountID,
 		Credit:      to.LedgerAccountID,
+		DebitMemo:   memo("Transfer to " + to.AccountNumber + name(to) + note),
+		CreditMemo:  memo("Transfer from " + from.AccountNumber + name(from) + note),
 		Amount:      t.Amount,
 		Currency:    t.Currency,
 		Floors:      map[uuid.UUID]int64{from.LedgerAccountID: product.MinBalance},
-	}
-	if t.Note != "" {
-		p.Description += ": " + t.Note
 	}
 	if t.Fee > 0 {
 		income, err := s.bookAccount(ctx, BookIncome, "fee_income", t.Currency)
 		if err != nil {
 			return t, err
 		}
-		p.Extra = []Leg{{Account: from.LedgerAccountID, Debit: true, Amount: t.Fee}, {Account: income, Amount: t.Fee}}
+		fee := "Transfer fee: to " + to.AccountNumber
+		p.Extra = []Leg{
+			{Account: from.LedgerAccountID, Debit: true, Amount: t.Fee, Memo: fee},
+			{Account: income, Amount: t.Fee, Memo: fee},
+		}
 	}
 	ledgerTx, postErr := s.ledger.Post(ctx, p)
 	if postErr != nil && !isFinal(postErr) {
@@ -444,8 +458,27 @@ func (s *Service) transferEvent(ctx context.Context, q *coredb.Queries, t coredb
 }
 
 // describeTransfer fills in what a customer sees: the account numbers, the
-// recipient's masked name, and whether they sent or received it.
+// recipient's masked name, and whether they sent or received it. Never why
+// the risk rules held it, nor who reviewed it: telling people which rule
+// caught them teaches them to slip past it. A rejection's reason, written
+// for them, they do see.
 func (s *Service) describeTransfer(ctx context.Context, t coredb.Transfer, customerID uuid.UUID) (Transfer, error) {
+	out, err := s.staffTransfer(ctx, t)
+	if err != nil {
+		return Transfer{}, err
+	}
+	out.RiskReasons, out.ReviewerStaffID = nil, nil
+	out.Direction = "sent"
+	if t.CustomerID != customerID {
+		out.Direction = "received"
+		out.Fee, out.DecisionReason = 0, "" // the sender's business, not the recipient's
+	}
+	return out, nil
+}
+
+// staffTransfer is a transfer as staff see it: everything, with the account
+// numbers and the recipient's masked name.
+func (s *Service) staffTransfer(ctx context.Context, t coredb.Transfer) (Transfer, error) {
 	out := toTransfer(t)
 	from, err := s.q.GetAccount(ctx, t.FromAccountID)
 	if err != nil {
@@ -458,11 +491,6 @@ func (s *Service) describeTransfer(ctx context.Context, t coredb.Transfer, custo
 	out.FromNumber, out.ToNumber = from.AccountNumber, to.AccountNumber
 	if c, err := s.q.GetCustomer(ctx, to.CustomerID); err == nil {
 		out.ToName = MaskedName(c.FirstName, c.LastName)
-	}
-	out.Direction = "sent"
-	if t.CustomerID != customerID {
-		out.Direction = "received"
-		out.Fee, out.RiskReasons = 0, nil // the sender's business, not the recipient's
 	}
 	return out, nil
 }
@@ -560,7 +588,7 @@ func (s *Service) TransferReviews(ctx context.Context) ([]Transfer, error) {
 	}
 	list := make([]Transfer, 0, len(rows))
 	for _, r := range rows {
-		t, err := s.describeTransfer(ctx, r, r.CustomerID)
+		t, err := s.staffTransfer(ctx, r)
 		if err != nil {
 			return nil, err
 		}
@@ -583,7 +611,7 @@ func (s *Service) ApproveTransfer(ctx context.Context, reviewer authn.User, id u
 	if err != nil && !isFinal(err) {
 		return Transfer{}, err
 	}
-	return s.describeTransfer(ctx, posted, posted.CustomerID)
+	return s.staffTransfer(ctx, posted)
 }
 
 // RejectTransfer stops a held transfer, for a reason the customer reads.
@@ -598,7 +626,7 @@ func (s *Service) RejectTransfer(ctx context.Context, reviewer authn.User, id uu
 	if err != nil {
 		return Transfer{}, err
 	}
-	return s.describeTransfer(ctx, t, t.CustomerID)
+	return s.staffTransfer(ctx, t)
 }
 
 func (s *Service) decideTransfer(
@@ -689,7 +717,7 @@ func (s *Service) Beneficiaries(ctx context.Context, userID uuid.UUID) ([]Benefi
 }
 
 // ErrBeneficiaryExists is a recipient saved already.
-var ErrBeneficiaryExists = fmt.Errorf("%w: this account is saved already", apperr.ErrConflict)
+var ErrBeneficiaryExists = apperr.NewConflict("beneficiary_exists", "this account is saved already")
 
 // AddBeneficiary saves an account the user pays often, by number.
 func (s *Service) AddBeneficiary(ctx context.Context, userID uuid.UUID, number, nickname string) (Beneficiary, error) {
@@ -739,4 +767,14 @@ func (s *Service) DeleteBeneficiary(ctx context.Context, userID, id uuid.UUID) e
 		return ErrBeneficiaryNotFound
 	}
 	return nil
+}
+
+// memo cuts a line's words to what the ledger keeps: 200 bytes, at a
+// character, never in the middle of one.
+func memo(s string) string {
+	for len(s) > 200 {
+		_, size := utf8.DecodeLastRuneInString(s)
+		s = s[:len(s)-size]
+	}
+	return s
 }

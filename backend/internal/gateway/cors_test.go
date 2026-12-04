@@ -45,3 +45,19 @@ func TestCORSPreflight(t *testing.T) {
 		}
 	}
 }
+
+// A browser app may read a statement's file name, and only an allowed one.
+func TestCORSExposesFileName(t *testing.T) {
+	h := cors([]string{"http://localhost:5174"})(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Disposition", `attachment; filename="statement.pdf"`)
+	}))
+	for origin, want := range map[string]bool{"http://localhost:5174": true, "http://evil.example": false} {
+		req := httptest.NewRequest(http.MethodGet, "/v1/accounts/x/statement", nil)
+		req.Header.Set("Origin", origin)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if got := strings.Contains(rec.Header().Get("Access-Control-Expose-Headers"), "Content-Disposition"); got != want {
+			t.Errorf("%s: exposes Content-Disposition = %v, want %v", origin, got, want)
+		}
+	}
+}
