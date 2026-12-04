@@ -51,13 +51,16 @@ const menuLabels = () => screen.getAllByRole('menuitem').map((el) => el.textCont
 describe('navigation by role', () => {
   it('shows a teller the teller page and hides the managers’ pages', () => {
     renderAs(['teller'])
-    expect(menuLabels()).toEqual(['Dashboard', 'Customers', 'Teller'])
+    expect(menuLabels()).toEqual(['Dashboard', 'Customers', 'Teller', 'Loans'])
     expect(screen.getByText('Main Branch')).toBeInTheDocument()
   })
 
   it('shows an admin staff and branches', () => {
     renderAs(['admin'])
-    expect(menuLabels()).toEqual(['Dashboard', 'KYC queue', 'Customers', 'Dormant accounts', 'Vaults', 'Staff', 'Branches', 'Jobs'])
+    expect(menuLabels()).toEqual([
+      'Dashboard', 'KYC queue', 'Customers', 'Loan applications', 'Loans', 'Loan portfolio',
+      'Dormant accounts', 'Vaults', 'Staff', 'Branches', 'Jobs',
+    ])
     expect(screen.getByText('Head office')).toBeInTheDocument()
   })
 
@@ -68,7 +71,14 @@ describe('navigation by role', () => {
 
   it('shows a branch manager approvals and dormant accounts, but not jobs', () => {
     renderAs(['branch_manager'])
-    expect(menuLabels()).toEqual(['Dashboard', 'KYC queue', 'Customers', 'Approvals', 'Dormant accounts', 'Vaults'])
+    expect(menuLabels()).toEqual([
+      'Dashboard', 'KYC queue', 'Customers', 'Approvals', 'Loan applications', 'Loans', 'Loan portfolio', 'Dormant accounts', 'Vaults',
+    ])
+  })
+
+  it('shows a loan officer the loan pages', () => {
+    renderAs(['loan_officer'])
+    expect(menuLabels()).toEqual(['Dashboard', 'Customers', 'Loan applications', 'Loans', 'Loan portfolio'])
   })
 
   it('refuses a page to a role it is not for', async () => {

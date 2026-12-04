@@ -28,6 +28,21 @@ const colors: Record<string, string> = {
   low: 'green',
   medium: 'gold',
   high: 'red',
+  submitted: 'blue',
+  recommended: 'geekblue',
+  declined: 'red',
+  disbursed: 'green',
+  cancelled: 'default',
+  disbursing: 'blue',
+  written_off: 'magenta',
+  due: 'blue',
+  overdue: 'red',
+  paid: 'green',
+  current: 'green',
+  especially_mentioned: 'gold',
+  substandard: 'orange',
+  doubtful: 'volcano',
+  loss: 'red',
 }
 
 export function StatusTag({ value }: { value?: string | null }) {

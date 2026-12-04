@@ -15,6 +15,14 @@ export const navItems: NavItem[] = [
   { key: 'customers', path: '/customers', label: 'Customers', roles: [] },
   { key: 'teller', path: '/teller', label: 'Teller', roles: ['teller'] },
   { key: 'approvals', path: '/approvals', label: 'Approvals', roles: ['branch_manager'] },
+  {
+    key: 'loan-applications',
+    path: '/loans/applications',
+    label: 'Loan applications',
+    roles: ['loan_officer', 'branch_manager', 'admin'],
+  },
+  { key: 'loans', path: '/loans', label: 'Loans', roles: ['loan_officer', 'branch_manager', 'admin', 'teller'] },
+  { key: 'portfolio', path: '/loans/portfolio', label: 'Loan portfolio', roles: ['loan_officer', 'branch_manager', 'admin'] },
   { key: 'transfers', path: '/transfers/reviews', label: 'Transfer reviews', roles: ['reviewer'] },
   { key: 'dormant', path: '/accounts/dormant', label: 'Dormant accounts', roles: ['branch_manager', 'admin'] },
   { key: 'vaults', path: '/vaults', label: 'Vaults', roles: ['branch_manager', 'admin'] },
@@ -38,6 +46,13 @@ export const permissions = {
   'transfer.review': ['reviewer'],
   'account.reactivate': ['branch_manager'],
   'jobs.run': ['admin'],
+  'loan.apply': ['loan_officer'],
+  'loan.recommend': ['loan_officer'],
+  'loan.decide': ['loan_officer', 'branch_manager'],
+  'loan.disburse': ['loan_officer', 'branch_manager'],
+  'loan.repay': ['teller'],
+  'loan.writeoff.propose': ['branch_manager'],
+  'loan.writeoff.confirm': ['admin'],
 } satisfies Record<string, Role[]>
 
 export type Permission = keyof typeof permissions

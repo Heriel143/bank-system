@@ -264,7 +264,7 @@ export interface Statement {
 
 export type StatementFormat = 'pdf' | 'csv'
 
-export type JobName = 'accrue-interest' | 'month-end' | 'dormancy'
+export type JobName = 'accrue-interest' | 'month-end' | 'dormancy' | 'loan-collections'
 
 export interface JobRun {
   id: number
@@ -279,4 +279,199 @@ export interface JobRun {
 export interface JobResult {
   job: string
   result: unknown
+}
+
+// Phase 4: loans.
+
+export interface LoanProduct {
+  id: string
+  code: string
+  name: string
+  currency: string
+  annual_rate_bps: number
+  min_amount: number
+  max_amount: number
+  min_term_months: number
+  max_term_months: number
+  processing_fee_bps: number
+  /** A month, on what's overdue. */
+  penalty_bps: number
+  grace_days: number
+  /** Above it, only a branch manager approves. */
+  approval_limit: number
+}
+
+export interface ScheduledInstalment {
+  number: number
+  /** RFC 3339, a business date. */
+  due_date: string
+  principal: number
+  interest: number
+  payment: number
+  /** Principal still owed after it. */
+  balance: number
+}
+
+export interface Quote {
+  product: LoanProduct
+  amount: number
+  term_months: number
+  instalment: number
+  total_interest: number
+  total_repaid: number
+  /** Taken from the money disbursed. */
+  fee: number
+  net_disbursed: number
+  schedule: ScheduledInstalment[]
+}
+
+export type ApplicationStatus =
+  | 'submitted'
+  | 'recommended'
+  | 'declined'
+  | 'approved'
+  | 'rejected'
+  | 'disbursed'
+  | 'cancelled'
+
+export interface LoanApplication {
+  id: string
+  number: string
+  customer_id: string
+  customer_name?: string
+  customer_number?: string
+  product: LoanProduct
+  branch_id: string
+  amount: number
+  term_months: number
+  purpose: string
+  monthly_income: number
+  repayment_account_id: string
+  channel: string
+  instalment: number
+  existing_instalments: number
+  affordable: boolean
+  status: ApplicationStatus
+  recommended_by?: string
+  recommend_reason?: string
+  recommended_at?: string
+  decided_by?: string
+  decision_reason?: string
+  decided_at?: string
+  /** Once disbursed. */
+  loan_id?: string
+  created_at: string
+}
+
+export type LoanStatus = 'disbursing' | 'active' | 'closed' | 'written_off' | 'failed'
+
+export type LoanClass = 'current' | 'especially_mentioned' | 'substandard' | 'doubtful' | 'loss'
+
+export interface InstalmentLine {
+  number: number
+  /** YYYY-MM-DD */
+  due_date: string
+  principal: number
+  interest: number
+  penalty: number
+  payment: number
+  paid_principal: number
+  paid_interest: number
+  paid_penalty: number
+  owed: number
+  status: 'due' | 'overdue' | 'paid'
+}
+
+export interface LoanPosting {
+  id: string
+  kind: 'disbursement' | 'interest' | 'penalty' | 'repayment' | 'provision' | 'write_off'
+  amount: number
+  /** For a repayment: auto, app or branch. */
+  source: string
+  instalment?: number
+  status: string
+  failure_reason?: string
+  created_at: string
+  posted_at?: string
+}
+
+export interface Loan {
+  id: string
+  number: string
+  application_id: string
+  customer_id: string
+  customer_name?: string
+  customer_number?: string
+  branch_id: string
+  product: LoanProduct
+  principal: number
+  fee: number
+  annual_rate_bps: number
+  term_months: number
+  instalment: number
+  repayment_account_id: string
+  status: LoanStatus
+  days_in_arrears: number
+  classification: LoanClass
+  /** What the ledger says is owed now. */
+  outstanding: number
+  principal_outstanding: number
+  /** Charged and unpaid. */
+  overdue: number
+  next_due?: InstalmentLine
+  schedule?: InstalmentLine[]
+  postings?: LoanPosting[]
+  disbursed_at?: string
+  closed_at?: string
+  write_off_proposed_by?: string
+  written_off_at?: string
+}
+
+export interface CustomerLoans {
+  applications: LoanApplication[]
+  loans: Loan[]
+}
+
+export interface Payoff {
+  loan_id: string
+  /** YYYY-MM-DD */
+  as_of: string
+  overdue: number
+  principal_outstanding: number
+  accrued_interest: number
+  amount: number
+}
+
+export interface Repayment extends LoanPosting {
+  allocation?: { lines?: { number: number; penalty?: number; interest?: number; principal?: number }[]; prepay?: number }
+}
+
+export interface ClassBook {
+  classification: LoanClass
+  loans: number
+  outstanding: number
+  provision_bps: number
+  provision: number
+}
+
+export interface Portfolio {
+  branch_id?: string
+  classes: ClassBook[]
+  loans: number
+  outstanding: number
+  provision: number
+  par30: number
+  par30_bps: number
+  /** In the books: head office only. */
+  allowance?: number
+  provisioned_for?: string
+}
+
+export interface LoanApplicationRequest {
+  product_id: string
+  amount: number
+  term_months: number
+  purpose: string
+  monthly_income: number
+  repayment_account_id: string
 }

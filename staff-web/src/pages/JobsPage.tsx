@@ -26,6 +26,11 @@ const jobs: { name: JobName; schedule: string; description: string }[] = [
     schedule: 'Nightly',
     description: 'Marks accounts dormant when the customer has moved no money out for a year.',
   },
+  {
+    name: 'loan-collections',
+    schedule: 'Daily',
+    description: 'Charges interest due, collects instalments, adds late penalties after the grace days, and reclassifies loans by days in arrears.',
+  },
 ]
 
 /** Summary shows a job's counts, like "Accounts 12 · Already done 0". */
@@ -110,7 +115,7 @@ export function JobsPage() {
         </Space>
         <Row gutter={[16, 16]}>
           {jobs.map((j) => (
-            <Col key={j.name} xs={24} md={8}>
+            <Col key={j.name} xs={24} md={12} xl={6}>
               <Card size="small" type="inner" title={label(j.name)} extra={<Typography.Text type="secondary">{j.schedule}</Typography.Text>}>
                 <Typography.Paragraph style={{ minHeight: 44 }}>{j.description}</Typography.Paragraph>
                 <Popconfirm

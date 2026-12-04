@@ -33,6 +33,13 @@ export const labels: Record<string, string> = {
   monthly_fee: 'Monthly fee',
   'accrue-interest': 'Accrue interest',
   'month-end': 'Month-end',
+  'loan-collections': 'Loan collections',
+  written_off: 'Written off',
+  write_off: 'Write-off',
+  especially_mentioned: 'Especially mentioned',
+  branch: 'At the branch',
+  app: 'In the app',
+  auto: 'Collected automatically',
 }
 
 export function label(value: string): string {
