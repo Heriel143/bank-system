@@ -172,3 +172,88 @@ func TestLoanArrearsPenaltiesAndPayoff(t *testing.T) {
 		t.Errorf("repay a closed loan: %v", err)
 	}
 }
+
+func TestLoanProvisioningAndWriteOff(t *testing.T) {
+	e := newEnv(t)
+	l := newLending(t, e, 0)
+	ctx := t.Context()
+	loan := l.disbursed(t, tzs(1_000_000), 12)
+	if _, err := e.svc.FreezeAccount(ctx, l.manager, l.account.ID, "Absconded"); err != nil {
+		t.Fatal(err)
+	}
+	due1 := dueDate(t, loan, 1)
+	collectAsOf(t, e, due1.AddDate(0, 0, 100))
+	got, _ := e.svc.MyLoan(ctx, l.borrower.UserID, loan.ID)
+	if got.DaysInArrears != 100 || got.Classification != core.ClassSubstandard {
+		t.Fatalf("a hundred days late: %d, %s", got.DaysInArrears, got.Classification)
+	}
+
+	// Month-end: the allowance is what the book requires.
+	admin := headOffice(authn.RoleAdmin)
+	period := core.MonthStart(due1.AddDate(0, 0, 100))
+	sum, err := e.svc.ProvisionLoans(ctx, period)
+	if err != nil || sum.AlreadyDone || sum.Required <= 0 || sum.Change != sum.Required-sum.Before {
+		t.Fatalf("provision: %+v, %v", sum, err)
+	}
+	book, err := e.svc.LoanPortfolio(ctx, admin, nil)
+	if err != nil || book.Allowance == nil || *book.Allowance != sum.Required || book.Provision != sum.Required ||
+		book.ProvisionedFor != period.Format("2006-01") || book.PAR30 < got.Outstanding || book.PAR30Bps <= 0 {
+		t.Fatalf("portfolio: %+v, %v; want allowance %d", book, err, sum.Required)
+	}
+	var substandard core.ClassBook
+	for _, c := range book.Classes {
+		if c.Classification == core.ClassSubstandard {
+			substandard = c
+		}
+	}
+	if substandard.Loans < 1 || substandard.Outstanding < got.Outstanding || substandard.ProvisionBps != 2_500 {
+		t.Errorf("substandard: %+v", substandard)
+	}
+	if again, err := e.svc.ProvisionLoans(ctx, period); err != nil || !again.AlreadyDone {
+		t.Errorf("provision again: %+v, %v", again, err)
+	}
+	branchBook, err := e.svc.LoanPortfolio(ctx, l.manager, nil)
+	if err != nil || branchBook.Allowance != nil || branchBook.Loans != 1 || branchBook.Outstanding != got.Outstanding {
+		t.Errorf("the branch's book: %+v, %v", branchBook, err)
+	}
+
+	// Over a year behind: loss, and written off by a manager and an admin.
+	if _, err := e.svc.ProposeWriteOff(ctx, l.manager, loan.ID, "Gone"); !errors.Is(err, core.ErrNotLoss) {
+		t.Errorf("write off a substandard loan: %v", err)
+	}
+	collectAsOf(t, e, due1.AddDate(0, 0, 400))
+	got, _ = e.svc.MyLoan(ctx, l.borrower.UserID, loan.ID)
+	if got.Classification != core.ClassLoss {
+		t.Fatalf("four hundred days late: %d, %s", got.DaysInArrears, got.Classification)
+	}
+	if _, err := e.svc.ProposeWriteOff(ctx, l.officer, loan.ID, "Gone"); err == nil {
+		t.Error("a loan officer proposes a write-off")
+	}
+	if _, err := e.svc.ConfirmWriteOff(ctx, admin, loan.ID); !errors.Is(err, core.ErrNoProposal) {
+		t.Errorf("confirm without a proposal: %v", err)
+	}
+	both := atBranch(l.branch, authn.RoleBranchManager, authn.RoleAdmin)
+	if _, err := e.svc.ProposeWriteOff(ctx, both, loan.ID, "Gone, after every effort"); err != nil {
+		t.Fatalf("propose: %v", err)
+	}
+	if _, err := e.svc.ConfirmWriteOff(ctx, both, loan.ID); !errors.Is(err, core.ErrOwnProposal) {
+		t.Errorf("confirm one's own proposal: %v", err)
+	}
+	before := bookBalance(t, e, core.BookLiability, "loan_loss_allowance")
+	written, err := e.svc.ConfirmWriteOff(ctx, admin, loan.ID)
+	if err != nil || written.Status != core.LoanWrittenOff || written.Outstanding != 0 || written.WrittenOffAt == nil {
+		t.Fatalf("write off: %+v, %v", written, err)
+	}
+	if moved := before - bookBalance(t, e, core.BookLiability, "loan_loss_allowance"); moved != got.Outstanding {
+		t.Errorf("the allowance paid %d, want %d", moved, got.Outstanding)
+	}
+
+	// The next month-end: the loan is out of the book.
+	next, err := e.svc.ProvisionLoans(ctx, period.AddDate(0, 1, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after := bookBalance(t, e, core.BookLiability, "loan_loss_allowance"); after != next.Required {
+		t.Errorf("allowance %d, required %d", after, next.Required)
+	}
+}

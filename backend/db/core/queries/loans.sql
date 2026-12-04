@@ -159,6 +159,12 @@ SELECT * FROM loans
 WHERE status = 'active'
 ORDER BY seq;
 
+-- name: PortfolioLoans :many
+-- The active loans of a branch, or of every branch.
+SELECT * FROM loans
+WHERE status = 'active' AND (sqlc.narg(branch_id)::uuid IS NULL OR branch_id = sqlc.narg(branch_id))
+ORDER BY seq;
+
 -- name: InsertInstalment :exec
 INSERT INTO loan_instalments (loan_id, number, due_date, principal, interest)
 VALUES ($1, $2, $3, $4, $5);
@@ -258,7 +264,7 @@ SELECT * FROM loan_postings
 WHERE loan_id = $1
 ORDER BY seq DESC;
 
--- name: InsertLoanProvision :exec
+-- name: InsertLoanProvision :execrows
 INSERT INTO loan_provisions (period, classification, loans, outstanding, provision_bps, provision)
 VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT DO NOTHING;

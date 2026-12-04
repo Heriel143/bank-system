@@ -134,6 +134,8 @@ type MonthEndSummary struct {
 	FeesCharged     int    `json:"fees_charged"`
 	FeesUnpaid      int    `json:"fees_unpaid"`
 	AlreadyDone     int    `json:"already_done"`
+	// The loan loss allowance, set for the month.
+	Provisioning *ProvisionSummary `json:"provisioning,omitempty"`
 }
 
 // MonthStart is the first day of t's month, in Dar es Salaam.
@@ -208,7 +210,9 @@ func (s *Service) MonthEnd(ctx context.Context, period time.Time) (MonthEndSumma
 			sum.FeesUnpaid++
 		}
 	}
-	return sum, nil
+	prov, err := s.ProvisionLoans(ctx, period)
+	sum.Provisioning = &prov
+	return sum, err
 }
 
 // postCharge sends a month-end charge to the ledger.

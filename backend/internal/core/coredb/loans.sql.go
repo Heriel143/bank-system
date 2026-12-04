@@ -934,7 +934,7 @@ func (q *Queries) InsertLoanPosting(ctx context.Context, arg InsertLoanPostingPa
 	return i, err
 }
 
-const insertLoanProvision = `-- name: InsertLoanProvision :exec
+const insertLoanProvision = `-- name: InsertLoanProvision :execrows
 INSERT INTO loan_provisions (period, classification, loans, outstanding, provision_bps, provision)
 VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT DO NOTHING
@@ -949,8 +949,8 @@ type InsertLoanProvisionParams struct {
 	Provision      int64
 }
 
-func (q *Queries) InsertLoanProvision(ctx context.Context, arg InsertLoanProvisionParams) error {
-	_, err := q.db.Exec(ctx, insertLoanProvision,
+func (q *Queries) InsertLoanProvision(ctx context.Context, arg InsertLoanProvisionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertLoanProvision,
 		arg.Period,
 		arg.Classification,
 		arg.Loans,
@@ -958,7 +958,10 @@ func (q *Queries) InsertLoanProvision(ctx context.Context, arg InsertLoanProvisi
 		arg.ProvisionBps,
 		arg.Provision,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const listLoanApplications = `-- name: ListLoanApplications :many
@@ -1486,6 +1489,56 @@ func (q *Queries) PayInstalment(ctx context.Context, arg PayInstalmentParams) er
 		arg.Number,
 	)
 	return err
+}
+
+const portfolioLoans = `-- name: PortfolioLoans :many
+SELECT id, seq, application_id, customer_id, branch_id, product_id, principal, fee, annual_rate_bps, term_months, instalment, repayment_account_id, ledger_account_id, status, days_in_arrears, classification, disbursed_at, closed_at, writeoff_proposed_by, written_off_by, written_off_at, created_at FROM loans
+WHERE status = 'active' AND ($1::uuid IS NULL OR branch_id = $1)
+ORDER BY seq
+`
+
+// The active loans of a branch, or of every branch.
+func (q *Queries) PortfolioLoans(ctx context.Context, branchID *uuid.UUID) ([]Loan, error) {
+	rows, err := q.db.Query(ctx, portfolioLoans, branchID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Loan{}
+	for rows.Next() {
+		var i Loan
+		if err := rows.Scan(
+			&i.ID,
+			&i.Seq,
+			&i.ApplicationID,
+			&i.CustomerID,
+			&i.BranchID,
+			&i.ProductID,
+			&i.Principal,
+			&i.Fee,
+			&i.AnnualRateBps,
+			&i.TermMonths,
+			&i.Instalment,
+			&i.RepaymentAccountID,
+			&i.LedgerAccountID,
+			&i.Status,
+			&i.DaysInArrears,
+			&i.Classification,
+			&i.DisbursedAt,
+			&i.ClosedAt,
+			&i.WriteoffProposedBy,
+			&i.WrittenOffBy,
+			&i.WrittenOffAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const proposeWriteOff = `-- name: ProposeWriteOff :one
