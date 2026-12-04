@@ -7,7 +7,10 @@ import 'screens/auth_screens.dart';
 import 'screens/documents_screen.dart';
 import 'screens/kyc_screen.dart';
 import 'screens/profile_screen.dart';
+import 'screens/recipients_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/statement_screen.dart';
+import 'screens/transfer_screens.dart';
 import 'state/providers.dart';
 
 const _public = {'/welcome', '/register', '/sign-in'};
@@ -45,7 +48,23 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/accounts/:id',
         builder: (_, state) => AccountScreen(accountId: state.pathParameters['id']!),
+        routes: [
+          GoRoute(
+            path: 'statement',
+            builder: (_, state) => StatementScreen(accountId: state.pathParameters['id']!),
+          ),
+        ],
       ),
+      GoRoute(
+        path: '/send',
+        builder: (_, state) => SendMoneyScreen(
+          fromAccountId: state.uri.queryParameters['from'],
+          toAccountNumber: state.uri.queryParameters['to'],
+        ),
+      ),
+      GoRoute(path: '/transfers', builder: (_, _) => const TransfersScreen()),
+      GoRoute(path: '/recipients', builder: (_, _) => const RecipientsScreen()),
+      GoRoute(path: '/recipients/add', builder: (_, _) => const AddRecipientScreen()),
     ],
   );
   ref.onDispose(router.dispose);
