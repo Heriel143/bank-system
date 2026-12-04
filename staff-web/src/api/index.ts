@@ -1,4 +1,5 @@
 import { ApiClient } from './client'
+import { moneyApi } from './money'
 import type {
   Account,
   Branch,
@@ -37,6 +38,8 @@ async function cash(path: string, body: unknown): Promise<CashResult> {
 }
 
 export const api = {
+  ...moneyApi(client),
+
   me: () => client.request<Staff>('/v1/staff/auth/me'),
   dashboard: () => client.request<Dashboard>('/v1/staff/dashboard'),
 

@@ -15,9 +15,12 @@ export const navItems: NavItem[] = [
   { key: 'customers', path: '/customers', label: 'Customers', roles: [] },
   { key: 'teller', path: '/teller', label: 'Teller', roles: ['teller'] },
   { key: 'approvals', path: '/approvals', label: 'Approvals', roles: ['branch_manager'] },
+  { key: 'transfers', path: '/transfers/reviews', label: 'Transfer reviews', roles: ['reviewer'] },
+  { key: 'dormant', path: '/accounts/dormant', label: 'Dormant accounts', roles: ['branch_manager', 'admin'] },
   { key: 'vaults', path: '/vaults', label: 'Vaults', roles: ['branch_manager', 'admin'] },
   { key: 'staff', path: '/admin/staff', label: 'Staff', roles: ['admin'] },
   { key: 'branches', path: '/admin/branches', label: 'Branches', roles: ['admin'] },
+  { key: 'jobs', path: '/admin/jobs', label: 'Jobs', roles: ['admin'] },
 ]
 
 /** What a role may do, as the backend checks it: the portal only hides what would be refused. */
@@ -32,6 +35,9 @@ export const permissions = {
   'vault.manage': ['branch_manager', 'admin'],
   'staff.manage': ['admin'],
   'branches.manage': ['admin'],
+  'transfer.review': ['reviewer'],
+  'account.reactivate': ['branch_manager'],
+  'jobs.run': ['admin'],
 } satisfies Record<string, Role[]>
 
 export type Permission = keyof typeof permissions

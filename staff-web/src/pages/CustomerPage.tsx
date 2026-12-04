@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api'
 import type { Account, Customer, Review } from '../api/types'
 import { useCan } from '../auth/context'
+import { AccountMoney } from '../components/AccountMoney'
 import { DocumentViewer } from '../components/DocumentViewer'
 import { KycDecision } from '../components/KycDecision'
 import { Money } from '../components/Money'
@@ -59,6 +60,20 @@ function Reviews({ reviews }: { reviews: Review[] }) {
         ),
       }))}
     />
+  )
+}
+
+/** CustomerMoney is the statements and charges of the customer's accounts, once there are some. */
+function CustomerMoney({ customer }: { customer: Customer }) {
+  const { data } = useQuery({
+    queryKey: ['accounts', customer.id],
+    queryFn: () => api.customerAccounts(customer.id),
+  })
+  if (!data?.length) return null
+  return (
+    <Col xs={24}>
+      <AccountMoney accounts={data} />
+    </Col>
   )
 }
 
@@ -164,6 +179,7 @@ export function CustomerPage({ review = false }: { review?: boolean }) {
             <Accounts customer={c} />
           </Col>
         )}
+        {!review && <CustomerMoney customer={c} />}
       </Row>
     </>
   )
