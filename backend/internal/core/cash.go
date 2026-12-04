@@ -401,6 +401,10 @@ func (s *Service) counter(ctx context.Context, teller authn.User, kind string, r
 		if err != nil {
 			return fmt.Errorf("insert cash transaction: %w", err)
 		}
+		// The customer came to the counter: not dormant.
+		if err := q.TouchAccount(ctx, a.ID); err != nil {
+			return fmt.Errorf("touch account: %w", err)
+		}
 		return audit.Record(ctx, tx, audit.Event{
 			Actor: teller.ID.String(), Action: "cash." + kind, Target: a.ID.String(),
 			Details: map[string]any{"cash_transaction_id": ct.ID, "amount": r.Amount, "currency": a.Currency, "status": status},
@@ -871,7 +875,15 @@ func (s *Service) RetryPostings(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("stuck postings: %w", err)
 	}
-	done := 0
+	done, err := s.retryTransfers(ctx)
+	if err != nil {
+		return done, err
+	}
+	charges, err := s.retryCharges(ctx)
+	done += charges
+	if err != nil {
+		return done, err
+	}
 	for _, ct := range stuck {
 		got, err := s.post(ctx, ct)
 		if err != nil && !isFinal(err) {

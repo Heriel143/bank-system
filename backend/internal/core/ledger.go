@@ -12,6 +12,7 @@ import (
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // The ledger, as core sees it: the wallet service holds every account's
@@ -23,14 +24,21 @@ type Ledger interface {
 	OpenCustomerAccount(ctx context.Context, owner uuid.UUID, name, currency string) (uuid.UUID, error)
 	// OpenCashAccount returns the cash account with name, opening it the first time.
 	OpenCashAccount(ctx context.Context, name, currency string) (uuid.UUID, error)
+	// OpenBookAccount returns one of the bank's own accounts, of kind income,
+	// expense or liability, opening it the first time.
+	OpenBookAccount(ctx context.Context, kind Book, name, currency string) (uuid.UUID, error)
 	Post(ctx context.Context, p Posting) (uuid.UUID, error)
 	Balances(ctx context.Context, ids ...uuid.UUID) (map[uuid.UUID]int64, error)
+	// BalancesAt is Balances at a moment: from the entries before it.
+	BalancesAt(ctx context.Context, at time.Time, ids ...uuid.UUID) (map[uuid.UUID]int64, error)
+	Statement(ctx context.Context, account uuid.UUID, from, to time.Time) (LedgerStatement, error)
 	Entries(ctx context.Context, account uuid.UUID, cursor string, limit int) (EntryPage, error)
 	SetFrozen(ctx context.Context, account uuid.UUID, frozen bool) error
 }
 
 // Posting is one movement of money: from one ledger account to another, in
-// one currency, under core's own ID for it.
+// one currency, under core's own ID for it, with any extra legs that go
+// with it, like a fee, or tax withheld.
 type Posting struct {
 	Key         string
 	Description string
@@ -38,7 +46,41 @@ type Posting struct {
 	Credit      uuid.UUID
 	Amount      int64
 	Currency    string
+	Extra       []Leg               // more lines, in the same currency: they must balance too
 	Floors      map[uuid.UUID]int64 // accounts that must keep at least this much
+}
+
+// Leg is one more line of a posting.
+type Leg struct {
+	Account uuid.UUID
+	Debit   bool // false: a credit
+	Amount  int64
+}
+
+// Book is a kind of the bank's own account.
+type Book int
+
+const (
+	BookIncome    Book = iota + 1 // what the bank earns: fees
+	BookExpense                   // what it spends: interest it pays
+	BookLiability                 // what it owes others: tax it withheld
+)
+
+// LedgerStatement is a period of an account's history, from the ledger.
+type LedgerStatement struct {
+	Currency  string
+	Opening   int64
+	Closing   int64
+	Lines     []StatementLine
+	Truncated bool
+}
+
+// StatementLine is one line of a statement: money in is positive.
+type StatementLine struct {
+	Description string    `json:"description"`
+	Amount      int64     `json:"amount"`
+	Balance     int64     `json:"balance"`
+	At          time.Time `json:"at"`
 }
 
 // Entry is a line in an account's history.
@@ -108,6 +150,16 @@ func (l *GRPCLedger) Post(ctx context.Context, p Posting) (uuid.UUID, error) {
 			{AccountId: p.Credit.String(), Direction: walletv1.Direction_DIRECTION_CREDIT, Amount: money},
 		},
 	}
+	for _, l := range p.Extra {
+		d := walletv1.Direction_DIRECTION_CREDIT
+		if l.Debit {
+			d = walletv1.Direction_DIRECTION_DEBIT
+		}
+		req.Postings = append(req.Postings, &walletv1.Posting{
+			AccountId: l.Account.String(), Direction: d,
+			Amount: &walletv1.Money{AmountMinor: l.Amount, Currency: p.Currency},
+		})
+	}
 	for id, min := range p.Floors {
 		req.Floors = append(req.Floors, &walletv1.BalanceFloor{AccountId: id.String(), MinMinor: min})
 	}
@@ -118,10 +170,51 @@ func (l *GRPCLedger) Post(ctx context.Context, p Posting) (uuid.UUID, error) {
 	return uuid.Parse(resp.GetTransactionId())
 }
 
+func (l *GRPCLedger) OpenBookAccount(ctx context.Context, kind Book, name, currency string) (uuid.UUID, error) {
+	typ := map[Book]walletv1.AccountType{
+		BookIncome:    walletv1.AccountType_ACCOUNT_TYPE_INCOME,
+		BookExpense:   walletv1.AccountType_ACCOUNT_TYPE_EXPENSE,
+		BookLiability: walletv1.AccountType_ACCOUNT_TYPE_LIABILITY,
+	}[kind]
+	resp, err := l.client.CreateAccount(ctx, &walletv1.CreateAccountRequest{Type: typ, Name: name, Currency: currency})
+	if err != nil {
+		return uuid.Nil, ledgerError(err)
+	}
+	return uuid.Parse(resp.GetAccount().GetId())
+}
+
 func (l *GRPCLedger) Balances(ctx context.Context, ids ...uuid.UUID) (map[uuid.UUID]int64, error) {
+	return l.balances(ctx, nil, ids)
+}
+
+func (l *GRPCLedger) BalancesAt(ctx context.Context, at time.Time, ids ...uuid.UUID) (map[uuid.UUID]int64, error) {
+	return l.balances(ctx, timestamppb.New(at), ids)
+}
+
+func (l *GRPCLedger) Statement(ctx context.Context, account uuid.UUID, from, to time.Time) (LedgerStatement, error) {
+	resp, err := l.client.GetStatement(ctx, &walletv1.GetStatementRequest{
+		AccountId: account.String(), From: timestamppb.New(from), To: timestamppb.New(to),
+	})
+	if err != nil {
+		return LedgerStatement{}, ledgerError(err)
+	}
+	st := LedgerStatement{
+		Currency: resp.GetCurrency(), Opening: resp.GetOpeningMinor(), Closing: resp.GetClosingMinor(),
+		Truncated: resp.GetTruncated(), Lines: make([]StatementLine, 0, len(resp.GetEntries())),
+	}
+	for _, e := range resp.GetEntries() {
+		st.Lines = append(st.Lines, StatementLine{
+			Description: e.GetDescription(), Amount: e.GetAmountMinor(), Balance: e.GetBalanceMinor(),
+			At: e.GetCreateTime().AsTime(),
+		})
+	}
+	return st, nil
+}
+
+func (l *GRPCLedger) balances(ctx context.Context, at *timestamppb.Timestamp, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
 	balances := make(map[uuid.UUID]int64, len(ids))
 	for start := 0; start < len(ids); start += 100 {
-		req := &walletv1.GetBalancesRequest{}
+		req := &walletv1.GetBalancesRequest{AsOf: at}
 		for _, id := range ids[start:min(start+100, len(ids))] {
 			req.AccountIds = append(req.AccountIds, id.String())
 		}

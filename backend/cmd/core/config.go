@@ -4,8 +4,10 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Heriel143/bank-system/backend/internal/core"
 	"github.com/Heriel143/bank-system/backend/internal/platform/config"
 	"github.com/Heriel143/bank-system/backend/internal/platform/logging"
+	"github.com/Heriel143/bank-system/backend/internal/transfer/risk"
 )
 
 // Config is everything the core service reads from its environment.
@@ -20,6 +22,8 @@ type Config struct {
 	DBMaxConns      int
 	PublicKeyFile   string // the auth service's, to check customers' and staff tokens
 	WalletAddr      string // the wallet's gRPC API: the ledger
+	RedisURL        string // the transfer rules' velocity counters
+	Risk            risk.Limits
 	NATSURL         string
 	NATSReplicas    int    // copies of the CORE stream: 1 locally, 3 in production
 	DocsDir         string // where uploaded documents are kept
@@ -40,11 +44,22 @@ func loadConfig(env *config.Env) (Config, error) {
 		DBMaxConns:      env.Int("CORE_DB_MAX_CONNS", 10),
 		PublicKeyFile:   env.Required("CORE_AUTH_PUBLIC_KEY_FILE"),
 		WalletAddr:      env.String("CORE_WALLET_ADDR", "dns:///localhost:9081"),
-		NATSURL:         env.String("CORE_NATS_URL", "nats://localhost:4222"),
-		NATSReplicas:    env.Int("CORE_NATS_REPLICAS", 1),
-		DocsDir:         env.String("CORE_DOCS_DIR", "data/kyc-documents"),
-		TLSDir:          env.String("CORE_TLS_DIR", "secrets/tls/core"),
-		InternalAddr:    env.String("CORE_INTERNAL_ADDR", ":9096"),
+		RedisURL:        env.String("CORE_REDIS_URL", "redis://localhost:6379/0"),
+		// The transfer rules' thresholds, in US cents: the risk team tunes them.
+		Risk: risk.Limits{
+			MaxCount:       env.Int("CORE_RISK_MAX_COUNT", core.DefaultRiskLimits.MaxCount),
+			CountWindow:    env.Duration("CORE_RISK_COUNT_WINDOW", core.DefaultRiskLimits.CountWindow),
+			MaxAmount:      int64(env.Int("CORE_RISK_MAX_AMOUNT", int(core.DefaultRiskLimits.MaxAmount))),
+			AmountWindow:   env.Duration("CORE_RISK_AMOUNT_WINDOW", core.DefaultRiskLimits.AmountWindow),
+			ReviewAbove:    int64(env.Int("CORE_RISK_REVIEW_ABOVE", int(core.DefaultRiskLimits.ReviewAbove))),
+			FirstTimeAbove: int64(env.Int("CORE_RISK_FIRST_TIME_ABOVE", int(core.DefaultRiskLimits.FirstTimeAbove))),
+			NewWalletAge:   env.Duration("CORE_RISK_NEW_ACCOUNT_AGE", core.DefaultRiskLimits.NewWalletAge),
+		},
+		NATSURL:      env.String("CORE_NATS_URL", "nats://localhost:4222"),
+		NATSReplicas: env.Int("CORE_NATS_REPLICAS", 1),
+		DocsDir:      env.String("CORE_DOCS_DIR", "data/kyc-documents"),
+		TLSDir:       env.String("CORE_TLS_DIR", "secrets/tls/core"),
+		InternalAddr: env.String("CORE_INTERNAL_ADDR", ":9096"),
 	}
 
 	// Text logs for humans in development, JSON for log collectors in production.

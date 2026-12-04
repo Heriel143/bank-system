@@ -19,17 +19,21 @@ import (
 	"github.com/Heriel143/bank-system/backend/internal/core"
 	"github.com/Heriel143/bank-system/backend/internal/core/coreevents"
 	"github.com/Heriel143/bank-system/backend/internal/core/docstore"
+	"github.com/Heriel143/bank-system/backend/internal/fx"
 	"github.com/Heriel143/bank-system/backend/internal/platform/authn"
 	"github.com/Heriel143/bank-system/backend/internal/platform/config"
 	"github.com/Heriel143/bank-system/backend/internal/platform/debug"
 	"github.com/Heriel143/bank-system/backend/internal/platform/health"
 	"github.com/Heriel143/bank-system/backend/internal/platform/httpx"
+	"github.com/Heriel143/bank-system/backend/internal/platform/jobs"
 	"github.com/Heriel143/bank-system/backend/internal/platform/logging"
 	"github.com/Heriel143/bank-system/backend/internal/platform/mtls"
 	"github.com/Heriel143/bank-system/backend/internal/platform/natsx"
 	"github.com/Heriel143/bank-system/backend/internal/platform/outbox"
 	"github.com/Heriel143/bank-system/backend/internal/platform/postgres"
+	"github.com/Heriel143/bank-system/backend/internal/platform/redis"
 	"github.com/Heriel143/bank-system/backend/internal/platform/telemetry"
+	"github.com/Heriel143/bank-system/backend/internal/transfer/risk"
 	"github.com/Heriel143/bank-system/backend/internal/wallet/walletclient"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -141,7 +145,23 @@ func main() {
 	probes.Register(mux)
 	mux.Handle("GET /metrics", promhttp.Handler())
 
-	svc := core.NewService(pool, docs, core.NewGRPCLedger(wallet))
+	// Redis keeps the transfer rules' velocity counters. Like the transfer
+	// service, it's never a reason to be unready: without it, transfers that
+	// need it go to review.
+	rdb, err := redis.NewClient(cfg.RedisURL)
+	if err != nil {
+		logger.Error("redis", "err", err)
+		os.Exit(1)
+	}
+	rates, err := fx.DevRates(cfg.Env)
+	if err != nil {
+		logger.Error("fx rates", "err", err)
+		os.Exit(1)
+	}
+	svc := core.NewService(pool, docs, core.NewGRPCLedger(wallet)).
+		WithRisk(cfg.Risk, risk.NewVelocity(rdb, cfg.Risk.CountWindow, cfg.Risk.AmountWindow), rates)
+	// Only in development may an admin run jobs as of another day.
+	svc.TimeTravel = cfg.Env == "development"
 	api := http.NewServeMux()
 	core.NewHandler(svc,
 		authn.NewVerifier(pub, authn.Audience),
@@ -172,6 +192,13 @@ func main() {
 	relayCtx, stopRelay := context.WithCancel(context.Background())
 	var relay sync.WaitGroup
 	relay.Go(func() { outbox.NewRelay(pool, js, logger).Run(relayCtx) })
+	// Interest, month-end and dormancy: every replica campaigns, the leader
+	// runs them, in Dar es Salaam's day.
+	jobCtx, stopJobs := context.WithCancel(context.Background())
+	var leader sync.WaitGroup
+	runner := jobs.NewRunner(pool, logger, svc.ScheduledJobs()...)
+	leader.Go(func() { jobs.NewElector(cfg.DatabaseURL, "core-jobs", logger).Run(jobCtx, runner.Run) })
+
 	// Cash postings left unfinished, by a crash or a ledger out of reach,
 	// are retried: under their own keys, so the ledger posts each once.
 	relay.Go(func() {
@@ -220,12 +247,15 @@ func main() {
 		logger.Error("shutdown failed", "err", err)
 	}
 	logger.Info("server stopped")
+	stopJobs()
+	leader.Wait()
 	stopRelay()
 	relay.Wait()
 	logger.Info("outbox relay stopped")
 
 	nc.Close()
 	wallet.Close()
+	rdb.Close()
 	pool.Close()
 	logger.Info("nats and database pool closed")
 	if err := stopTracing(shutdownCtx); err != nil {

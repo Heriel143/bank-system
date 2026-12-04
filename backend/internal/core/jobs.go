@@ -1,0 +1,104 @@
+package core
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/Heriel143/bank-system/backend/internal/platform/apperr"
+	"github.com/Heriel143/bank-system/backend/internal/platform/audit"
+	"github.com/Heriel143/bank-system/backend/internal/platform/authn"
+	"github.com/Heriel143/bank-system/backend/internal/platform/jobs"
+)
+
+// The bank's scheduled work, in Dar es Salaam's day. Each is safe to run
+// again: accruals are once per account and day, charges once per account,
+// month and kind. So month-end runs every night, for the month before: after
+// the 1st it finds everything done, and it heals a night that was missed.
+
+// Job names.
+const (
+	JobAccrueInterest = "accrue-interest"
+	JobMonthEnd       = "month-end"
+	JobDormancy       = "dormancy"
+)
+
+// ScheduledJobs are the core's jobs, for a jobs.Runner.
+func (s *Service) ScheduledJobs() []jobs.Job {
+	return []jobs.Job{
+		{Name: JobAccrueInterest, Every: 24 * time.Hour, At: 21*time.Hour + 30*time.Minute, // 00:30 in Dar es Salaam
+			Run: func(ctx context.Context) (any, error) { return s.runJob(ctx, JobAccrueInterest, s.Now()) }},
+		{Name: JobMonthEnd, Every: 24 * time.Hour, At: 22 * time.Hour, // 01:00
+			Run: func(ctx context.Context) (any, error) { return s.runJob(ctx, JobMonthEnd, s.Now()) }},
+		{Name: JobDormancy, Every: 24 * time.Hour, At: 23 * time.Hour, // 02:00
+			Run: func(ctx context.Context) (any, error) { return s.runJob(ctx, JobDormancy, s.Now()) }},
+	}
+}
+
+// runJob does a job's work as if it were at.
+func (s *Service) runJob(ctx context.Context, name string, at time.Time) (any, error) {
+	switch name {
+	case JobAccrueInterest:
+		return s.AccrueInterest(ctx, at)
+	case JobMonthEnd:
+		return s.MonthEnd(ctx, MonthStart(at).AddDate(0, -1, 0))
+	case JobDormancy:
+		n, err := s.MarkDormant(ctx, at)
+		return map[string]int{"dormant": n}, err
+	}
+	return nil, fmt.Errorf("%w: no job %q", apperr.ErrNotFound, name)
+}
+
+// ErrNoTimeTravel is a run as of another moment, outside development.
+var ErrNoTimeTravel = apperr.NewRule("no_time_travel", "jobs run as of another moment only in development")
+
+// RunJob runs a job now, for an admin. In development it may run as of
+// another moment, like the 1st of next month, to demonstrate month-end
+// without waiting for it: interest for the days ahead accrues on today's
+// balances, and the real run later finds it done.
+func (s *Service) RunJob(ctx context.Context, admin authn.User, name string, asOf *time.Time) (any, error) {
+	at := s.Now()
+	if asOf != nil {
+		if !s.TimeTravel {
+			return nil, ErrNoTimeTravel
+		}
+		at = *asOf
+	}
+	result, err := s.runJob(ctx, name, at)
+	if err != nil {
+		return nil, err
+	}
+	if err := audit.Record(ctx, s.pool, audit.Event{
+		Actor: admin.ID.String(), Action: "job.run", Target: name,
+		Details: map[string]any{"as_of": at, "result": result},
+	}); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// JobRun is one run of a scheduled job.
+type JobRun struct {
+	ID         int64           `json:"id"`
+	Job        string          `json:"job"`
+	Slot       time.Time       `json:"slot"`
+	Status     string          `json:"status"`
+	Summary    json.RawMessage `json:"summary,omitempty"`
+	StartedAt  time.Time       `json:"started_at"`
+	FinishedAt *time.Time      `json:"finished_at,omitempty"`
+}
+
+// JobRuns returns the latest runs of the scheduled jobs.
+func (s *Service) JobRuns(ctx context.Context) ([]JobRun, error) {
+	rows, err := s.q.RecentJobRuns(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("job runs: %w", err)
+	}
+	list := make([]JobRun, len(rows))
+	for i, r := range rows {
+		list[i] = JobRun{ID: r.ID, Job: r.Job, Slot: r.Slot, Status: r.Status, Summary: r.Summary,
+			StartedAt: r.StartedAt, FinishedAt: r.FinishedAt}
+	}
+	return list, nil
+}

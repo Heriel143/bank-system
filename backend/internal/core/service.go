@@ -13,8 +13,10 @@ import (
 	"github.com/Heriel143/bank-system/backend/internal/core/coredb"
 	"github.com/Heriel143/bank-system/backend/internal/core/coreevents"
 	"github.com/Heriel143/bank-system/backend/internal/core/docstore"
+	"github.com/Heriel143/bank-system/backend/internal/fx"
 	"github.com/Heriel143/bank-system/backend/internal/platform/events"
 	"github.com/Heriel143/bank-system/backend/internal/platform/telemetry"
+	"github.com/Heriel143/bank-system/backend/internal/transfer/risk"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -28,14 +30,43 @@ type Service struct {
 	docs   docstore.Store
 	ledger Ledger
 	cash   cashAccounts
+	// The risk rules every transfer passes, and what they need to know.
+	risk     *risk.Engine
+	velocity *risk.Velocity // nil: unknown, so transfers that need it go to review
+	rates    fx.Provider    // for measuring every currency in the rules' US cents
+	// TimeTravel lets an admin run jobs as of another moment: development only.
+	TimeTravel bool
 	// Now is the clock, for ages and retries: tests set it.
 	Now func() time.Time
 }
 
+// DefaultRiskLimits are the transfer rules' thresholds, in US cents.
+var DefaultRiskLimits = risk.Limits{
+	MaxCount:       10,
+	CountWindow:    10 * time.Minute,
+	MaxAmount:      1_000_000, // USD 10,000 a day, then a review
+	AmountWindow:   24 * time.Hour,
+	ReviewAbove:    200_000, // one transfer of USD 2,000 or more
+	FirstTimeAbove: 50_000,  // USD 500 to a new recipient, or a new account
+	NewWalletAge:   24 * time.Hour,
+}
+
 // NewService returns a Service on pool's database, keeping uploaded files in
-// docs, and every account's money in ledger.
+// docs, and every account's money in ledger. Transfers pass the default
+// risk rules, without velocity, until WithRisk says otherwise.
 func NewService(pool *pgxpool.Pool, docs docstore.Store, ledger Ledger) *Service {
-	return &Service{pool: pool, q: coredb.New(pool), docs: docs, ledger: ledger, Now: time.Now}
+	rates, _ := fx.DevRates("development") // built in: only fails on a broken binary
+	return &Service{
+		pool: pool, q: coredb.New(pool), docs: docs, ledger: ledger, Now: time.Now,
+		risk: risk.NewEngine(risk.Rules(DefaultRiskLimits)...), rates: rates,
+	}
+}
+
+// WithRisk sets the transfer rules' limits, the velocity counters behind
+// them, and the rates that measure every currency in US cents.
+func (s *Service) WithRisk(limits risk.Limits, velocity *risk.Velocity, rates fx.Provider) *Service {
+	s.risk, s.velocity, s.rates = risk.NewEngine(risk.Rules(limits)...), velocity, rates
+	return s
 }
 
 // inTx runs fn in a transaction, and commits if it returns nil.

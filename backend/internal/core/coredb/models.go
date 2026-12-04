@@ -25,6 +25,23 @@ type Account struct {
 	OpenedChannel   string
 	OpenedAt        time.Time
 	ClosedAt        *time.Time
+	LastActivityAt  time.Time
+}
+
+type AccountCharge struct {
+	ID            uuid.UUID
+	AccountID     uuid.UUID
+	Period        time.Time
+	Kind          string
+	Gross         int64
+	Tax           int64
+	Net           int64
+	CarriedMicro  int64
+	Status        string
+	FailureReason string
+	LedgerTxID    *uuid.UUID
+	CreatedAt     time.Time
+	PostedAt      *time.Time
 }
 
 type AccountProduct struct {
@@ -38,6 +55,9 @@ type AccountProduct struct {
 	InterestRateBps      int32
 	Status               string
 	CreatedAt            time.Time
+	MonthlyFee           int64
+	TransferFee          int64
+	DailyTransferLimit   int64
 }
 
 type AuditLog struct {
@@ -50,6 +70,14 @@ type AuditLog struct {
 	Client    string
 	RequestID string
 	TraceID   string
+}
+
+type Beneficiary struct {
+	ID         uuid.UUID
+	CustomerID uuid.UUID
+	AccountID  uuid.UUID
+	Nickname   string
+	CreatedAt  time.Time
 }
 
 type Branch struct {
@@ -116,6 +144,25 @@ type Customer struct {
 	UpdatedAt      time.Time
 }
 
+type InterestAccrual struct {
+	AccountID    uuid.UUID
+	BusinessDate time.Time
+	Balance      int64
+	RateBps      int32
+	AccruedMicro int64
+	CreatedAt    time.Time
+}
+
+type JobRun struct {
+	ID         int64
+	Job        string
+	Slot       time.Time
+	Status     string
+	Summary    []byte
+	StartedAt  time.Time
+	FinishedAt *time.Time
+}
+
 type KycDocument struct {
 	ID          uuid.UUID
 	CustomerID  uuid.UUID
@@ -159,6 +206,28 @@ type TillSession struct {
 	ExpectedAmount  *int64
 	Variance        *int64
 	ClosedAt        *time.Time
+}
+
+type Transfer struct {
+	ID              uuid.UUID
+	Seq             int64
+	CustomerID      uuid.UUID
+	ClientKey       string
+	FromAccountID   uuid.UUID
+	ToAccountID     uuid.UUID
+	Amount          int64
+	Fee             int64
+	Currency        string
+	Note            string
+	Status          string
+	RiskReasons     []string
+	ReviewerStaffID *uuid.UUID
+	DecisionReason  string
+	FailureReason   string
+	LedgerTxID      *uuid.UUID
+	CreatedAt       time.Time
+	DecidedAt       *time.Time
+	PostedAt        *time.Time
 }
 
 type Vault struct {

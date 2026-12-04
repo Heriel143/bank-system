@@ -15,7 +15,7 @@ const createAccount = `-- name: CreateAccount :one
 INSERT INTO accounts (
     account_number, customer_id, product_id, branch_id, currency, ledger_account_id, opened_by, opened_channel
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, seq, account_number, customer_id, product_id, branch_id, currency, ledger_account_id, status, opened_by, opened_channel, opened_at, closed_at
+RETURNING id, seq, account_number, customer_id, product_id, branch_id, currency, ledger_account_id, status, opened_by, opened_channel, opened_at, closed_at, last_activity_at
 `
 
 type CreateAccountParams struct {
@@ -55,12 +55,13 @@ func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (A
 		&i.OpenedChannel,
 		&i.OpenedAt,
 		&i.ClosedAt,
+		&i.LastActivityAt,
 	)
 	return i, err
 }
 
 const getAccount = `-- name: GetAccount :one
-SELECT id, seq, account_number, customer_id, product_id, branch_id, currency, ledger_account_id, status, opened_by, opened_channel, opened_at, closed_at FROM accounts
+SELECT id, seq, account_number, customer_id, product_id, branch_id, currency, ledger_account_id, status, opened_by, opened_channel, opened_at, closed_at, last_activity_at FROM accounts
 WHERE id = $1
 `
 
@@ -81,12 +82,13 @@ func (q *Queries) GetAccount(ctx context.Context, id uuid.UUID) (Account, error)
 		&i.OpenedChannel,
 		&i.OpenedAt,
 		&i.ClosedAt,
+		&i.LastActivityAt,
 	)
 	return i, err
 }
 
 const getAccountByNumber = `-- name: GetAccountByNumber :one
-SELECT id, seq, account_number, customer_id, product_id, branch_id, currency, ledger_account_id, status, opened_by, opened_channel, opened_at, closed_at FROM accounts
+SELECT id, seq, account_number, customer_id, product_id, branch_id, currency, ledger_account_id, status, opened_by, opened_channel, opened_at, closed_at, last_activity_at FROM accounts
 WHERE account_number = $1
 `
 
@@ -107,12 +109,13 @@ func (q *Queries) GetAccountByNumber(ctx context.Context, accountNumber string) 
 		&i.OpenedChannel,
 		&i.OpenedAt,
 		&i.ClosedAt,
+		&i.LastActivityAt,
 	)
 	return i, err
 }
 
 const getAccountForUpdate = `-- name: GetAccountForUpdate :one
-SELECT id, seq, account_number, customer_id, product_id, branch_id, currency, ledger_account_id, status, opened_by, opened_channel, opened_at, closed_at FROM accounts
+SELECT id, seq, account_number, customer_id, product_id, branch_id, currency, ledger_account_id, status, opened_by, opened_channel, opened_at, closed_at, last_activity_at FROM accounts
 WHERE id = $1
 FOR UPDATE
 `
@@ -135,6 +138,7 @@ func (q *Queries) GetAccountForUpdate(ctx context.Context, id uuid.UUID) (Accoun
 		&i.OpenedChannel,
 		&i.OpenedAt,
 		&i.ClosedAt,
+		&i.LastActivityAt,
 	)
 	return i, err
 }
@@ -152,7 +156,7 @@ func (q *Queries) GetCurrency(ctx context.Context, code string) (Currency, error
 }
 
 const getProduct = `-- name: GetProduct :one
-SELECT id, code, name, type, currency, min_balance, daily_withdrawal_limit, interest_rate_bps, status, created_at FROM account_products
+SELECT id, code, name, type, currency, min_balance, daily_withdrawal_limit, interest_rate_bps, status, created_at, monthly_fee, transfer_fee, daily_transfer_limit FROM account_products
 WHERE id = $1
 `
 
@@ -170,6 +174,9 @@ func (q *Queries) GetProduct(ctx context.Context, id uuid.UUID) (AccountProduct,
 		&i.InterestRateBps,
 		&i.Status,
 		&i.CreatedAt,
+		&i.MonthlyFee,
+		&i.TransferFee,
+		&i.DailyTransferLimit,
 	)
 	return i, err
 }
@@ -209,7 +216,7 @@ func (q *Queries) InsertVault(ctx context.Context, arg InsertVaultParams) error 
 }
 
 const listAccountsByCustomer = `-- name: ListAccountsByCustomer :many
-SELECT id, seq, account_number, customer_id, product_id, branch_id, currency, ledger_account_id, status, opened_by, opened_channel, opened_at, closed_at FROM accounts
+SELECT id, seq, account_number, customer_id, product_id, branch_id, currency, ledger_account_id, status, opened_by, opened_channel, opened_at, closed_at, last_activity_at FROM accounts
 WHERE customer_id = $1
 ORDER BY seq
 `
@@ -237,6 +244,7 @@ func (q *Queries) ListAccountsByCustomer(ctx context.Context, customerID uuid.UU
 			&i.OpenedChannel,
 			&i.OpenedAt,
 			&i.ClosedAt,
+			&i.LastActivityAt,
 		); err != nil {
 			return nil, err
 		}
@@ -249,7 +257,7 @@ func (q *Queries) ListAccountsByCustomer(ctx context.Context, customerID uuid.UU
 }
 
 const listProducts = `-- name: ListProducts :many
-SELECT id, code, name, type, currency, min_balance, daily_withdrawal_limit, interest_rate_bps, status, created_at FROM account_products
+SELECT id, code, name, type, currency, min_balance, daily_withdrawal_limit, interest_rate_bps, status, created_at, monthly_fee, transfer_fee, daily_transfer_limit FROM account_products
 WHERE status = 'active'
 ORDER BY code
 `
@@ -274,6 +282,9 @@ func (q *Queries) ListProducts(ctx context.Context) ([]AccountProduct, error) {
 			&i.InterestRateBps,
 			&i.Status,
 			&i.CreatedAt,
+			&i.MonthlyFee,
+			&i.TransferFee,
+			&i.DailyTransferLimit,
 		); err != nil {
 			return nil, err
 		}
@@ -328,7 +339,7 @@ UPDATE accounts
 SET status = $1,
     closed_at = CASE WHEN $1 = 'closed' THEN now() ELSE NULL END
 WHERE id = $2
-RETURNING id, seq, account_number, customer_id, product_id, branch_id, currency, ledger_account_id, status, opened_by, opened_channel, opened_at, closed_at
+RETURNING id, seq, account_number, customer_id, product_id, branch_id, currency, ledger_account_id, status, opened_by, opened_channel, opened_at, closed_at, last_activity_at
 `
 
 type SetAccountStatusParams struct {
@@ -353,6 +364,7 @@ func (q *Queries) SetAccountStatus(ctx context.Context, arg SetAccountStatusPara
 		&i.OpenedChannel,
 		&i.OpenedAt,
 		&i.ClosedAt,
+		&i.LastActivityAt,
 	)
 	return i, err
 }

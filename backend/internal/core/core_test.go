@@ -11,6 +11,9 @@ import (
 
 	"github.com/Heriel143/bank-system/backend/internal/core"
 	"github.com/Heriel143/bank-system/backend/internal/core/docstore"
+	"github.com/Heriel143/bank-system/backend/internal/fx"
+	"github.com/Heriel143/bank-system/backend/internal/platform/redis"
+	"github.com/Heriel143/bank-system/backend/internal/transfer/risk"
 	"github.com/Heriel143/bank-system/backend/internal/platform/apperr"
 	"github.com/Heriel143/bank-system/backend/internal/platform/authn"
 	"github.com/Heriel143/bank-system/backend/internal/platform/postgres"
@@ -60,7 +63,17 @@ func newEnv(t *testing.T) env {
 		t.Fatal(err)
 	}
 	ledger := newLedger(t)
-	return env{svc: core.NewService(pool, docs, ledger), admin: admin, docs: docs, ledger: ledger}
+	rdb, err := redis.NewClient(redisURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { rdb.Close() })
+	rates, _ := fx.DevRates("development")
+	limits := core.DefaultRiskLimits
+	svc := core.NewService(pool, docs, ledger).
+		WithRisk(limits, risk.NewVelocity(rdb, limits.CountWindow, limits.AmountWindow), rates)
+	svc.TimeTravel = true
+	return env{svc: svc, admin: admin, docs: docs, ledger: ledger}
 }
 
 // Staff, as their tokens describe them.

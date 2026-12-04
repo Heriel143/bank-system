@@ -23,6 +23,14 @@ const (
 	AccountOpened = "core.account.opened.v1" // a customer has a new account
 	CashDeposited = "core.cash.deposited.v1" // cash went into an account at a till
 	CashWithdrawn = "core.cash.withdrawn.v1" // cash came out of an account at a till
+
+	TransferSent     = "core.transfer.sent.v1"     // money left a customer's account, to the sender
+	TransferReceived = "core.transfer.received.v1" // the same transfer, to the recipient
+	TransferHeld     = "core.transfer.held.v1"     // held for a reviewer
+	TransferRejected = "core.transfer.rejected.v1" // a reviewer refused it
+
+	InterestPaid = "core.interest.paid.v1" // month-end interest, with tax withheld
+	FeeCharged   = "core.fee.charged.v1"   // a monthly fee, or one an account couldn't pay
 )
 
 // Subject is the subject events of type t are published on, like
@@ -75,4 +83,36 @@ type Cash struct {
 	Account       Account   `json:"account"`
 	Amount        int64     `json:"amount"` // minor units of the account's currency
 	BranchName    string    `json:"branch_name"`
+}
+
+// Party is one side of a transfer.
+type Party struct {
+	AccountID     uuid.UUID `json:"account_id"`
+	AccountNumber string    `json:"account_number"`
+	UserID        uuid.UUID `json:"user_id"`
+	FirstName     string    `json:"first_name"`
+	MaskedName    string    `json:"masked_name"` // what the other side sees: Amina J.
+}
+
+// Transfer is the data of every transfer event.
+type Transfer struct {
+	ID       uuid.UUID `json:"id"`
+	From     Party     `json:"from"`
+	To       Party     `json:"to"`
+	Amount   int64     `json:"amount"`
+	Fee      int64     `json:"fee"`
+	Currency string    `json:"currency"`
+	Note     string    `json:"note,omitempty"`
+	Status   string    `json:"status"`
+}
+
+// Charge is the data of an interest.paid or fee.charged event.
+type Charge struct {
+	ID      uuid.UUID `json:"id"`
+	Account Account   `json:"account"`
+	Period  string    `json:"period"` // YYYY-MM
+	Gross   int64     `json:"gross"`
+	Tax     int64     `json:"tax"`
+	Net     int64     `json:"net"`
+	Unpaid  bool      `json:"unpaid,omitempty"` // a fee the account couldn't pay
 }

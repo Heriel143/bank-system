@@ -410,8 +410,9 @@ func (s *Service) CloseAccount(ctx context.Context, staff authn.User, id uuid.UU
 
 // accountMoves is which status each account status may move to.
 var accountMoves = map[string][]string{
-	AccountActive: {AccountFrozen, AccountClosed},
-	AccountFrozen: {AccountActive, AccountClosed},
+	AccountActive:  {AccountFrozen, AccountClosed},
+	AccountFrozen:  {AccountActive, AccountClosed},
+	AccountDormant: {AccountActive, AccountFrozen, AccountClosed},
 }
 
 func (s *Service) changeAccount(
@@ -457,10 +458,14 @@ func (s *Service) changeAccount(
 		if err != nil {
 			return fmt.Errorf("set status: %w", err)
 		}
+		// Reactivated: the customer came in, which counts as activity.
+		if a.Status == AccountDormant && to == AccountActive {
+			if err := q.TouchAccount(ctx, a.ID); err != nil {
+				return fmt.Errorf("touch account: %w", err)
+			}
+		}
 		return audit.Record(ctx, tx, audit.Event{
-			Actor: staff.ID.String(), Action: "account." + map[string]string{
-				AccountFrozen: "freeze", AccountActive: "unfreeze", AccountClosed: "close",
-			}[to], Target: a.ID.String(),
+			Actor: staff.ID.String(), Action: "account." + accountAction(a.Status, to), Target: a.ID.String(),
 			Details: map[string]any{"reason": reason, "from": a.Status, "to": to, "branch_id": staff.BranchID},
 		})
 	})
@@ -469,4 +474,55 @@ func (s *Service) changeAccount(
 	}
 	acc, _, err := s.account(ctx, updated.ID)
 	return acc, err
+}
+
+// accountAction names a status change for the audit log.
+func accountAction(from, to string) string {
+	switch {
+	case to == AccountClosed:
+		return "close"
+	case to == AccountFrozen:
+		return "freeze"
+	case from == AccountDormant:
+		return "reactivate"
+	}
+	return "unfreeze"
+}
+
+// ReactivateAccount wakes a dormant account, for a branch manager, after the
+// customer has come in.
+func (s *Service) ReactivateAccount(ctx context.Context, staff authn.User, id uuid.UUID, reason string) (Account, error) {
+	a, _, err := s.account(ctx, id)
+	if err != nil {
+		return Account{}, err
+	}
+	if a.Status != AccountDormant {
+		return Account{}, &apperr.RuleError{Code: "invalid_status_change", Message: "only a dormant account can be reactivated"}
+	}
+	return s.changeAccount(ctx, staff, id, AccountActive, reason)
+}
+
+// DormantAccounts returns the dormant accounts at staff's branch, or all.
+func (s *Service) DormantAccounts(ctx context.Context, staff authn.User) ([]Account, error) {
+	rows, err := s.q.ListDormant(ctx, staff.BranchID)
+	if err != nil {
+		return nil, fmt.Errorf("dormant accounts: %w", err)
+	}
+	list := make([]Account, 0, len(rows))
+	for _, r := range rows {
+		p, err := s.q.GetProduct(ctx, r.ProductID)
+		if err != nil {
+			return nil, fmt.Errorf("get product: %w", err)
+		}
+		list = append(list, toAccount(r, p))
+	}
+	return list, s.withBalances(ctx, list)
+}
+
+// AccountChargesForStaff returns an account's month-end charges, for staff.
+func (s *Service) AccountChargesForStaff(ctx context.Context, staff authn.User, id uuid.UUID) ([]Charge, error) {
+	if _, err := s.AccountForStaff(ctx, staff, id); err != nil {
+		return nil, err
+	}
+	return s.charges(ctx, id)
 }
