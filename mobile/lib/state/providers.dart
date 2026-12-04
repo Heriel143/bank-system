@@ -5,6 +5,7 @@ import '../api/bank_api.dart';
 import '../api/models.dart';
 import '../api/token_store.dart';
 import '../config.dart';
+import '../util/save_file.dart';
 
 /// Where tokens and settings are kept. Tests override it with a [MemoryStore].
 final storeProvider = Provider<KeyValueStore>((ref) => SecureStore());
@@ -100,3 +101,19 @@ final accountsProvider = FutureProvider.autoDispose<List<Account>>((ref) => ref.
 final accountProvider = FutureProvider.autoDispose.family<Account, String>(
   (ref, id) => ref.watch(apiProvider).account(id),
 );
+
+final beneficiariesProvider = FutureProvider.autoDispose<List<Beneficiary>>(
+  (ref) => ref.watch(apiProvider).beneficiaries(),
+);
+
+final chargesProvider = FutureProvider.autoDispose.family<List<Charge>, String>(
+  (ref, accountId) => ref.watch(apiProvider).charges(accountId),
+);
+
+/// An account's statement for a month (YYYY-MM).
+final statementProvider = FutureProvider.autoDispose.family<Statement, ({String accountId, String month})>(
+  (ref, key) => ref.watch(apiProvider).statement(key.accountId, key.month),
+);
+
+/// How the app hands a downloaded file to the customer. Tests replace it.
+final fileSaverProvider = Provider<FileSaver>((ref) => const PlatformFileSaver());

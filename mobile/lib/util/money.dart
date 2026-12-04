@@ -28,3 +28,25 @@ String formatRate(int bps) {
   final rest = (bps % 100).toString().padLeft(2, '0').replaceAll(RegExp(r'0+$'), '');
   return rest.isEmpty ? '$whole%' : '$whole.$rest%';
 }
+
+/// Reads an amount a customer typed, like "15,000" or "15000.5", as minor
+/// units of [currency]: 1500000 and 1500050 in TZS. Null if it isn't an
+/// amount, or has more decimals than the currency.
+int? parseMoney(String input, String currency) {
+  final decimals = _decimals[currency] ?? 2;
+  final s = input.trim().replaceAll(',', '').replaceAll(' ', '');
+  final m = RegExp(r'^(\d{1,15})(?:\.(\d*))?$').firstMatch(s);
+  if (m == null) return null;
+  final fraction = m.group(2) ?? '';
+  if (fraction.length > decimals) return null;
+  return int.parse(m.group(1)!) * _pow10(decimals) +
+      (fraction.isEmpty ? 0 : int.parse(fraction.padRight(decimals, '0')));
+}
+
+int _pow10(int n) {
+  var r = 1;
+  for (var i = 0; i < n; i++) {
+    r *= 10;
+  }
+  return r;
+}

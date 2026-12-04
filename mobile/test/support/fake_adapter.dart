@@ -48,6 +48,15 @@ class FakeAdapter implements HttpClientAdapter {
     );
     requests.add(seen);
     final reply = await handle(seen);
+    if (reply.body case final List<int> bytes) {
+      return ResponseBody.fromBytes(
+        bytes,
+        reply.status,
+        headers: {
+          Headers.contentTypeHeader: ['application/pdf'],
+        },
+      );
+    }
     return ResponseBody.fromString(
       reply.body == null ? '' : jsonEncode(reply.body),
       reply.status,
