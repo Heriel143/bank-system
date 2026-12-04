@@ -217,7 +217,9 @@ services:
       core-migrate: {condition: service_completed_successfully}
       nats: {condition: service_healthy}
       wallet: {condition: service_healthy} # the ledger, for every account's money
-      redis: {condition: service_healthy}
+      # Started is enough: Redis has no health check, and without it the risk
+      # rules send transfers to review rather than fail.
+      redis: {condition: service_started}
 
   core-migrate:
     <<: *migrate
