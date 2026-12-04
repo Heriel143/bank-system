@@ -78,11 +78,11 @@ func (s *Service) Register(ctx context.Context, email, password string) (User, e
 	email = strings.TrimSpace(email)
 	var v apperr.ValidationError
 	if addr, err := mail.ParseAddress(email); err != nil || addr.Address != email || len(email) > 254 {
-		v.Add("email", "must be an email address, like alice@example.com")
+		v.AddCode("email", "invalid_email", "must be an email address, like alice@example.com")
 	}
 	// Length is what makes a password strong. No rules about digits or symbols.
 	if n := utf8.RuneCountInString(password); n < 12 || n > 128 {
-		v.Add("password", "must be 12 to 128 characters long")
+		v.AddCode("password", "password_length", "must be 12 to 128 characters long")
 	}
 	if err := v.Err(); err != nil {
 		return User{}, err

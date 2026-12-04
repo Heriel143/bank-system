@@ -24,8 +24,29 @@ var (
 )
 
 // ValidationError reports which fields of a request are invalid, and why.
+// Fields holds a message for people, in English; Codes, for the fields that
+// have one, a stable reason, like too_young, that clients can branch on and
+// put in their own words and language.
 type ValidationError struct {
 	Fields map[string]string
+	Codes  map[string]string
+}
+
+// FieldError returns a ValidationError about one field. Declare one per
+// reason as a package variable, to compare with errors.Is.
+func FieldError(field, code, problem string) *ValidationError {
+	v := &ValidationError{}
+	v.AddCode(field, code, problem)
+	return v
+}
+
+// AddCode records a problem with one field, and its stable reason.
+func (v *ValidationError) AddCode(field, code, problem string) {
+	v.Add(field, problem)
+	if v.Codes == nil {
+		v.Codes = make(map[string]string)
+	}
+	v.Codes[field] = code
 }
 
 // Add records a problem with one field.
