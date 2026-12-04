@@ -113,13 +113,39 @@ class CustomerDetails {
   };
 }
 
+/// The bank's latest KYC decision on a customer, as they may see it.
+class KycReview {
+  const KycReview({required this.decision, this.reason = '', required this.decidedAt});
+
+  factory KycReview.fromJson(Map<String, dynamic> json) => KycReview(
+    decision: json['decision'] as String? ?? '',
+    reason: json['reason'] as String? ?? '',
+    decidedAt: DateTime.parse(json['decided_at'] as String),
+  );
+
+  final String decision; // approved, rejected or more_info
+  final String reason;
+  final DateTime decidedAt;
+
+  bool get isMoreInfo => decision == 'more_info';
+}
+
 class Customer {
-  const Customer({required this.id, required this.customerNumber, required this.details, required this.status});
+  const Customer({
+    required this.id,
+    required this.customerNumber,
+    required this.details,
+    required this.status,
+    this.latestReview,
+  });
 
   factory Customer.fromJson(Map<String, dynamic> json) => Customer(
     id: json['id'] as String,
     customerNumber: json['customer_number'] as String? ?? '',
     status: CustomerStatus.parse(json['status'] as String?),
+    latestReview: json['latest_review'] is Map<String, dynamic>
+        ? KycReview.fromJson(json['latest_review'] as Map<String, dynamic>)
+        : null,
     details: CustomerDetails(
       firstName: json['first_name'] as String? ?? '',
       middleName: json['middle_name'] as String? ?? '',
@@ -141,6 +167,13 @@ class Customer {
   final String customerNumber;
   final CustomerDetails details;
   final CustomerStatus status;
+
+  /// Only GET /v1/customers/me has it, and only after a decision.
+  final KycReview? latestReview;
+
+  /// Sent back to the customer to add what's missing: still pending_kyc,
+  /// but not new.
+  bool get askedForMore => status == CustomerStatus.pendingKyc && (latestReview?.isMoreInfo ?? false);
 }
 
 /// The kinds of KYC document the bank accepts.

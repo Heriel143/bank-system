@@ -160,7 +160,9 @@ lib/
   offers what can be done next.
 - **Errors.** The API's `{"error": {code, message, fields}}` becomes an
   `ApiException`; field messages are shown under their inputs until the
-  customer changes them. The server's messages are in English.
+  customer changes them. The server's messages are in English, so the app
+  shows its own words for the stable reasons it knows: `field_codes` (like
+  `phone_taken`) and error codes (like `kyc_documents_missing`).
 - **Validation.** `lib/util/validation.dart` mirrors the server's rules
   (`backend/internal/auth/service.go`, `backend/internal/core/customers.go`)
   so mistakes show before anything is sent; the server checks again.

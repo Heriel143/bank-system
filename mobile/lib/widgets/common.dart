@@ -43,11 +43,51 @@ FormFieldValidator<T> validator<T>(
   };
 }
 
+/// The server's objection to one field, in the customer's language when the
+/// server gave a reason the app knows, and in the server's words otherwise.
+String serverFieldText(AppLocalizations l, String field, String? code, String message) => switch (code) {
+  'required' when field == 'home_branch_id' => l.issueBranch,
+  'required' => l.issueRequired,
+  'too_long' => l.issueTooLong(field == 'street' ? 200 : 100),
+  'invalid_date' => l.issueDateFormat,
+  'not_a_birth_date' => l.issueDateNotReal,
+  'too_young' => l.issueUnderage(minAge),
+  'invalid_gender' => l.issueGender,
+  'invalid_phone' => l.issuePhone,
+  'invalid_country' => l.issueCountry,
+  'nida_required' => l.issueNidaRequired,
+  'invalid_nida' => l.issueNida,
+  'invalid_email' => l.issueEmail,
+  'password_length' => l.issuePasswordLength,
+  'phone_taken' => l.issuePhoneTaken,
+  'nida_taken' => l.issueNidaTaken,
+  _ => message,
+};
+
+/// The server's objections, by field, in words for the form.
+Map<String, String> serverFieldErrors(AppLocalizations l, ApiException e) => {
+  for (final MapEntry(:key, :value) in e.fields.entries) key: serverFieldText(l, key, e.fieldCodes[key], value),
+};
+
 /// An error, in words the customer can act on.
 String errorText(AppLocalizations l, Object error) {
   if (error is ApiException) {
     if (error.isNetwork) return l.networkError;
     if (error.status == 429) return l.tooManyRequests;
+    switch (error.code) {
+      case 'kyc_documents_missing':
+        return l.errDocumentsMissing;
+      case 'document_too_large':
+        return l.fileTooLarge;
+      case 'document_unsupported':
+        return l.errDocumentUnsupported;
+      case 'customer_not_active':
+        return l.errCustomerNotActive;
+      case 'invalid_status_change':
+        return l.errStatusChange;
+      case 'branch_closed':
+        return l.errBranchClosed;
+    }
     return l.genericError(error.message.isEmpty ? error.code : error.message);
   }
   return l.genericError('$error');

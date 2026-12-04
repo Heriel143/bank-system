@@ -44,7 +44,12 @@ class _StatusText {
   final String body;
 }
 
-_StatusText _describe(AppLocalizations l, CustomerStatus s) => switch (s) {
+_StatusText _describe(AppLocalizations l, Customer c) => switch (c.status) {
+  CustomerStatus.pendingKyc when c.askedForMore => _StatusText(
+    Icons.assignment_late_outlined,
+    l.kycMoreInfoTitle,
+    l.kycMoreInfoBody,
+  ),
   CustomerStatus.pendingKyc => _StatusText(Icons.edit_note, l.kycPendingTitle, l.kycPendingBody),
   CustomerStatus.kycSubmitted => _StatusText(Icons.hourglass_top, l.kycSubmittedTitle, l.kycSubmittedBody),
   CustomerStatus.active => _StatusText(Icons.verified, l.kycActiveTitle, l.kycActiveBody),
@@ -105,9 +110,15 @@ class _StatusView extends StatelessWidget {
     final l = context.l10n;
     final theme = Theme.of(context);
     final status = customer.status;
-    final text = _describe(l, status);
+    final text = _describe(l, customer);
+    final review = customer.latestReview;
+    final showReason =
+        review != null && review.reason.isNotEmpty && (status == CustomerStatus.rejected || customer.askedForMore);
     final bad =
-        status == CustomerStatus.rejected || status == CustomerStatus.suspended || status == CustomerStatus.closed;
+        status == CustomerStatus.rejected ||
+        status == CustomerStatus.suspended ||
+        status == CustomerStatus.closed ||
+        customer.askedForMore;
     final color = bad ? theme.colorScheme.error : theme.colorScheme.primary;
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -123,6 +134,30 @@ class _StatusView extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(text.body, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
+        if (showReason) ...[
+          const SizedBox(height: 16),
+          Card(
+            key: const Key('kyc-reason'),
+            color: theme.colorScheme.errorContainer,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l.kycReason,
+                    style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onErrorContainer),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    review.reason,
+                    style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onErrorContainer),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         if (customer.customerNumber.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(

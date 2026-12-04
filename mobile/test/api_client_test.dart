@@ -101,6 +101,58 @@ void main() {
     );
   });
 
+  test('field errors carry their stable reasons', () async {
+    final adapter = FakeAdapter(
+      (r) async => (
+        status: 422,
+        body: {
+          'error': {
+            'code': 'invalid_input',
+            'message': 'invalid input: phone',
+            'fields': {'phone': 'another customer has this phone number'},
+            'field_codes': {'phone': 'phone_taken'},
+          },
+        },
+      ),
+    );
+    await expectLater(
+      api(adapter).createProfile(
+        const CustomerDetails(
+          firstName: 'A',
+          lastName: 'B',
+          dateOfBirth: '1990-01-01',
+          gender: 'female',
+          phone: '+255754123456',
+          region: 'R',
+          district: 'D',
+          street: 'S',
+          homeBranchId: 'b1',
+        ),
+      ),
+      throwsA(isA<ApiException>().having((e) => e.fieldCodes, 'fieldCodes', {'phone': 'phone_taken'})),
+    );
+  });
+
+  test("my profile has the bank's latest decision, once there is one", () async {
+    await tokenStore.save(accessToken: 'a1', refreshToken: 'r1', expiresIn: const Duration(minutes: 15));
+    final adapter = FakeAdapter(
+      (r) async => ok({
+        ...customerJson,
+        'latest_review': {
+          'decision': 'more_info',
+          'reason': 'The ID photo is blurred.',
+          'decided_at': '2026-12-03T10:00:00Z',
+        },
+      }),
+    );
+    final c = (await api(adapter).me())!;
+    expect(c.latestReview!.reason, 'The ID photo is blurred.');
+    expect(c.askedForMore, isTrue);
+
+    final none = FakeAdapter((r) async => ok(customerJson));
+    expect((await api(none).me())!.latestReview, isNull);
+  });
+
   test('me is null before the customer makes a profile', () async {
     await tokenStore.save(accessToken: 'a1', refreshToken: 'r1', expiresIn: const Duration(minutes: 15));
     final adapter = FakeAdapter((r) async => error(404, 'not_found', 'create your customer profile first'));

@@ -138,7 +138,7 @@ class _CredentialsScreenState extends ConsumerState<CredentialsScreen> {
       ref.read(sessionProvider).signedIn();
     } on ApiException catch (e) {
       setState(() {
-        _fieldErrors = e.fields;
+        _fieldErrors = serverFieldErrors(l, e);
         _error = switch (e.code) {
           'unauthenticated' => l.invalidCredentials,
           'conflict' => l.emailTaken,

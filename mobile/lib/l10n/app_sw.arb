@@ -27,7 +27,6 @@
   "continueLabel": "Endelea",
   "refresh": "Onyesha upya",
   "loading": "Inapakia…",
-
   "issueRequired": "Inahitajika",
   "issueTooLong": "Herufi {max} au chache",
   "issueEmail": "Andika barua pepe, kama amina@example.com",
@@ -41,7 +40,6 @@
   "issueNidaRequired": "Inahitajika kwa raia wa Tanzania",
   "issueNida": "Andika tarakimu 20 zilizo kwenye kitambulisho chako cha NIDA",
   "issueBranch": "Chagua tawi",
-
   "profileTitle": "Kuhusu wewe",
   "profileIntro": "Kama ilivyo kwenye kitambulisho chako cha taifa. Tunatumia taarifa hizi kuthibitisha wewe ni nani.",
   "firstName": "Jina la kwanza",
@@ -69,7 +67,6 @@
   "sectionAddress": "Unapoishi",
   "sectionBank": "Benki",
   "fixErrors": "Tafadhali rekebisha sehemu zilizoangaziwa.",
-
   "documentsTitle": "Nyaraka zako",
   "documentsIntro": "Piga picha zilizo wazi kwenye mwanga mzuri. JPEG au PNG, hadi MB 5 kila moja.",
   "idDocument": "Kitambulisho",
@@ -93,7 +90,6 @@
   "submitForReview": "Wasilisha kwa ukaguzi",
   "submitNeeds": "Ongeza kitambulisho na selfie ili kuwasilisha.",
   "editProfile": "Badilisha taarifa zako",
-
   "kycTitle": "Ombi lako",
   "kycPendingTitle": "Kamilisha ombi lako",
   "kycPendingBody": "Tunahitaji taarifa zako, kitambulisho na selfie kabla ya kukagua ombi lako.",
@@ -102,7 +98,7 @@
   "kycActiveTitle": "Umeidhinishwa",
   "kycActiveBody": "Karibu Kilele Bank. Sasa unaweza kufungua akaunti.",
   "kycRejectedTitle": "Hatukuweza kuidhinisha ombi lako",
-  "kycRejectedBody": "Kuna kitu katika taarifa au nyaraka zako ambacho hakikuthibitika. Tumekutumia sababu kwa barua pepe. Rekebisha taarifa zako au pakia nyaraka mpya, kisha wasilisha tena.",
+  "kycRejectedBody": "Kuna kitu katika taarifa au nyaraka zako ambacho hakikuthibitika. Rekebisha taarifa zako au pakia nyaraka mpya, kisha wasilisha tena.",
   "kycSuspendedTitle": "Wasifu wako umesimamishwa",
   "kycSuspendedBody": "Tawi lako limesimamisha akaunti zako kwa muda. Tafadhali tembelea au piga simu tawi lako.",
   "kycClosedTitle": "Wasifu wako umefungwa",
@@ -115,7 +111,6 @@
   "stepDetails": "Taarifa zako",
   "stepDocuments": "Nyaraka zako",
   "stepReview": "Ukaguzi wa benki",
-
   "homeTitle": "Akaunti zangu",
   "hello": "Habari, {name}",
   "noAccounts": "Bado huna akaunti.",
@@ -124,7 +119,6 @@
   "balanceUnknown": "Salio halipatikani",
   "accountStatusFrozen": "Imezuiliwa",
   "accountStatusClosed": "Imefungwa",
-
   "openAccountTitle": "Fungua akaunti",
   "openAccountIntro": "Chagua aina ya akaunti unayotaka.",
   "productSavings": "Akiba",
@@ -136,17 +130,25 @@
   "openThis": "Fungua akaunti hii",
   "accountOpened": "Akaunti yako {number} imefunguliwa.",
   "noProducts": "Hakuna akaunti za kufungua kwa sasa.",
-
   "accountTitle": "Akaunti",
   "accountNumber": "Namba ya akaunti",
   "history": "Miamala",
   "noHistory": "Bado hakuna miamala. Weka pesa taslimu kwenye tawi lolote ili kuanza.",
   "loadMore": "Onyesha zaidi",
   "openedOn": "Ilifunguliwa {date}",
-
   "settings": "Mipangilio",
   "language": "Lugha",
   "english": "English",
   "swahili": "Kiswahili",
-  "signOutConfirm": "Toka Kilele Bank?"
+  "signOutConfirm": "Toka Kilele Bank?",
+  "issuePhoneTaken": "Mteja mwingine ana namba hii ya simu",
+  "issueNidaTaken": "Mteja mwingine ana namba hii ya NIDA",
+  "errDocumentsMissing": "Ongeza kitambulisho na selfie kwanza.",
+  "errDocumentUnsupported": "Nyaraka lazima iwe picha ya JPEG au PNG, au PDF.",
+  "errCustomerNotActive": "Utaweza kufungua akaunti baada ya benki kukuidhinisha.",
+  "errStatusChange": "Ombi lako haliwezi kubadilishwa kwa sasa. Onyesha upya kuona hali yake.",
+  "errBranchClosed": "Tawi hilo limefungwa. Chagua jingine.",
+  "kycMoreInfoTitle": "Benki inahitaji zaidi kutoka kwako",
+  "kycMoreInfoBody": "Afisa amekagua ombi lako na anahitaji urekebishe au uongeze kitu. Kisha uliwasilishe tena.",
+  "kycReason": "Kutoka kwa afisa"
 }

@@ -22,6 +22,8 @@ const aminaDetails = CustomerDetails(
   homeBranchId: 'b2',
 );
 
+final decided = DateTime.utc(2026, 12, 3, 10);
+
 void main() {
   setUp(() {
     final binding = TestWidgetsFlutterBinding.ensureInitialized();
@@ -106,20 +108,22 @@ void main() {
     await fill(tester, 'date_of_birth', '1990-04-26');
     await fill(tester, 'phone', '0754 123 456');
     await fill(tester, 'nida_number', '19900426-12345-00001-27');
-    // As the server says it: a 409, with no fields.
+    // As the server says it: a field error, with its reason.
     api.nextProfileError = const ApiException(
-      code: 'conflict',
-      message: 'conflict: another customer has this phone number',
-      status: 409,
+      code: 'invalid_input',
+      message: 'invalid input: phone',
+      status: 422,
+      fields: {'phone': 'another customer has this phone number'},
+      fieldCodes: {'phone': 'phone_taken'},
     );
     await tester.tap(find.byKey(const Key('save-profile')));
     await tester.pumpAndSettle();
-    expect(find.text('another customer has this phone number'), findsOneWidget);
+    expect(find.text('Another customer has this phone number'), findsOneWidget);
 
     // Another number, and the profile is made, tidied as the server wants it.
     await fill(tester, 'phone', '0754 999 888');
     await tester.pumpAndSettle();
-    expect(find.text('another customer has this phone number'), findsNothing);
+    expect(find.text('Another customer has this phone number'), findsNothing);
     await tester.tap(find.byKey(const Key('save-profile')));
     await tester.pumpAndSettle();
     final saved = api.customer!.details;
@@ -193,15 +197,21 @@ void main() {
   testWidgets('a rejected customer sees why, and can fix their details', (tester) async {
     final api = FakeBankApi()
       ..signedIn = true
-      ..customer = const Customer(
+      ..customer = Customer(
         id: 'c1',
         customerNumber: 'KB00000042',
         details: aminaDetails,
         status: CustomerStatus.rejected,
+        latestReview: KycReview(
+          decision: 'rejected',
+          reason: "The NIDA number doesn't match the card.",
+          decidedAt: decided,
+        ),
       );
     await tester.pumpWidget(testApp(api));
     await tester.pumpAndSettle();
     expect(find.text("We couldn't approve your application"), findsOneWidget);
+    expect(find.text("The NIDA number doesn't match the card."), findsOneWidget);
 
     await tapText(tester, 'Edit your details');
     // The form starts from what they told us, the phone as people write it.
@@ -263,5 +273,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.calls.last, 'logout');
     expect(find.text('Create an account'), findsOneWidget);
+  });
+
+  testWidgets('a customer asked for more sees what the officer wants', (tester) async {
+    final api = FakeBankApi()
+      ..signedIn = true
+      ..customer = Customer(
+        id: 'c1',
+        customerNumber: 'KB00000042',
+        details: aminaDetails,
+        status: CustomerStatus.pendingKyc,
+        latestReview: KycReview(decision: 'more_info', reason: 'The ID photo is blurred.', decidedAt: decided),
+      );
+    await tester.pumpWidget(testApp(api));
+    await tester.pumpAndSettle();
+    expect(find.text('The bank needs more from you'), findsOneWidget);
+    expect(find.text('From the officer'), findsOneWidget);
+    expect(find.text('The ID photo is blurred.'), findsOneWidget);
+    expect(find.byKey(const Key('kyc-documents')), findsOneWidget);
+  });
+
+  testWidgets("the server's objections are shown in Kiswahili too", (tester) async {
+    final store = MemoryStore({LocaleController.key: 'sw'});
+    final api = FakeBankApi()..signedIn = true;
+    api.nextProfileError = const ApiException(
+      code: 'invalid_input',
+      message: 'invalid input: nida_number, phone',
+      status: 422,
+      fields: {
+        'phone': 'another customer has this phone number',
+        'nida_number': 'another customer has this NIDA number',
+      },
+      fieldCodes: {'phone': 'phone_taken', 'nida_number': 'nida_taken'},
+    );
+    await tester.pumpWidget(testApp(api, store: store));
+    await tester.pumpAndSettle();
+    expect(find.text('Kuhusu wewe'), findsOneWidget);
+    await fill(tester, 'first_name', 'Amina');
+    await fill(tester, 'last_name', 'Juma');
+    await fill(tester, 'date_of_birth', '1994-07-21');
+    await fill(tester, 'phone', '0754 123 456');
+    await fill(tester, 'nida_number', '19940721-12345-00001-27');
+    await fill(tester, 'region', 'Arusha');
+    await fill(tester, 'district', 'Arusha City');
+    await fill(tester, 'street', 'Sokoine Road');
+    await tapText(tester, 'Mwanamke');
+    await tester.tap(find.byKey(const Key('home_branch_id')));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Arusha Branch · Arusha');
+    await tester.tap(find.byKey(const Key('save-profile')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mteja mwingine ana namba hii ya simu'), findsOneWidget);
+    expect(find.text('Mteja mwingine ana namba hii ya NIDA'), findsOneWidget);
+    expect(find.text('another customer has this phone number'), findsNothing);
   });
 }

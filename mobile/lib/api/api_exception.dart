@@ -3,7 +3,13 @@ import 'package:dio/dio.dart';
 /// An error from the API, read from its `{"error": {code, message, fields}}`
 /// body. Screens branch on [code] and show [fields] next to their inputs.
 class ApiException implements Exception {
-  const ApiException({required this.code, required this.message, this.status, this.fields = const {}});
+  const ApiException({
+    required this.code,
+    required this.message,
+    this.status,
+    this.fields = const {},
+    this.fieldCodes = const {},
+  });
 
   /// The app couldn't reach the server at all.
   static const network = 'network';
@@ -15,6 +21,10 @@ class ApiException implements Exception {
   final String message;
   final int? status;
   final Map<String, String> fields;
+
+  /// Stable reasons for [fields], like phone_taken, for the app to put in
+  /// the customer's language. Not every field has one.
+  final Map<String, String> fieldCodes;
 
   bool get isNetwork => code == network;
   bool get isNotFound => status == 404;
@@ -29,12 +39,14 @@ class ApiException implements Exception {
     final data = response.data;
     if (data is Map && data['error'] is Map) {
       final err = data['error'] as Map;
-      final fields = err['fields'];
+      Map<String, String> strings(Object? m) =>
+          m is Map ? {for (final e in m.entries) '${e.key}': '${e.value}'} : const {};
       return ApiException(
         code: err['code'] as String? ?? unexpected,
         message: err['message'] as String? ?? '',
         status: response.statusCode,
-        fields: fields is Map ? {for (final e in fields.entries) '${e.key}': '${e.value}'} : const {},
+        fields: strings(err['fields']),
+        fieldCodes: strings(err['field_codes']),
       );
     }
     return ApiException(code: unexpected, message: 'HTTP ${response.statusCode}', status: response.statusCode);

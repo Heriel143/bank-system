@@ -73,18 +73,6 @@ Future<void> signOut(BuildContext context, WidgetRef ref) async {
   ref.read(sessionProvider).signedOut();
 }
 
-/// The server's objections, by field. A phone or NIDA number another
-/// customer already has comes back as a plain 409 conflict, without fields
-/// (backend/internal/core/customers.go, ErrPhoneTaken and ErrNIDATaken), so
-/// its message says which field it is about.
-Map<String, String> fieldErrors(ApiException e) {
-  if (e.fields.isNotEmpty || e.code != 'conflict') return e.fields;
-  final message = e.message.replaceFirst(RegExp(r'^conflict: '), '');
-  if (message.contains('phone')) return {'phone': message};
-  if (message.contains('NIDA')) return {'nida_number': message};
-  return const {};
-}
-
 class ProfileForm extends ConsumerStatefulWidget {
   const ProfileForm({super.key, required this.customer, required this.branches});
 
@@ -180,7 +168,7 @@ class _ProfileFormState extends ConsumerState<ProfileForm> {
       if (mounted) context.go('/documents');
     } on ApiException catch (e) {
       setState(() {
-        _serverErrors = fieldErrors(e);
+        _serverErrors = serverFieldErrors(l, e);
         _error = _serverErrors.isNotEmpty ? l.fixErrors : errorText(l, e);
       });
       _form.currentState!.validate();
