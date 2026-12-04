@@ -79,6 +79,8 @@ func (s *LedgerServer) CreateAccount(
 		kind = BankExpense
 	case walletv1.AccountType_ACCOUNT_TYPE_LIABILITY:
 		kind = BankLiability
+	case walletv1.AccountType_ACCOUNT_TYPE_ASSET:
+		kind = BankAsset
 	}
 	acc, err := s.store.BankAccount(ctx, kind, owner, req.GetName(), req.GetCurrency())
 	if err != nil {

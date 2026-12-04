@@ -38,6 +38,8 @@ const (
 	AccountType_ACCOUNT_TYPE_EXPENSE AccountType = 4
 	// What the bank owes others, like tax it withheld: credits raise it.
 	AccountType_ACCOUNT_TYPE_LIABILITY AccountType = 5
+	// What others owe the bank, like a loan: debits raise it.
+	AccountType_ACCOUNT_TYPE_ASSET AccountType = 6
 )
 
 // Enum value maps for AccountType.
@@ -49,6 +51,7 @@ var (
 		3: "ACCOUNT_TYPE_INCOME",
 		4: "ACCOUNT_TYPE_EXPENSE",
 		5: "ACCOUNT_TYPE_LIABILITY",
+		6: "ACCOUNT_TYPE_ASSET",
 	}
 	AccountType_value = map[string]int32{
 		"ACCOUNT_TYPE_UNSPECIFIED": 0,
@@ -57,6 +60,7 @@ var (
 		"ACCOUNT_TYPE_INCOME":      3,
 		"ACCOUNT_TYPE_EXPENSE":     4,
 		"ACCOUNT_TYPE_LIABILITY":   5,
+		"ACCOUNT_TYPE_ASSET":       6,
 	}
 )
 
@@ -1386,14 +1390,15 @@ const file_wallet_v1_ledger_proto_rawDesc = "" +
 	"\ropening_minor\x18\x03 \x01(\x03R\fopeningMinor\x12#\n" +
 	"\rclosing_minor\x18\x04 \x01(\x03R\fclosingMinor\x123\n" +
 	"\aentries\x18\x05 \x03(\v2\x19.wallet.v1.StatementEntryR\aentries\x12\x1c\n" +
-	"\ttruncated\x18\x06 \x01(\bR\ttruncated*\xac\x01\n" +
+	"\ttruncated\x18\x06 \x01(\bR\ttruncated*\xc4\x01\n" +
 	"\vAccountType\x12\x1c\n" +
 	"\x18ACCOUNT_TYPE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ACCOUNT_TYPE_CUSTOMER\x10\x01\x12\x15\n" +
 	"\x11ACCOUNT_TYPE_CASH\x10\x02\x12\x17\n" +
 	"\x13ACCOUNT_TYPE_INCOME\x10\x03\x12\x18\n" +
 	"\x14ACCOUNT_TYPE_EXPENSE\x10\x04\x12\x1a\n" +
-	"\x16ACCOUNT_TYPE_LIABILITY\x10\x05*Q\n" +
+	"\x16ACCOUNT_TYPE_LIABILITY\x10\x05\x12\x16\n" +
+	"\x12ACCOUNT_TYPE_ASSET\x10\x06*Q\n" +
 	"\tDirection\x12\x19\n" +
 	"\x15DIRECTION_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fDIRECTION_DEBIT\x10\x01\x12\x14\n" +

@@ -67,6 +67,7 @@ const (
 	BookIncome    Book = iota + 1 // what the bank earns: fees
 	BookExpense                   // what it spends: interest it pays
 	BookLiability                 // what it owes others: tax it withheld
+	BookAsset                     // what others owe it: a loan
 )
 
 // LedgerStatement is a period of an account's history, from the ledger.
@@ -178,6 +179,7 @@ func (l *GRPCLedger) OpenBookAccount(ctx context.Context, kind Book, name, curre
 		BookIncome:    walletv1.AccountType_ACCOUNT_TYPE_INCOME,
 		BookExpense:   walletv1.AccountType_ACCOUNT_TYPE_EXPENSE,
 		BookLiability: walletv1.AccountType_ACCOUNT_TYPE_LIABILITY,
+		BookAsset:     walletv1.AccountType_ACCOUNT_TYPE_ASSET,
 	}[kind]
 	resp, err := l.client.CreateAccount(ctx, &walletv1.CreateAccountRequest{Type: typ, Name: name, Currency: currency})
 	if err != nil {

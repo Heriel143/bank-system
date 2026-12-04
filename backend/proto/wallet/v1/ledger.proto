@@ -41,6 +41,8 @@ enum AccountType {
   ACCOUNT_TYPE_EXPENSE = 4;
   // What the bank owes others, like tax it withheld: credits raise it.
   ACCOUNT_TYPE_LIABILITY = 5;
+  // What others owe the bank, like a loan: debits raise it.
+  ACCOUNT_TYPE_ASSET = 6;
 }
 
 // Direction is the side of an entry.

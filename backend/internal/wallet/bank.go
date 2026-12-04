@@ -31,6 +31,7 @@ const (
 	BankIncome    = "income"    // fees: credits raise it
 	BankExpense   = "expense"   // interest the bank pays: debits raise it
 	BankLiability = "liability" // tax withheld, owed to the state: credits raise it
+	BankAsset     = "asset"     // a loan, owed to the bank: debits raise it
 )
 
 // Errors the ledger API's callers see.
@@ -51,12 +52,12 @@ func (s *Store) BankAccount(ctx context.Context, kind string, owner *uuid.UUID, 
 		if owner == nil || *owner == uuid.Nil {
 			v.Add("owner_id", "is required for a customer account")
 		}
-	case BankCash, BankExpense:
+	case BankCash, BankExpense, BankAsset:
 		params.Kind, params.NormalBalance, params.OwnerID = KindSystem, Debit, nil
 	case BankIncome, BankLiability:
 		params.Kind, params.NormalBalance, params.OwnerID = KindSystem, Credit, nil
 	default:
-		v.Add("type", "must be customer, cash, income, expense or liability")
+		v.Add("type", "must be customer, cash, income, expense, liability or asset")
 	}
 	if !currencyCode.MatchString(currency) {
 		v.Add("currency", "must be a three-letter ISO 4217 code, like TZS")

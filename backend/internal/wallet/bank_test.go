@@ -367,3 +367,22 @@ func TestBankBooksAndStatements(t *testing.T) {
 		t.Errorf("balances as of: %v, %v", asOf, err)
 	}
 }
+
+// A loan is an asset: disbursing it debits the loan and credits the
+// customer, and both balances go up; a repayment brings both down.
+func TestLoanAsset(t *testing.T) {
+	t.Parallel()
+	b := newBank(t, 0)
+	loan, err := b.s.BankAccount(t.Context(), wallet.BankAsset, nil, "loan:"+uuid.NewString(), "TZS")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.post(t, uuid.NewString(), loan.ID, b.customer, tzs(1_000_000))
+	if balance(t, b.s, loan.ID) != tzs(1_000_000) || balance(t, b.s, b.customer) != tzs(1_000_000) {
+		t.Fatalf("after disbursement: loan %d, customer %d", balance(t, b.s, loan.ID), balance(t, b.s, b.customer))
+	}
+	b.post(t, uuid.NewString(), b.customer, loan.ID, tzs(91_680), b.customer)
+	if balance(t, b.s, loan.ID) != tzs(908_320) || balance(t, b.s, b.customer) != tzs(908_320) {
+		t.Errorf("after a repayment: loan %d, customer %d", balance(t, b.s, loan.ID), balance(t, b.s, b.customer))
+	}
+}
