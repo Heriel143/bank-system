@@ -182,3 +182,68 @@ func TestStaffCustomerRoutes(t *testing.T) {
 		t.Errorf("document: %v, %d bytes", w.Header(), w.Body.Len())
 	}
 }
+
+func TestMoneyRoutes(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	d := newBranchDay(t, a.env)
+	payer, from := d.funded(t, "CUR-TZS", tzs(100_000))
+	_, to := d.funded(t, "CUR-TZS", 0)
+	token := a.customerToken(t, payer.UserID)
+
+	body := []byte(`{"to_account_number":"` + to.AccountNumber + `","amount":100000}`)
+	r := httptest.NewRequest("POST", "/v1/accounts/"+from.ID.String()+"/transfers", bytes.NewReader(body))
+	r.Header.Set("Authorization", "Bearer "+token)
+	r.Header.Set("Idempotency-Key", uuid.NewString())
+	w := httptest.NewRecorder()
+	a.handler.ServeHTTP(w, r)
+	if w.Code != http.StatusCreated || !strings.Contains(w.Body.String(), `"status":"posted"`) {
+		t.Fatalf("transfer: %d %s", w.Code, w.Body)
+	}
+	if w := a.do(t, "POST", "/v1/accounts/"+from.ID.String()+"/transfers", token, "application/json", body); w.Code != http.StatusUnprocessableEntity ||
+		!strings.Contains(w.Body.String(), "idempotency_key") {
+		t.Errorf("no Idempotency-Key: %d %s", w.Code, w.Body)
+	}
+
+	month := core.BusinessDate(time.Now()).Format("2006-01")
+	tokens := map[string]string{
+		"customer": token,
+		"teller":   a.staffToken(t, d.teller),
+		"manager":  a.staffToken(t, d.manager),
+		"reviewer": a.staffToken(t, headOffice(authn.RoleReviewer)),
+		"admin":    a.staffToken(t, headOffice(authn.RoleAdmin)),
+	}
+	tests := []struct {
+		who, method, path string
+		want              int
+	}{
+		{"customer", "GET", "/v1/transfers", http.StatusOK},
+		{"customer", "GET", "/v1/accounts/lookup?number=" + to.AccountNumber, http.StatusOK},
+		{"customer", "GET", "/v1/beneficiaries", http.StatusOK},
+		{"customer", "GET", "/v1/accounts/" + from.ID.String() + "/charges", http.StatusOK},
+		{"customer", "GET", "/v1/accounts/" + from.ID.String() + "/statement?month=" + month, http.StatusOK},
+		{"customer", "GET", "/v1/accounts/" + from.ID.String() + "/statement?month=2999-01", http.StatusUnprocessableEntity},
+		{"customer", "GET", "/v1/accounts/" + from.ID.String() + "/statement?month=" + month + "&format=xls", http.StatusUnprocessableEntity},
+		{"customer", "GET", "/v1/staff/transfers/reviews", http.StatusUnauthorized},
+		{"teller", "GET", "/v1/staff/transfers/reviews", http.StatusForbidden},
+		{"reviewer", "GET", "/v1/staff/transfers/reviews", http.StatusOK},
+		{"teller", "GET", "/v1/staff/accounts/dormant", http.StatusOK},
+		{"teller", "GET", "/v1/staff/accounts/" + from.ID.String() + "/statement?month=" + month + "&format=csv", http.StatusOK},
+		{"teller", "POST", "/v1/staff/accounts/" + from.ID.String() + "/reactivate", http.StatusForbidden},
+		{"manager", "GET", "/v1/staff/jobs", http.StatusForbidden},
+		{"admin", "GET", "/v1/staff/jobs", http.StatusOK},
+		{"admin", "POST", "/v1/staff/jobs/no-such-job/run", http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		w := a.do(t, tt.method, tt.path, tokens[tt.who], "application/json", nil)
+		if w.Code != tt.want {
+			t.Errorf("%s %s %s: %d, want %d: %.200s", tt.who, tt.method, tt.path, w.Code, tt.want, w.Body)
+		}
+	}
+	// A statement is a PDF unless asked otherwise, and nothing caches it.
+	w = a.do(t, "GET", "/v1/accounts/"+from.ID.String()+"/statement?month="+month, token, "", nil)
+	if w.Header().Get("Content-Type") != "application/pdf" || w.Header().Get("Cache-Control") != "no-store" ||
+		!bytes.HasPrefix(w.Body.Bytes(), []byte("%PDF-")) {
+		t.Errorf("statement: %v", w.Header())
+	}
+}

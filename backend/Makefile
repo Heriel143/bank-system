@@ -158,9 +158,15 @@ admin:
 
 # Demo data, through the gateway: staff at both branches, cash in the vaults,
 # and customers with accounts. Run after make admin; again changes nothing.
-.PHONY: seed-demo
+.PHONY: seed-demo month-end
 seed-demo:
 	@scripts/seed-demo.sh
+
+# This month's interest and fees, now: accrues interest to the end of the
+# month on today's balances, then runs month-end, as of 00:30 on the 1st.
+# Development only; the real run on the 1st finds it done.
+month-end:
+	@scripts/month-end.sh
 
 # A new Ed25519 key pair for signing access tokens, readable only by you. The
 # auth service gets the private key, every other service the public one.

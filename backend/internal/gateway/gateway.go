@@ -127,7 +127,14 @@ func New(cfg Config) http.Handler {
 	mux.Handle("GET /v1/products", private(coreTimeout, core))
 	mux.Handle("/v1/accounts", private(coreTimeout, core))
 	mux.Handle("/v1/accounts/", private(coreTimeout, core))
-	for _, p := range []string{"products", "dashboard", "accounts", "tills", "cash", "approvals", "vaults"} {
+	// Transfers, saved recipients and statements, for customers; reviews and
+	// jobs, for staff. Statements are files, built on the way: slow routes.
+	mux.Handle("/v1/transfers", private(coreTimeout, core))
+	mux.Handle("/v1/beneficiaries", private(coreTimeout, core))
+	mux.Handle("/v1/beneficiaries/", private(coreTimeout, core))
+	mux.Handle("GET /v1/accounts/{id}/statement", slow(documentTimeout, private(documentTimeout, core)))
+	mux.Handle("GET /v1/staff/accounts/{id}/statement", slow(documentTimeout, staff(documentTimeout, core)))
+	for _, p := range []string{"products", "dashboard", "accounts", "tills", "cash", "approvals", "vaults", "transfers", "jobs"} {
 		mux.Handle("/v1/staff/"+p, staff(coreTimeout, core))
 		mux.Handle("/v1/staff/"+p+"/", staff(coreTimeout, core))
 	}

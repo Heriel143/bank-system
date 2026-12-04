@@ -145,11 +145,27 @@ customer() {
     [[ $(call POST /v1/staff/cash/deposit "$teller" "{\"account_id\":\"$account\",\"amount\":$((deposit * 100))}") =~ ^20[12]$ ]] \
       || fail "deposit for $email"
   fi
+  ACCOUNT_NUMBER[$email]=$number; ACCOUNT_ID[$email]=$account; CUSTOMER_TOKEN[$email]=$token
   echo "  customer: $email, account $number"
 }
+declare -A ACCOUNT_NUMBER ACCOUNT_ID CUSTOMER_TOKEN
 echo "customers"
 customer hq  amina@example.com  Amina  Juma    +255754000101 19900517000000000101 750000
 customer hq  baraka@example.com Baraka Kweka   +255754000102 19900517000000000102 1200000
 customer br2 grace@example.com  Grace  Mrema   +255754000103 19900517000000000103 300000
+
+# A few transfers between them. Fixed keys: a second run sends nothing more.
+transfer() { # FROM_EMAIL TO_EMAIL SHILLINGS KEY NOTE
+  local status
+  status=$(curl -s -o "$BODY" -w '%{http_code}' -X POST "$API/v1/accounts/${ACCOUNT_ID[$1]}/transfers" \
+    -H "Authorization: Bearer ${CUSTOMER_TOKEN[$1]}" -H 'Content-Type: application/json' -H "Idempotency-Key: $4" \
+    -d "{\"to_account_number\":\"${ACCOUNT_NUMBER[$2]}\",\"amount\":$(($3 * 100)),\"note\":\"$5\"}")
+  [[ $status =~ ^20[12]$ ]] || fail "transfer $1 to $2"
+  echo "  transfer: $1 to $2, TSh $3: $(field .status)"
+}
+echo "transfers"
+transfer amina@example.com  baraka@example.com 25000 seed-transfer-1 "Rent share"
+transfer baraka@example.com grace@example.com  40000 seed-transfer-2 "School fees"
+transfer grace@example.com  amina@example.com  10000 seed-transfer-3 "Thank you"
 
 echo "done: sign in to the staff API as manager.hq@bank.test, teller.br2@bank.test, ... with DEMO_STAFF_PASSWORD"

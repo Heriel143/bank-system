@@ -205,6 +205,7 @@ services:
       CORE_DATABASE_URL: postgres://core_app:core_app@postgres:5432/core?sslmode=disable
       CORE_NATS_URL: nats://nats:4222
       CORE_WALLET_ADDR: dns:///wallet:9081
+      CORE_REDIS_URL: redis://redis:6379/0 # the transfer rules' velocity
       CORE_AUTH_PUBLIC_KEY_FILE: /run/secrets/auth_public_key
       CORE_TLS_DIR: /run/secrets/core_tls
       CORE_DOCS_DIR: /home/nonroot/kyc-documents
@@ -216,6 +217,7 @@ services:
       core-migrate: {condition: service_completed_successfully}
       nats: {condition: service_healthy}
       wallet: {condition: service_healthy} # the ledger, for every account's money
+      redis: {condition: service_healthy}
 
   core-migrate:
     <<: *migrate

@@ -97,6 +97,67 @@ func compose(evt events.Event) (Message, bool, error) {
 			m.Body = "Hello " + c.Account.FirstName + ",\n\n" + amount + " in cash came out of account " +
 				masked(c.Account.Number) + " at " + c.BranchName + ". If this wasn't you, call your branch at once."
 		}
+	case coreevents.TransferSent, coreevents.TransferReceived, coreevents.TransferHeld, coreevents.TransferRejected:
+		var t coreevents.Transfer
+		if err := json.Unmarshal(evt.Data, &t); err != nil {
+			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
+		}
+		own := t.From.UserID == t.To.UserID
+		amount := money(t.Amount, t.Currency)
+		switch evt.Type {
+		case coreevents.TransferSent:
+			m.UserID = t.From.UserID
+			m.Subject = "You sent " + amount
+			to := t.To.MaskedName + ", account " + masked(t.To.AccountNumber)
+			if own {
+				to = "your account " + masked(t.To.AccountNumber)
+			}
+			m.Body = "Hello " + t.From.FirstName + ",\n\n" + amount + " went to " + to + "."
+			if t.Fee > 0 {
+				m.Body += " The transfer fee was " + money(t.Fee, t.Currency) + "."
+			}
+		case coreevents.TransferReceived:
+			if own {
+				return m, false, nil // the sent email says it all
+			}
+			m.UserID = t.To.UserID
+			m.Subject = "You received " + amount
+			m.Body = "Hello " + t.To.FirstName + ",\n\n" + amount + " from " + t.From.MaskedName +
+				" is in your account " + masked(t.To.AccountNumber) + "."
+		case coreevents.TransferHeld:
+			m.UserID = t.From.UserID
+			m.Subject = "Your transfer of " + amount + " is being checked"
+			m.Body = "Hello " + t.From.FirstName + ",\n\nWe're checking your transfer to " + t.To.MaskedName +
+				" before it goes. Nothing has left your account yet; we'll email you when it's decided."
+		default: // rejected
+			m.UserID = t.From.UserID
+			m.Subject = "Your transfer of " + amount + " didn't go"
+			m.Body = "Hello " + t.From.FirstName + ",\n\nWe couldn't send your transfer to " + t.To.MaskedName +
+				". Nothing left your account. Questions? Visit your branch."
+		}
+	case coreevents.InterestPaid, coreevents.FeeCharged:
+		var c coreevents.Charge
+		if err := json.Unmarshal(evt.Data, &c); err != nil {
+			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
+		}
+		m.UserID = c.Account.UserID
+		ccy := c.Account.Currency
+		hello := "Hello " + c.Account.FirstName + ",\n\n"
+		switch {
+		case evt.Type == coreevents.InterestPaid:
+			m.Subject = money(c.Net, ccy) + " interest paid"
+			m.Body = hello + "Your " + c.Account.ProductName + " " + masked(c.Account.Number) + " earned " +
+				money(c.Gross, ccy) + " interest in " + c.Period + ". After " + money(c.Tax, ccy) +
+				" withholding tax, " + money(c.Net, ccy) + " is in your account."
+		case c.Unpaid:
+			m.Subject = "Your monthly fee couldn't be paid"
+			m.Body = hello + "Your " + c.Account.ProductName + " " + masked(c.Account.Number) +
+				" didn't have " + money(c.Gross, ccy) + " for its fee for " + c.Period + ". Nothing was taken."
+		default:
+			m.Subject = "Monthly fee: " + money(c.Gross, ccy)
+			m.Body = hello + "The monthly fee of " + money(c.Gross, ccy) + " for " + c.Period +
+				" was taken from your " + c.Account.ProductName + " " + masked(c.Account.Number) + "."
+		}
 	default:
 		return m, false, nil
 	}
