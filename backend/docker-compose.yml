@@ -268,6 +268,9 @@ services:
       GATEWAY_REDIS_URL: redis://redis:6379/0
       GATEWAY_AUTH_PUBLIC_KEY_FILE: /run/secrets/auth_public_key
       GATEWAY_IP_LIMIT: ${GATEWAY_IP_LIMIT:-20}
+      # Browser apps that may call the API: the staff portal (5173) and the
+      # customer app's web build (5174), comma-separated.
+      GATEWAY_CORS_ORIGINS: ${GATEWAY_CORS_ORIGINS:-http://localhost:5173,http://localhost:5174}
       # The course's self-service deposits: only for load tests and chaos.
       GATEWAY_DEV_DEPOSITS: ${GATEWAY_DEV_DEPOSITS:-false}
       GATEWAY_TLS_DIR: /run/secrets/gateway_tls

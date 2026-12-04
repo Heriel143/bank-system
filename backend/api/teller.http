@@ -86,3 +86,15 @@ Authorization: Bearer {{teller}}
 Content-Type: application/json
 
 {"counted_amount": 0}
+
+### Closed tills, last 30 days, with the count and the variance: the teller's own...
+GET {{baseUrl}}/v1/staff/tills/closed
+Authorization: Bearer {{teller}}
+
+### ...or the whole branch's, for the manager
+GET {{baseUrl}}/v1/staff/tills/closed
+Authorization: Bearer {{manager}}
+
+### Who's who: every member of staff's name, for any of them to read
+GET {{baseUrl}}/v1/staff/directory
+Authorization: Bearer {{manager}}

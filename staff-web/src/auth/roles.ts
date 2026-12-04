@@ -1,0 +1,59 @@
+import type { Role } from '../api/types'
+
+/** A page in the side menu, and who sees it. */
+export interface NavItem {
+  key: string
+  path: string
+  label: string
+  /** Everyone when empty. */
+  roles: Role[]
+}
+
+export const navItems: NavItem[] = [
+  { key: 'dashboard', path: '/', label: 'Dashboard', roles: [] },
+  { key: 'kyc', path: '/kyc', label: 'KYC queue', roles: ['kyc_officer', 'branch_manager', 'admin'] },
+  { key: 'customers', path: '/customers', label: 'Customers', roles: [] },
+  { key: 'teller', path: '/teller', label: 'Teller', roles: ['teller'] },
+  { key: 'approvals', path: '/approvals', label: 'Approvals', roles: ['branch_manager'] },
+  { key: 'vaults', path: '/vaults', label: 'Vaults', roles: ['branch_manager', 'admin'] },
+  { key: 'staff', path: '/admin/staff', label: 'Staff', roles: ['admin'] },
+  { key: 'branches', path: '/admin/branches', label: 'Branches', roles: ['admin'] },
+]
+
+/** What a role may do, as the backend checks it: the portal only hides what would be refused. */
+export const permissions = {
+  'kyc.decide': ['kyc_officer'],
+  'documents.view': ['kyc_officer', 'branch_manager', 'admin'],
+  'customer.suspend': ['branch_manager', 'admin'],
+  'account.open': ['teller', 'branch_manager'],
+  'account.change': ['branch_manager'],
+  'cash.handle': ['teller'],
+  'cash.approve': ['branch_manager'],
+  'vault.manage': ['branch_manager', 'admin'],
+  'staff.manage': ['admin'],
+  'branches.manage': ['admin'],
+} satisfies Record<string, Role[]>
+
+export type Permission = keyof typeof permissions
+
+export function hasAnyRole(mine: readonly Role[], allowed: readonly Role[]): boolean {
+  return allowed.length === 0 || allowed.some((r) => mine.includes(r))
+}
+
+export function can(mine: readonly Role[], permission: Permission): boolean {
+  return hasAnyRole(mine, permissions[permission])
+}
+
+/** navFor is the side menu for someone with these roles. */
+export function navFor(mine: readonly Role[]): NavItem[] {
+  return navItems.filter((item) => hasAnyRole(mine, item.roles))
+}
+
+export const roleLabels: Record<Role, string> = {
+  admin: 'Admin',
+  branch_manager: 'Branch manager',
+  teller: 'Teller',
+  kyc_officer: 'KYC officer',
+  loan_officer: 'Loan officer',
+  reviewer: 'Reviewer',
+}

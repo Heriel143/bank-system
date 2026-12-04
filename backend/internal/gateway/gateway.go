@@ -108,6 +108,7 @@ func New(cfg Config) http.Handler {
 	mux.Handle("POST /v1/staff/auth/logout", public(authTimeout, auth))
 	mux.Handle("POST /v1/staff/auth/password", public(authTimeout, auth))
 	mux.Handle("GET /v1/staff/auth/me", staff(authTimeout, auth))
+	mux.Handle("GET /v1/staff/directory", staff(authTimeout, auth))
 	mux.Handle("/v1/staff/users", staff(authTimeout, auth))
 	mux.Handle("/v1/staff/users/", staff(authTimeout, auth))
 

@@ -18,6 +18,17 @@ SELECT * FROM till_sessions
 WHERE teller_staff_id = $1 AND status = 'open'
 ORDER BY currency;
 
+-- name: ClosedTills :many
+-- Tills closed in the last 30 days, newest first: one teller's, one branch's,
+-- or every branch's, for the variance after the count.
+SELECT * FROM till_sessions
+WHERE status = 'closed'
+  AND closed_at > now() - interval '30 days'
+  AND (sqlc.narg(teller_staff_id)::uuid IS NULL OR teller_staff_id = sqlc.narg(teller_staff_id)::uuid)
+  AND (sqlc.narg(branch_id)::uuid IS NULL OR branch_id = sqlc.narg(branch_id)::uuid)
+ORDER BY closed_at DESC
+LIMIT 100;
+
 -- name: CloseTill :one
 UPDATE till_sessions
 SET status = 'closed', counted_amount = $2, expected_amount = $3, variance = $4, closed_at = now()
@@ -80,11 +91,14 @@ SELECT count(*) FROM cash_transactions
 WHERE till_session_id = $1 AND status IN ('pending_approval', 'posting');
 
 -- name: PendingApprovals :many
--- What waits for a manager: every branch's, or one branch's, oldest first.
-SELECT * FROM cash_transactions
-WHERE status = 'pending_approval'
-  AND (sqlc.narg(branch_id)::uuid IS NULL OR branch_id = sqlc.narg(branch_id)::uuid)
-ORDER BY seq;
+-- What waits for a manager: every branch's, or one branch's, oldest first,
+-- with the account's number for a deposit or withdrawal.
+SELECT sqlc.embed(cash_transactions), accounts.account_number
+FROM cash_transactions
+LEFT JOIN accounts ON accounts.id = cash_transactions.account_id
+WHERE cash_transactions.status = 'pending_approval'
+  AND (sqlc.narg(branch_id)::uuid IS NULL OR cash_transactions.branch_id = sqlc.narg(branch_id)::uuid)
+ORDER BY cash_transactions.seq;
 
 -- name: ListTillTransactions :many
 SELECT * FROM cash_transactions

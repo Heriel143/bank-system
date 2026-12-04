@@ -1,0 +1,30 @@
+import { Tag } from 'antd'
+import { label } from '../lib/format'
+
+const colors: Record<string, string> = {
+  active: 'green',
+  open: 'green',
+  posted: 'green',
+  approve: 'green',
+  approved: 'green',
+  kyc_submitted: 'gold',
+  pending_approval: 'gold',
+  posting: 'blue',
+  pending_kyc: 'blue',
+  'request-info': 'blue',
+  rejected: 'red',
+  reject: 'red',
+  failed: 'red',
+  suspended: 'volcano',
+  frozen: 'volcano',
+  closed: 'default',
+  disabled: 'default',
+  low: 'green',
+  medium: 'gold',
+  high: 'red',
+}
+
+export function StatusTag({ value }: { value?: string | null }) {
+  if (!value) return null
+  return <Tag color={colors[value] ?? 'default'}>{label(value)}</Tag>
+}

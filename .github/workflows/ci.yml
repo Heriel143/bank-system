@@ -21,7 +21,7 @@ concurrency:
 permissions:
   contents: read
 
-# The Go backend lives in backend/; the apps will get their own jobs.
+# The Go backend lives in backend/; each app's job sets its own directory.
 defaults:
   run:
     working-directory: backend
@@ -74,6 +74,26 @@ jobs:
           go-version-file: backend/go.mod # the version in go.mod, nothing else
           cache-dependency-path: backend/go.sum
       - run: make test-race
+
+  # The staff portal: lint, types, tests and a production build. It talks to
+  # no backend here: the tests fake the gateway.
+  staff-web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: staff-web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: staff-web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
 
   # One image per service, in parallel. Layers are cached in GitHub's cache, so
   # an unchanged go.mod skips the download. Pull requests only build; main

@@ -22,7 +22,8 @@ func cors(origins []string) httpx.Middleware {
 			}
 			if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 				if allowed {
-					h.Set("Access-Control-Allow-Methods", "GET, POST")
+					// Every method a route answers: PATCH edits staff and branches.
+					h.Set("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE")
 					h.Set("Access-Control-Allow-Headers",
 						"Authorization, Content-Type, Idempotency-Key, X-Request-ID")
 					h.Set("Access-Control-Max-Age", "600") // the browser can skip preflights for ten minutes
