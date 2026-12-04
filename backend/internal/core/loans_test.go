@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -286,6 +287,9 @@ func TestLoanPrepayment(t *testing.T) {
 	}
 }
 
+// plainDate is a due date as the API writes one: YYYY-MM-DD.
+var plainDate = regexp.MustCompile(`"due_date":"\d{4}-\d{2}-\d{2}"`)
+
 func TestLoanRoutes(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
@@ -299,7 +303,7 @@ func TestLoanRoutes(t *testing.T) {
 		t.Errorf("loan products: %d %s", w.Code, w.Body)
 	}
 	if w := a.do(t, "GET", fmt.Sprintf("/v1/loans/quote?product=%s&amount=%d&term=12", salary.ID, tzs(1_000_000)), me, "", nil); w.Code != http.StatusOK ||
-		!strings.Contains(w.Body.String(), `"instalment":9167999`) {
+		!strings.Contains(w.Body.String(), `"instalment":9167999`) || !plainDate.MatchString(w.Body.String()) {
 		t.Errorf("quote: %d %s", w.Code, w.Body)
 	}
 	if w := a.do(t, "GET", "/v1/loans/quote?amount=x", me, "", nil); w.Code != http.StatusUnprocessableEntity ||
@@ -326,6 +330,11 @@ func TestLoanRoutes(t *testing.T) {
 	step(officer, "recommend", http.StatusOK)
 	step(officer, "approve", http.StatusUnprocessableEntity) // the recommender
 	step(officer2, "approve", http.StatusOK)
+	// Staff see one application by whose it is, as in their lists.
+	if w := a.do(t, "GET", "/v1/staff/loan-applications/"+app.ID.String(), a.staffToken(t, officer), "", nil); w.Code != http.StatusOK ||
+		!strings.Contains(w.Body.String(), `"customer_number":"`+c.CustomerNumber+`"`) {
+		t.Errorf("one application, for staff: %d %s", w.Code, w.Body)
+	}
 	step(officer, "disburse", http.StatusCreated)
 
 	w = a.do(t, "GET", "/v1/loans", me, "", nil)
@@ -359,6 +368,20 @@ func TestLoanRoutes(t *testing.T) {
 	}
 	if w := repay("k-1"); w.Code != http.StatusCreated || !strings.Contains(w.Body.String(), `"prepay":1000000`) {
 		t.Errorf("repay: %d %s", w.Code, w.Body)
+	}
+	if w := a.do(t, "GET", "/v1/staff/loans/"+mine.Loans[0].ID.String(), a.staffToken(t, d.teller), "", nil); w.Code != http.StatusOK ||
+		!strings.Contains(w.Body.String(), `"customer_number":"`+c.CustomerNumber+`"`) || !plainDate.MatchString(w.Body.String()) {
+		t.Errorf("one loan, for staff: %d %s", w.Code, w.Body)
+	}
+
+	// A payment the ledger refuses says why, and so does a retry of it.
+	if _, err := a.env.svc.FreezeAccount(t.Context(), d.manager, acct.ID, "Court order"); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if w := repay("k-2"); w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "account_frozen") {
+			t.Errorf("repay from a frozen account: %d %s", w.Code, w.Body)
+		}
 	}
 
 	if w := a.do(t, "GET", "/v1/staff/loans/portfolio", a.staffToken(t, d.manager), "", nil); w.Code != http.StatusOK ||

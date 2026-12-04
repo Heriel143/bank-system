@@ -241,7 +241,8 @@ func TestLoanProvisioningAndWriteOff(t *testing.T) {
 	}
 	before := bookBalance(t, e, core.BookLiability, "loan_loss_allowance")
 	written, err := e.svc.ConfirmWriteOff(ctx, admin, loan.ID)
-	if err != nil || written.Status != core.LoanWrittenOff || written.Outstanding != 0 || written.WrittenOffAt == nil {
+	if err != nil || written.Status != core.LoanWrittenOff || written.Outstanding != 0 || written.WrittenOffAt == nil ||
+		written.Overdue != 0 || written.NextDue != nil {
 		t.Fatalf("write off: %+v, %v", written, err)
 	}
 	if moved := before - bookBalance(t, e, core.BookLiability, "loan_loss_allowance"); moved != got.Outstanding {

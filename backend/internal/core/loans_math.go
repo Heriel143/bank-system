@@ -1,6 +1,7 @@
 package core
 
 import (
+	"encoding/json"
 	"math/big"
 	"time"
 )
@@ -60,6 +61,15 @@ type ScheduledInstalment struct {
 	Interest  int64     `json:"interest"`
 	Payment   int64     `json:"payment"`
 	Balance   int64     `json:"balance"` // principal still owed after it
+}
+
+// MarshalJSON writes the due date as YYYY-MM-DD, as a loan's schedule has it.
+func (i ScheduledInstalment) MarshalJSON() ([]byte, error) {
+	type plain ScheduledInstalment
+	return json.Marshal(struct {
+		plain
+		DueDate string `json:"due_date"`
+	}{plain(i), i.DueDate.Format(time.DateOnly)})
 }
 
 // AddMonths is date plus n months, kept within the month: 31 January plus

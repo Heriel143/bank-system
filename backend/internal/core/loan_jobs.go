@@ -199,6 +199,9 @@ func (s *Service) repay(ctx context.Context, l coredb.Loan, r repayment) (coredb
 			if prior.Amount != r.amount || prior.Source != r.source {
 				return coredb.LoanPosting{}, ErrRepaymentKeyUsed
 			}
+			if prior.Status == "failed" {
+				return prior, refusal(prior.FailureReason) // as the first answer said
+			}
 			return prior, nil
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return coredb.LoanPosting{}, fmt.Errorf("get repayment: %w", err)
@@ -289,6 +292,18 @@ func (s *Service) repay(ctx context.Context, l coredb.Loan, r repayment) (coredb
 		return coredb.LoanPosting{}, err
 	}
 	return s.postLoan(ctx, lp)
+}
+
+// refusal is the error a refused posting answered with, from the code it
+// was failed with, for a retry under the same key to answer the same.
+func refusal(code string) error {
+	switch code {
+	case ErrInsufficientFunds.Code:
+		return ErrInsufficientFunds
+	case ErrLedgerFrozen.Code:
+		return ErrLedgerFrozen
+	}
+	return &apperr.RuleError{Code: code, Message: "this payment was refused: " + code}
 }
 
 // Repayment is a payment toward a loan, as the API shows it.

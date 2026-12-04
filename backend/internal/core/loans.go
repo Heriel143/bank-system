@@ -220,8 +220,8 @@ type LoanApplication struct {
 	ID                  uuid.UUID   `json:"id"`
 	Number              string      `json:"number"`
 	CustomerID          uuid.UUID   `json:"customer_id"`
-	CustomerName        string      `json:"customer_name,omitempty"`   // in staff lists
-	CustomerNumber      string      `json:"customer_number,omitempty"` // in staff lists
+	CustomerName        string      `json:"customer_name,omitempty"`   // for staff
+	CustomerNumber      string      `json:"customer_number,omitempty"` // for staff
 	Product             LoanProduct `json:"product"`
 	BranchID            uuid.UUID   `json:"branch_id"`
 	Amount              int64       `json:"amount"`
@@ -501,7 +501,21 @@ func (s *Service) LoanApplicationForStaff(ctx context.Context, staff authn.User,
 	if err != nil {
 		return LoanApplication{}, fmt.Errorf("get application: %w", err)
 	}
-	return s.application(ctx, s.q, a)
+	out, err := s.application(ctx, s.q, a)
+	if err != nil {
+		return LoanApplication{}, err
+	}
+	out.CustomerName, out.CustomerNumber, err = s.customerLabel(ctx, a.CustomerID)
+	return out, err
+}
+
+// customerLabel is the name and number staff see a customer by.
+func (s *Service) customerLabel(ctx context.Context, id uuid.UUID) (name, number string, err error) {
+	c, err := s.q.GetCustomer(ctx, id)
+	if err != nil {
+		return "", "", fmt.Errorf("get customer: %w", err)
+	}
+	return c.FirstName + " " + c.LastName, c.CustomerNumber, nil
 }
 
 // CustomerLoanApplications returns a customer's applications, for staff.
@@ -571,6 +585,10 @@ func (s *Service) review(
 		out, err = s.application(ctx, q, a)
 		return err
 	})
+	if err != nil {
+		return LoanApplication{}, err
+	}
+	out.CustomerName, out.CustomerNumber, err = s.customerLabel(ctx, out.CustomerID)
 	return out, err
 }
 
@@ -757,8 +775,8 @@ type Loan struct {
 	Number             string           `json:"number"`
 	ApplicationID      uuid.UUID        `json:"application_id"`
 	CustomerID         uuid.UUID        `json:"customer_id"`
-	CustomerName       string           `json:"customer_name,omitempty"`   // in staff lists
-	CustomerNumber     string           `json:"customer_number,omitempty"` // in staff lists
+	CustomerName       string           `json:"customer_name,omitempty"`   // for staff
+	CustomerNumber     string           `json:"customer_number,omitempty"` // for staff
 	BranchID           uuid.UUID        `json:"branch_id"`
 	Product            LoanProduct      `json:"product"`
 	Principal          int64            `json:"principal"`
@@ -850,8 +868,8 @@ func (s *Service) loanView(ctx context.Context, l coredb.Loan, detail bool) (Loa
 	for _, r := range rows {
 		i := toInstalment(r, today)
 		out.PrincipalLeft += r.Principal - r.PaidPrincipal
-		if r.InterestCharged && r.Status == "due" {
-			out.Overdue += i.Owed
+		if r.InterestCharged && r.Status == "due" && l.Status == LoanActive {
+			out.Overdue += i.Owed // a written-off loan owes the books nothing
 		}
 		if out.NextDue == nil && r.Status == "due" && l.Status == LoanActive {
 			next := i
@@ -926,7 +944,12 @@ func (s *Service) LoanForStaff(ctx context.Context, staff authn.User, id uuid.UU
 	if err != nil {
 		return Loan{}, err
 	}
-	return s.loanView(ctx, l, true)
+	out, err := s.loanView(ctx, l, true)
+	if err != nil {
+		return Loan{}, err
+	}
+	out.CustomerName, out.CustomerNumber, err = s.customerLabel(ctx, l.CustomerID)
+	return out, err
 }
 
 // LoanFilter narrows the loan book. Every field is optional.
