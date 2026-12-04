@@ -24,6 +24,7 @@ const (
 	LedgerService_GetBalances_FullMethodName   = "/wallet.v1.LedgerService/GetBalances"
 	LedgerService_ListEntries_FullMethodName   = "/wallet.v1.LedgerService/ListEntries"
 	LedgerService_SetFrozen_FullMethodName     = "/wallet.v1.LedgerService/SetFrozen"
+	LedgerService_GetStatement_FullMethodName  = "/wallet.v1.LedgerService/GetStatement"
 )
 
 // LedgerServiceClient is the client API for LedgerService service.
@@ -47,6 +48,9 @@ type LedgerServiceClient interface {
 	ListEntries(ctx context.Context, in *ListEntriesRequest, opts ...grpc.CallOption) (*ListEntriesResponse, error)
 	// SetFrozen freezes or unfreezes an account. Nothing posts to a frozen account.
 	SetFrozen(ctx context.Context, in *SetFrozenRequest, opts ...grpc.CallOption) (*SetFrozenResponse, error)
+	// GetStatement returns an account's entries in a period, oldest first, with
+	// the balance before, after each entry, and at the end.
+	GetStatement(ctx context.Context, in *GetStatementRequest, opts ...grpc.CallOption) (*GetStatementResponse, error)
 }
 
 type ledgerServiceClient struct {
@@ -107,6 +111,16 @@ func (c *ledgerServiceClient) SetFrozen(ctx context.Context, in *SetFrozenReques
 	return out, nil
 }
 
+func (c *ledgerServiceClient) GetStatement(ctx context.Context, in *GetStatementRequest, opts ...grpc.CallOption) (*GetStatementResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetStatementResponse)
+	err := c.cc.Invoke(ctx, LedgerService_GetStatement_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // LedgerServiceServer is the server API for LedgerService service.
 // All implementations must embed UnimplementedLedgerServiceServer
 // for forward compatibility.
@@ -128,6 +142,9 @@ type LedgerServiceServer interface {
 	ListEntries(context.Context, *ListEntriesRequest) (*ListEntriesResponse, error)
 	// SetFrozen freezes or unfreezes an account. Nothing posts to a frozen account.
 	SetFrozen(context.Context, *SetFrozenRequest) (*SetFrozenResponse, error)
+	// GetStatement returns an account's entries in a period, oldest first, with
+	// the balance before, after each entry, and at the end.
+	GetStatement(context.Context, *GetStatementRequest) (*GetStatementResponse, error)
 	mustEmbedUnimplementedLedgerServiceServer()
 }
 
@@ -152,6 +169,9 @@ func (UnimplementedLedgerServiceServer) ListEntries(context.Context, *ListEntrie
 }
 func (UnimplementedLedgerServiceServer) SetFrozen(context.Context, *SetFrozenRequest) (*SetFrozenResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetFrozen not implemented")
+}
+func (UnimplementedLedgerServiceServer) GetStatement(context.Context, *GetStatementRequest) (*GetStatementResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetStatement not implemented")
 }
 func (UnimplementedLedgerServiceServer) mustEmbedUnimplementedLedgerServiceServer() {}
 func (UnimplementedLedgerServiceServer) testEmbeddedByValue()                       {}
@@ -264,6 +284,24 @@ func _LedgerService_SetFrozen_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _LedgerService_GetStatement_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetStatementRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServiceServer).GetStatement(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LedgerService_GetStatement_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServiceServer).GetStatement(ctx, req.(*GetStatementRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // LedgerService_ServiceDesc is the grpc.ServiceDesc for LedgerService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -290,6 +328,10 @@ var LedgerService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetFrozen",
 			Handler:    _LedgerService_SetFrozen_Handler,
+		},
+		{
+			MethodName: "GetStatement",
+			Handler:    _LedgerService_GetStatement_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

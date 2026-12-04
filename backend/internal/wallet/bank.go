@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"time"
 
 	"github.com/Heriel143/bank-system/backend/internal/platform/apperr"
 	"github.com/Heriel143/bank-system/backend/internal/wallet/walletdb"
@@ -26,6 +27,10 @@ import (
 const (
 	BankCustomer = "customer" // a customer's money: a liability, so credits raise it
 	BankCash     = "cash"     // cash in a vault or till, or a cash difference: debits raise it
+	// The bank's own books, for what it earns, spends and owes.
+	BankIncome    = "income"    // fees: credits raise it
+	BankExpense   = "expense"   // interest the bank pays: debits raise it
+	BankLiability = "liability" // tax withheld, owed to the state: credits raise it
 )
 
 // Errors the ledger API's callers see.
@@ -34,8 +39,9 @@ var (
 	ErrKeyReused  = fmt.Errorf("%w: this idempotency key was used for a different transaction", apperr.ErrConflict)
 )
 
-// BankAccount opens an account for core: kind is BankCustomer, with an owner,
-// or BankCash, with a name unique in its currency.
+// BankAccount opens an account for core: kind is BankCustomer, with an
+// owner, or one of the bank's own (cash, income, expense, liability), with a
+// name unique in its currency.
 func (s *Store) BankAccount(ctx context.Context, kind string, owner *uuid.UUID, name, currency string) (Account, error) {
 	var v apperr.ValidationError
 	params := walletdb.CreateBankAccountParams{Name: name, Currency: currency, OwnerID: owner}
@@ -45,10 +51,12 @@ func (s *Store) BankAccount(ctx context.Context, kind string, owner *uuid.UUID, 
 		if owner == nil || *owner == uuid.Nil {
 			v.Add("owner_id", "is required for a customer account")
 		}
-	case BankCash:
+	case BankCash, BankExpense:
 		params.Kind, params.NormalBalance, params.OwnerID = KindSystem, Debit, nil
+	case BankIncome, BankLiability:
+		params.Kind, params.NormalBalance, params.OwnerID = KindSystem, Credit, nil
 	default:
-		v.Add("type", "must be customer or cash")
+		v.Add("type", "must be customer, cash, income, expense or liability")
 	}
 	if !currencyCode.MatchString(currency) {
 		v.Add("currency", "must be a three-letter ISO 4217 code, like TZS")
@@ -67,13 +75,14 @@ func (s *Store) BankAccount(ctx context.Context, kind string, owner *uuid.UUID, 
 		return Account{}, err
 	}
 	acc, err := s.q.CreateBankAccount(ctx, params)
-	if isUniqueViolation(err) && kind == BankCash {
-		// Opened before, by a call whose answer got lost: the same account.
+	if isUniqueViolation(err) && kind != BankCustomer {
+		// Opened before, by a call whose answer got lost: the same account,
+		// as long as it's the bank's, on the same side.
 		existing, err := s.SystemAccount(ctx, name, currency)
-		if err == nil && existing.BankAccount {
+		if err == nil && existing.BankAccount && existing.NormalBalance == params.NormalBalance {
 			return existing, nil
 		}
-		return Account{}, ErrAccountExists // a system account of the wallet's own
+		return Account{}, ErrAccountExists // a system account of the wallet's own, or another kind
 	}
 	if isUniqueViolation(err) {
 		return Account{}, ErrAccountExists
@@ -298,4 +307,13 @@ func (s *Store) Activity(ctx context.Context, id uuid.UUID, before int64, limit 
 		return nil, fmt.Errorf("list activity %s: %w", id, err)
 	}
 	return rows, nil
+}
+
+// BalanceAt is an account's balance at a moment: from its entries before it.
+func (s *Store) BalanceAt(ctx context.Context, id uuid.UUID, at time.Time) (int64, error) {
+	b, err := s.q.BalanceBefore(ctx, walletdb.BalanceBeforeParams{AccountID: id, Before: at})
+	if err != nil {
+		return 0, fmt.Errorf("balance of %s at %s: %w", id, at, err)
+	}
+	return b, nil
 }

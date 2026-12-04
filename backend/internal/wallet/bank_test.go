@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net"
 	"testing"
+	"time"
 
 	walletv1 "github.com/Heriel143/bank-system/backend/gen/wallet/v1"
 	"github.com/Heriel143/bank-system/backend/internal/platform/grpcx"
@@ -16,6 +17,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // tzs is an amount in shillings, in minor units.
@@ -284,5 +286,84 @@ func TestLedgerGRPC(t *testing.T) {
 	}
 	if _, err := ledger.SetFrozen(t.Context(), &walletv1.SetFrozenRequest{AccountId: uuid.NewString(), Frozen: true}); status.Code(err) != codes.NotFound {
 		t.Errorf("freeze no such account: %v, want NotFound", err)
+	}
+}
+
+// The bank's own books: income and liabilities rise with credits, expenses
+// with debits; balances can be read at a past moment; and a statement's
+// opening balance plus its lines is its closing balance.
+func TestBankBooksAndStatements(t *testing.T) {
+	t.Parallel()
+	b := newBank(t, tzs(100_000))
+	s := b.s
+	open := func(kind string) uuid.UUID {
+		t.Helper()
+		acc, err := s.BankAccount(t.Context(), kind, nil, kind+":"+uuid.NewString(), "TZS")
+		if err != nil {
+			t.Fatalf("open %s: %v", kind, err)
+		}
+		return acc.ID
+	}
+	fees, interest, tax := open(wallet.BankIncome), open(wallet.BankExpense), open(wallet.BankLiability)
+
+	b.post(t, uuid.NewString(), b.vault, b.customer, tzs(50_000)) // a deposit
+	// The moment between the deposit and the interest, by Postgres's clock:
+	// entries are stamped by it, and Docker's clock may differ from ours.
+	var before time.Time
+	if err := newPool(t).QueryRow(t.Context(), "SELECT clock_timestamp()").Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	// Interest: the bank pays TSh 100, keeps TSh 10 of it as tax.
+	_, _, err := s.PostKeyed(t.Context(), uuid.NewString(), wallet.NewTransaction{
+		Description: "Interest for November",
+		Postings: []wallet.Posting{
+			{AccountID: interest, Direction: wallet.Debit, Amount: tzs(100), Currency: "TZS"},
+			{AccountID: b.customer, Direction: wallet.Credit, Amount: tzs(90), Currency: "TZS"},
+			{AccountID: tax, Direction: wallet.Credit, Amount: tzs(10), Currency: "TZS"},
+		},
+	}, nil)
+	if err != nil {
+		t.Fatalf("interest: %v", err)
+	}
+	b.post(t, uuid.NewString(), b.customer, fees, tzs(2_000), b.customer) // a fee
+	for name, want := range map[uuid.UUID]int64{interest: tzs(100), tax: tzs(10), fees: tzs(2_000), b.customer: tzs(48_090)} {
+		if got := balance(t, s, name); got != want {
+			t.Errorf("balance of %s = %d, want %d", name, got, want)
+		}
+	}
+	if got, err := s.BalanceAt(t.Context(), b.customer, before); err != nil || got != tzs(50_000) {
+		t.Errorf("balance before interest: %d, %v; want %d", got, err, tzs(50_000))
+	}
+	// A name taken by a cash account can't be opened again as income: another side.
+	name := "x:" + uuid.NewString()
+	if _, err := s.BankAccount(t.Context(), wallet.BankCash, nil, name, "TZS"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.BankAccount(t.Context(), wallet.BankIncome, nil, name, "TZS"); !errors.Is(err, wallet.ErrAccountExists) {
+		t.Errorf("cash account's name as income: err = %v, want ErrAccountExists", err)
+	}
+
+	srv := wallet.NewLedgerServer(s)
+	st, err := srv.GetStatement(t.Context(), &walletv1.GetStatementRequest{
+		AccountId: b.customer.String(),
+		From:      timestamppb.New(before),
+		To:        timestamppb.New(time.Now().Add(time.Minute)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := st.GetOpeningMinor()
+	for _, e := range st.GetEntries() {
+		sum += e.GetAmountMinor()
+	}
+	if st.GetOpeningMinor() != tzs(50_000) || len(st.GetEntries()) != 2 || sum != st.GetClosingMinor() ||
+		st.GetClosingMinor() != tzs(48_090) || st.GetEntries()[0].GetDescription() != "Interest for November" {
+		t.Errorf("statement: %v", st)
+	}
+	asOf, err := srv.GetBalances(t.Context(), &walletv1.GetBalancesRequest{
+		AccountIds: []string{b.customer.String()}, AsOf: timestamppb.New(before),
+	})
+	if err != nil || asOf.GetBalances()[0].GetBalance().GetAmountMinor() != tzs(50_000) {
+		t.Errorf("balances as of: %v, %v", asOf, err)
 	}
 }

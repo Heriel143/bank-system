@@ -27,13 +27,21 @@ func NewLedgerServer(store *Store) *LedgerServer {
 	return &LedgerServer{store: store}
 }
 
-func ledgerAccountPB(acc Account) *walletv1.LedgerAccount {
+// ledgerAccountPB describes acc. The bank's own accounts are told apart by
+// their side, so a debit-side one is cash or expense, reported as typ when
+// the caller knows which.
+func ledgerAccountPB(acc Account, typ ...walletv1.AccountType) *walletv1.LedgerAccount {
 	a := &walletv1.LedgerAccount{
 		Id: acc.ID.String(), Name: acc.Name, Currency: acc.Currency, Frozen: acc.Frozen,
 		Type: walletv1.AccountType_ACCOUNT_TYPE_CASH,
 	}
-	if acc.Kind == KindWallet {
+	switch {
+	case acc.Kind == KindWallet:
 		a.Type = walletv1.AccountType_ACCOUNT_TYPE_CUSTOMER
+	case len(typ) == 1:
+		a.Type = typ[0]
+	case acc.NormalBalance == Credit:
+		a.Type = walletv1.AccountType_ACCOUNT_TYPE_LIABILITY
 	}
 	if acc.OwnerID != nil {
 		a.OwnerId = acc.OwnerID.String()
@@ -64,12 +72,18 @@ func (s *LedgerServer) CreateAccount(
 		owner = &id
 	case walletv1.AccountType_ACCOUNT_TYPE_CASH:
 		kind = BankCash
+	case walletv1.AccountType_ACCOUNT_TYPE_INCOME:
+		kind = BankIncome
+	case walletv1.AccountType_ACCOUNT_TYPE_EXPENSE:
+		kind = BankExpense
+	case walletv1.AccountType_ACCOUNT_TYPE_LIABILITY:
+		kind = BankLiability
 	}
 	acc, err := s.store.BankAccount(ctx, kind, owner, req.GetName(), req.GetCurrency())
 	if err != nil {
 		return nil, err
 	}
-	return &walletv1.CreateAccountResponse{Account: ledgerAccountPB(acc)}, nil
+	return &walletv1.CreateAccountResponse{Account: ledgerAccountPB(acc, req.GetType())}, nil
 }
 
 // Post records a balanced transaction, once per key.
@@ -148,12 +162,26 @@ func (s *LedgerServer) GetBalances(
 		if err != nil {
 			return nil, err
 		}
-		b, err := s.store.Balance(ctx, id)
-		if err != nil {
-			return nil, err
+		var balance int64
+		var currency string
+		if req.GetAsOf() != nil {
+			acc, err := s.store.Account(ctx, id)
+			if err != nil {
+				return nil, err
+			}
+			if balance, err = s.store.BalanceAt(ctx, id, req.GetAsOf().AsTime()); err != nil {
+				return nil, err
+			}
+			currency = acc.Currency
+		} else {
+			b, err := s.store.Balance(ctx, id)
+			if err != nil {
+				return nil, err
+			}
+			balance, currency = b.Balance, b.Currency
 		}
 		resp.Balances = append(resp.Balances, &walletv1.AccountBalance{
-			AccountId: raw, Balance: &walletv1.Money{AmountMinor: b.Balance, Currency: b.Currency},
+			AccountId: raw, Balance: &walletv1.Money{AmountMinor: balance, Currency: currency},
 		})
 	}
 	return resp, nil
@@ -214,4 +242,49 @@ func (s *LedgerServer) SetFrozen(
 		return nil, err
 	}
 	return &walletv1.SetFrozenResponse{Account: ledgerAccountPB(acc)}, nil
+}
+
+// MaxStatementLines is the most lines one statement holds.
+const MaxStatementLines = 5000
+
+// GetStatement returns an account's entries in a period, with balances.
+func (s *LedgerServer) GetStatement(
+	ctx context.Context, req *walletv1.GetStatementRequest,
+) (*walletv1.GetStatementResponse, error) {
+	id, err := parseID("account_id", req.GetAccountId())
+	if err != nil {
+		return nil, err
+	}
+	from, to := req.GetFrom().AsTime(), req.GetTo().AsTime()
+	if req.GetFrom() == nil || req.GetTo() == nil || !to.After(from) {
+		var v apperr.ValidationError
+		v.Add("to", "a statement needs from and to, with to after from")
+		return nil, v.Err()
+	}
+	acc, err := s.store.Account(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	opening, err := s.store.BalanceAt(ctx, id, from)
+	if err != nil {
+		return nil, err
+	}
+	resp := &walletv1.GetStatementResponse{
+		AccountId: acc.ID.String(), Currency: acc.Currency, OpeningMinor: opening, ClosingMinor: opening,
+	}
+	for line, err := range s.store.Statement(ctx, acc, from, to) {
+		if err != nil {
+			return nil, err
+		}
+		if len(resp.Entries) == MaxStatementLines {
+			resp.Truncated = true
+			break
+		}
+		resp.Entries = append(resp.Entries, &walletv1.StatementEntry{
+			TransactionId: line.TransactionID.String(), Description: line.Description,
+			AmountMinor: line.Amount, BalanceMinor: line.Balance, CreateTime: timestamppb.New(line.PostedAt),
+		})
+		resp.ClosingMinor = line.Balance
+	}
+	return resp, nil
 }

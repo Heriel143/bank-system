@@ -22,6 +22,9 @@ service LedgerService {
   rpc ListEntries(ListEntriesRequest) returns (ListEntriesResponse);
   // SetFrozen freezes or unfreezes an account. Nothing posts to a frozen account.
   rpc SetFrozen(SetFrozenRequest) returns (SetFrozenResponse);
+  // GetStatement returns an account's entries in a period, oldest first, with
+  // the balance before, after each entry, and at the end.
+  rpc GetStatement(GetStatementRequest) returns (GetStatementResponse);
 }
 
 // AccountType is what a ledger account holds.
@@ -32,6 +35,12 @@ enum AccountType {
   // Cash the bank holds, in a vault or a till, or a cash difference: an asset,
   // so debits raise it.
   ACCOUNT_TYPE_CASH = 2;
+  // What the bank earns, like fees: credits raise it.
+  ACCOUNT_TYPE_INCOME = 3;
+  // What the bank spends, like interest it pays: debits raise it.
+  ACCOUNT_TYPE_EXPENSE = 4;
+  // What the bank owes others, like tax it withheld: credits raise it.
+  ACCOUNT_TYPE_LIABILITY = 5;
 }
 
 // Direction is the side of an entry.
@@ -56,8 +65,8 @@ message CreateAccountRequest {
   AccountType type = 1;
   // Required for a customer account; empty for cash.
   string owner_id = 2;
-  // Unique among cash accounts in a currency, like vault:<branch>. Opening
-  // a cash account whose name exists returns it, so a retry is safe.
+  // Unique among the bank's own accounts in a currency, like vault:<branch>
+  // or fee_income. Opening one whose name exists returns it, so a retry is safe.
   string name = 3;
   string currency = 4;
 }
@@ -114,6 +123,8 @@ message PostResponse {
 
 message GetBalancesRequest {
   repeated string account_ids = 1;
+  // The balances at this moment, from the entries before it; empty for now.
+  google.protobuf.Timestamp as_of = 2;
 }
 
 // AccountBalance is one account's balance.
@@ -146,4 +157,32 @@ message SetFrozenRequest {
 
 message SetFrozenResponse {
   LedgerAccount account = 1;
+}
+
+message GetStatementRequest {
+  string account_id = 1;
+  // From this moment, inclusive, to that one, exclusive.
+  google.protobuf.Timestamp from = 2;
+  google.protobuf.Timestamp to = 3;
+}
+
+// StatementEntry is one line of a statement.
+message StatementEntry {
+  string transaction_id = 1;
+  string description = 2;
+  // Money in is positive, money out negative, as the account's owner sees it.
+  int64 amount_minor = 3;
+  // The balance after this entry.
+  int64 balance_minor = 4;
+  google.protobuf.Timestamp create_time = 5;
+}
+
+message GetStatementResponse {
+  string account_id = 1;
+  string currency = 2;
+  int64 opening_minor = 3;
+  int64 closing_minor = 4;
+  repeated StatementEntry entries = 5;
+  // True when the period has more entries than one statement holds.
+  bool truncated = 6;
 }

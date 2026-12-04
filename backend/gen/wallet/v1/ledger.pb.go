@@ -32,6 +32,12 @@ const (
 	// Cash the bank holds, in a vault or a till, or a cash difference: an asset,
 	// so debits raise it.
 	AccountType_ACCOUNT_TYPE_CASH AccountType = 2
+	// What the bank earns, like fees: credits raise it.
+	AccountType_ACCOUNT_TYPE_INCOME AccountType = 3
+	// What the bank spends, like interest it pays: debits raise it.
+	AccountType_ACCOUNT_TYPE_EXPENSE AccountType = 4
+	// What the bank owes others, like tax it withheld: credits raise it.
+	AccountType_ACCOUNT_TYPE_LIABILITY AccountType = 5
 )
 
 // Enum value maps for AccountType.
@@ -40,11 +46,17 @@ var (
 		0: "ACCOUNT_TYPE_UNSPECIFIED",
 		1: "ACCOUNT_TYPE_CUSTOMER",
 		2: "ACCOUNT_TYPE_CASH",
+		3: "ACCOUNT_TYPE_INCOME",
+		4: "ACCOUNT_TYPE_EXPENSE",
+		5: "ACCOUNT_TYPE_LIABILITY",
 	}
 	AccountType_value = map[string]int32{
 		"ACCOUNT_TYPE_UNSPECIFIED": 0,
 		"ACCOUNT_TYPE_CUSTOMER":    1,
 		"ACCOUNT_TYPE_CASH":        2,
+		"ACCOUNT_TYPE_INCOME":      3,
+		"ACCOUNT_TYPE_EXPENSE":     4,
+		"ACCOUNT_TYPE_LIABILITY":   5,
 	}
 )
 
@@ -216,8 +228,8 @@ type CreateAccountRequest struct {
 	Type  AccountType            `protobuf:"varint,1,opt,name=type,proto3,enum=wallet.v1.AccountType" json:"type,omitempty"`
 	// Required for a customer account; empty for cash.
 	OwnerId string `protobuf:"bytes,2,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
-	// Unique among cash accounts in a currency, like vault:<branch>. Opening
-	// a cash account whose name exists returns it, so a retry is safe.
+	// Unique among the bank's own accounts in a currency, like vault:<branch>
+	// or fee_income. Opening one whose name exists returns it, so a retry is safe.
 	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	Currency      string `protobuf:"bytes,4,opt,name=currency,proto3" json:"currency,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -685,8 +697,10 @@ func (x *PostResponse) GetCreateTime() *timestamppb.Timestamp {
 }
 
 type GetBalancesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AccountIds    []string               `protobuf:"bytes,1,rep,name=account_ids,json=accountIds,proto3" json:"account_ids,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	AccountIds []string               `protobuf:"bytes,1,rep,name=account_ids,json=accountIds,proto3" json:"account_ids,omitempty"`
+	// The balances at this moment, from the entries before it; empty for now.
+	AsOf          *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=as_of,json=asOf,proto3" json:"as_of,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -724,6 +738,13 @@ func (*GetBalancesRequest) Descriptor() ([]byte, []int) {
 func (x *GetBalancesRequest) GetAccountIds() []string {
 	if x != nil {
 		return x.AccountIds
+	}
+	return nil
+}
+
+func (x *GetBalancesRequest) GetAsOf() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AsOf
 	}
 	return nil
 }
@@ -1035,6 +1056,231 @@ func (x *SetFrozenResponse) GetAccount() *LedgerAccount {
 	return nil
 }
 
+type GetStatementRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// From this moment, inclusive, to that one, exclusive.
+	From          *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
+	To            *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetStatementRequest) Reset() {
+	*x = GetStatementRequest{}
+	mi := &file_wallet_v1_ledger_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetStatementRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetStatementRequest) ProtoMessage() {}
+
+func (x *GetStatementRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_wallet_v1_ledger_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetStatementRequest.ProtoReflect.Descriptor instead.
+func (*GetStatementRequest) Descriptor() ([]byte, []int) {
+	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *GetStatementRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *GetStatementRequest) GetFrom() *timestamppb.Timestamp {
+	if x != nil {
+		return x.From
+	}
+	return nil
+}
+
+func (x *GetStatementRequest) GetTo() *timestamppb.Timestamp {
+	if x != nil {
+		return x.To
+	}
+	return nil
+}
+
+// StatementEntry is one line of a statement.
+type StatementEntry struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TransactionId string                 `protobuf:"bytes,1,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
+	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	// Money in is positive, money out negative, as the account's owner sees it.
+	AmountMinor int64 `protobuf:"varint,3,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	// The balance after this entry.
+	BalanceMinor  int64                  `protobuf:"varint,4,opt,name=balance_minor,json=balanceMinor,proto3" json:"balance_minor,omitempty"`
+	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StatementEntry) Reset() {
+	*x = StatementEntry{}
+	mi := &file_wallet_v1_ledger_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StatementEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StatementEntry) ProtoMessage() {}
+
+func (x *StatementEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_wallet_v1_ledger_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StatementEntry.ProtoReflect.Descriptor instead.
+func (*StatementEntry) Descriptor() ([]byte, []int) {
+	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *StatementEntry) GetTransactionId() string {
+	if x != nil {
+		return x.TransactionId
+	}
+	return ""
+}
+
+func (x *StatementEntry) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *StatementEntry) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *StatementEntry) GetBalanceMinor() int64 {
+	if x != nil {
+		return x.BalanceMinor
+	}
+	return 0
+}
+
+func (x *StatementEntry) GetCreateTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreateTime
+	}
+	return nil
+}
+
+type GetStatementResponse struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	AccountId    string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Currency     string                 `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
+	OpeningMinor int64                  `protobuf:"varint,3,opt,name=opening_minor,json=openingMinor,proto3" json:"opening_minor,omitempty"`
+	ClosingMinor int64                  `protobuf:"varint,4,opt,name=closing_minor,json=closingMinor,proto3" json:"closing_minor,omitempty"`
+	Entries      []*StatementEntry      `protobuf:"bytes,5,rep,name=entries,proto3" json:"entries,omitempty"`
+	// True when the period has more entries than one statement holds.
+	Truncated     bool `protobuf:"varint,6,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetStatementResponse) Reset() {
+	*x = GetStatementResponse{}
+	mi := &file_wallet_v1_ledger_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetStatementResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetStatementResponse) ProtoMessage() {}
+
+func (x *GetStatementResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_wallet_v1_ledger_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetStatementResponse.ProtoReflect.Descriptor instead.
+func (*GetStatementResponse) Descriptor() ([]byte, []int) {
+	return file_wallet_v1_ledger_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetStatementResponse) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *GetStatementResponse) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *GetStatementResponse) GetOpeningMinor() int64 {
+	if x != nil {
+		return x.OpeningMinor
+	}
+	return 0
+}
+
+func (x *GetStatementResponse) GetClosingMinor() int64 {
+	if x != nil {
+		return x.ClosingMinor
+	}
+	return 0
+}
+
+func (x *GetStatementResponse) GetEntries() []*StatementEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+func (x *GetStatementResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
 var File_wallet_v1_ledger_proto protoreflect.FileDescriptor
 
 const file_wallet_v1_ledger_proto_rawDesc = "" +
@@ -1084,10 +1330,11 @@ const file_wallet_v1_ledger_proto_rawDesc = "" +
 	"\aentries\x18\x02 \x03(\v2\x16.wallet.v1.LedgerEntryR\aentries\x12\x1a\n" +
 	"\breplayed\x18\x03 \x01(\bR\breplayed\x12;\n" +
 	"\vcreate_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"createTime\"5\n" +
+	"createTime\"f\n" +
 	"\x12GetBalancesRequest\x12\x1f\n" +
 	"\vaccount_ids\x18\x01 \x03(\tR\n" +
-	"accountIds\"[\n" +
+	"accountIds\x12/\n" +
+	"\x05as_of\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04asOf\"[\n" +
 	"\x0eAccountBalance\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12*\n" +
@@ -1108,21 +1355,45 @@ const file_wallet_v1_ledger_proto_rawDesc = "" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x16\n" +
 	"\x06frozen\x18\x02 \x01(\bR\x06frozen\"G\n" +
 	"\x11SetFrozenResponse\x122\n" +
-	"\aaccount\x18\x01 \x01(\v2\x18.wallet.v1.LedgerAccountR\aaccount*]\n" +
+	"\aaccount\x18\x01 \x01(\v2\x18.wallet.v1.LedgerAccountR\aaccount\"\x90\x01\n" +
+	"\x13GetStatementRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12.\n" +
+	"\x04from\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04from\x12*\n" +
+	"\x02to\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02to\"\xde\x01\n" +
+	"\x0eStatementEntry\x12%\n" +
+	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12!\n" +
+	"\famount_minor\x18\x03 \x01(\x03R\vamountMinor\x12#\n" +
+	"\rbalance_minor\x18\x04 \x01(\x03R\fbalanceMinor\x12;\n" +
+	"\vcreate_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"createTime\"\xee\x01\n" +
+	"\x14GetStatementResponse\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x1a\n" +
+	"\bcurrency\x18\x02 \x01(\tR\bcurrency\x12#\n" +
+	"\ropening_minor\x18\x03 \x01(\x03R\fopeningMinor\x12#\n" +
+	"\rclosing_minor\x18\x04 \x01(\x03R\fclosingMinor\x123\n" +
+	"\aentries\x18\x05 \x03(\v2\x19.wallet.v1.StatementEntryR\aentries\x12\x1c\n" +
+	"\ttruncated\x18\x06 \x01(\bR\ttruncated*\xac\x01\n" +
 	"\vAccountType\x12\x1c\n" +
 	"\x18ACCOUNT_TYPE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ACCOUNT_TYPE_CUSTOMER\x10\x01\x12\x15\n" +
-	"\x11ACCOUNT_TYPE_CASH\x10\x02*Q\n" +
+	"\x11ACCOUNT_TYPE_CASH\x10\x02\x12\x17\n" +
+	"\x13ACCOUNT_TYPE_INCOME\x10\x03\x12\x18\n" +
+	"\x14ACCOUNT_TYPE_EXPENSE\x10\x04\x12\x1a\n" +
+	"\x16ACCOUNT_TYPE_LIABILITY\x10\x05*Q\n" +
 	"\tDirection\x12\x19\n" +
 	"\x15DIRECTION_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fDIRECTION_DEBIT\x10\x01\x12\x14\n" +
-	"\x10DIRECTION_CREDIT\x10\x022\x80\x03\n" +
+	"\x10DIRECTION_CREDIT\x10\x022\xd1\x03\n" +
 	"\rLedgerService\x12R\n" +
 	"\rCreateAccount\x12\x1f.wallet.v1.CreateAccountRequest\x1a .wallet.v1.CreateAccountResponse\x127\n" +
 	"\x04Post\x12\x16.wallet.v1.PostRequest\x1a\x17.wallet.v1.PostResponse\x12L\n" +
 	"\vGetBalances\x12\x1d.wallet.v1.GetBalancesRequest\x1a\x1e.wallet.v1.GetBalancesResponse\x12L\n" +
 	"\vListEntries\x12\x1d.wallet.v1.ListEntriesRequest\x1a\x1e.wallet.v1.ListEntriesResponse\x12F\n" +
-	"\tSetFrozen\x12\x1b.wallet.v1.SetFrozenRequest\x1a\x1c.wallet.v1.SetFrozenResponseB\xa2\x01\n" +
+	"\tSetFrozen\x12\x1b.wallet.v1.SetFrozenRequest\x1a\x1c.wallet.v1.SetFrozenResponse\x12O\n" +
+	"\fGetStatement\x12\x1e.wallet.v1.GetStatementRequest\x1a\x1f.wallet.v1.GetStatementResponseB\xa2\x01\n" +
 	"\rcom.wallet.v1B\vLedgerProtoP\x01Z?github.com/Heriel143/bank-system/backend/gen/wallet/v1;walletv1\xa2\x02\x03WXX\xaa\x02\tWallet.V1\xca\x02\tWallet\\V1\xe2\x02\x15Wallet\\V1\\GPBMetadata\xea\x02\n" +
 	"Wallet::V1b\x06proto3"
 
@@ -1139,7 +1410,7 @@ func file_wallet_v1_ledger_proto_rawDescGZIP() []byte {
 }
 
 var file_wallet_v1_ledger_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_wallet_v1_ledger_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_wallet_v1_ledger_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_wallet_v1_ledger_proto_goTypes = []any{
 	(AccountType)(0),              // 0: wallet.v1.AccountType
 	(Direction)(0),                // 1: wallet.v1.Direction
@@ -1158,41 +1429,51 @@ var file_wallet_v1_ledger_proto_goTypes = []any{
 	(*ListEntriesResponse)(nil),   // 14: wallet.v1.ListEntriesResponse
 	(*SetFrozenRequest)(nil),      // 15: wallet.v1.SetFrozenRequest
 	(*SetFrozenResponse)(nil),     // 16: wallet.v1.SetFrozenResponse
-	(*Money)(nil),                 // 17: wallet.v1.Money
-	(*timestamppb.Timestamp)(nil), // 18: google.protobuf.Timestamp
+	(*GetStatementRequest)(nil),   // 17: wallet.v1.GetStatementRequest
+	(*StatementEntry)(nil),        // 18: wallet.v1.StatementEntry
+	(*GetStatementResponse)(nil),  // 19: wallet.v1.GetStatementResponse
+	(*Money)(nil),                 // 20: wallet.v1.Money
+	(*timestamppb.Timestamp)(nil), // 21: google.protobuf.Timestamp
 }
 var file_wallet_v1_ledger_proto_depIdxs = []int32{
 	0,  // 0: wallet.v1.LedgerAccount.type:type_name -> wallet.v1.AccountType
 	0,  // 1: wallet.v1.CreateAccountRequest.type:type_name -> wallet.v1.AccountType
 	2,  // 2: wallet.v1.CreateAccountResponse.account:type_name -> wallet.v1.LedgerAccount
 	1,  // 3: wallet.v1.Posting.direction:type_name -> wallet.v1.Direction
-	17, // 4: wallet.v1.Posting.amount:type_name -> wallet.v1.Money
+	20, // 4: wallet.v1.Posting.amount:type_name -> wallet.v1.Money
 	5,  // 5: wallet.v1.PostRequest.postings:type_name -> wallet.v1.Posting
 	7,  // 6: wallet.v1.PostRequest.floors:type_name -> wallet.v1.BalanceFloor
 	1,  // 7: wallet.v1.LedgerEntry.direction:type_name -> wallet.v1.Direction
-	17, // 8: wallet.v1.LedgerEntry.amount:type_name -> wallet.v1.Money
-	18, // 9: wallet.v1.LedgerEntry.create_time:type_name -> google.protobuf.Timestamp
+	20, // 8: wallet.v1.LedgerEntry.amount:type_name -> wallet.v1.Money
+	21, // 9: wallet.v1.LedgerEntry.create_time:type_name -> google.protobuf.Timestamp
 	8,  // 10: wallet.v1.PostResponse.entries:type_name -> wallet.v1.LedgerEntry
-	18, // 11: wallet.v1.PostResponse.create_time:type_name -> google.protobuf.Timestamp
-	17, // 12: wallet.v1.AccountBalance.balance:type_name -> wallet.v1.Money
-	11, // 13: wallet.v1.GetBalancesResponse.balances:type_name -> wallet.v1.AccountBalance
-	8,  // 14: wallet.v1.ListEntriesResponse.entries:type_name -> wallet.v1.LedgerEntry
-	2,  // 15: wallet.v1.SetFrozenResponse.account:type_name -> wallet.v1.LedgerAccount
-	3,  // 16: wallet.v1.LedgerService.CreateAccount:input_type -> wallet.v1.CreateAccountRequest
-	6,  // 17: wallet.v1.LedgerService.Post:input_type -> wallet.v1.PostRequest
-	10, // 18: wallet.v1.LedgerService.GetBalances:input_type -> wallet.v1.GetBalancesRequest
-	13, // 19: wallet.v1.LedgerService.ListEntries:input_type -> wallet.v1.ListEntriesRequest
-	15, // 20: wallet.v1.LedgerService.SetFrozen:input_type -> wallet.v1.SetFrozenRequest
-	4,  // 21: wallet.v1.LedgerService.CreateAccount:output_type -> wallet.v1.CreateAccountResponse
-	9,  // 22: wallet.v1.LedgerService.Post:output_type -> wallet.v1.PostResponse
-	12, // 23: wallet.v1.LedgerService.GetBalances:output_type -> wallet.v1.GetBalancesResponse
-	14, // 24: wallet.v1.LedgerService.ListEntries:output_type -> wallet.v1.ListEntriesResponse
-	16, // 25: wallet.v1.LedgerService.SetFrozen:output_type -> wallet.v1.SetFrozenResponse
-	21, // [21:26] is the sub-list for method output_type
-	16, // [16:21] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	21, // 11: wallet.v1.PostResponse.create_time:type_name -> google.protobuf.Timestamp
+	21, // 12: wallet.v1.GetBalancesRequest.as_of:type_name -> google.protobuf.Timestamp
+	20, // 13: wallet.v1.AccountBalance.balance:type_name -> wallet.v1.Money
+	11, // 14: wallet.v1.GetBalancesResponse.balances:type_name -> wallet.v1.AccountBalance
+	8,  // 15: wallet.v1.ListEntriesResponse.entries:type_name -> wallet.v1.LedgerEntry
+	2,  // 16: wallet.v1.SetFrozenResponse.account:type_name -> wallet.v1.LedgerAccount
+	21, // 17: wallet.v1.GetStatementRequest.from:type_name -> google.protobuf.Timestamp
+	21, // 18: wallet.v1.GetStatementRequest.to:type_name -> google.protobuf.Timestamp
+	21, // 19: wallet.v1.StatementEntry.create_time:type_name -> google.protobuf.Timestamp
+	18, // 20: wallet.v1.GetStatementResponse.entries:type_name -> wallet.v1.StatementEntry
+	3,  // 21: wallet.v1.LedgerService.CreateAccount:input_type -> wallet.v1.CreateAccountRequest
+	6,  // 22: wallet.v1.LedgerService.Post:input_type -> wallet.v1.PostRequest
+	10, // 23: wallet.v1.LedgerService.GetBalances:input_type -> wallet.v1.GetBalancesRequest
+	13, // 24: wallet.v1.LedgerService.ListEntries:input_type -> wallet.v1.ListEntriesRequest
+	15, // 25: wallet.v1.LedgerService.SetFrozen:input_type -> wallet.v1.SetFrozenRequest
+	17, // 26: wallet.v1.LedgerService.GetStatement:input_type -> wallet.v1.GetStatementRequest
+	4,  // 27: wallet.v1.LedgerService.CreateAccount:output_type -> wallet.v1.CreateAccountResponse
+	9,  // 28: wallet.v1.LedgerService.Post:output_type -> wallet.v1.PostResponse
+	12, // 29: wallet.v1.LedgerService.GetBalances:output_type -> wallet.v1.GetBalancesResponse
+	14, // 30: wallet.v1.LedgerService.ListEntries:output_type -> wallet.v1.ListEntriesResponse
+	16, // 31: wallet.v1.LedgerService.SetFrozen:output_type -> wallet.v1.SetFrozenResponse
+	19, // 32: wallet.v1.LedgerService.GetStatement:output_type -> wallet.v1.GetStatementResponse
+	27, // [27:33] is the sub-list for method output_type
+	21, // [21:27] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_wallet_v1_ledger_proto_init() }
@@ -1207,7 +1488,7 @@ func file_wallet_v1_ledger_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_wallet_v1_ledger_proto_rawDesc), len(file_wallet_v1_ledger_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   15,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
