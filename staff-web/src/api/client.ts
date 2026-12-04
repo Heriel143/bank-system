@@ -5,13 +5,22 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly fields: Record<string, string>
+  /** Stable reasons for the fields that have one, like {"amount": "out_of_range"}. */
+  readonly fieldCodes: Record<string, string>
 
-  constructor(status: number, code: string, message: string, fields: Record<string, string> = {}) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    fields: Record<string, string> = {},
+    fieldCodes: Record<string, string> = {},
+  ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.fields = fields
+    this.fieldCodes = fieldCodes
   }
 }
 
@@ -246,9 +255,12 @@ async function readBody<T>(res: Response): Promise<T> {
 
 async function toError(res: Response): Promise<ApiError> {
   try {
-    const body = (await res.json()) as { error?: { code?: string; message?: string; fields?: Record<string, string> } }
+    const body = (await res.json()) as {
+      error?: { code?: string; message?: string; fields?: Record<string, string>; field_codes?: Record<string, string> }
+    }
     if (body.error) {
-      return new ApiError(res.status, body.error.code ?? 'error', body.error.message ?? res.statusText, body.error.fields)
+      const e = body.error
+      return new ApiError(res.status, e.code ?? 'error', e.message ?? res.statusText, e.fields, e.field_codes)
     }
   } catch {
     // Not JSON: a proxy's page, say.

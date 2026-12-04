@@ -6,6 +6,7 @@ import { api } from '../api'
 import type { Account, Customer, Review } from '../api/types'
 import { useCan } from '../auth/context'
 import { AccountMoney } from '../components/AccountMoney'
+import { CustomerLoans } from '../components/CustomerLoans'
 import { DocumentViewer } from '../components/DocumentViewer'
 import { KycDecision } from '../components/KycDecision'
 import { Money } from '../components/Money'
@@ -177,6 +178,11 @@ export function CustomerPage({ review = false }: { review?: boolean }) {
         {!review && (
           <Col xs={24} xl={12}>
             <Accounts customer={c} />
+          </Col>
+        )}
+        {!review && (
+          <Col xs={24}>
+            <CustomerLoans customer={c} />
           </Col>
         )}
         {!review && <CustomerMoney customer={c} />}
