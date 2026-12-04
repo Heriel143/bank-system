@@ -13,8 +13,20 @@ export default defineConfig({
     strictPort: true,
     proxy: { '/v1': { target: gateway, changeOrigin: false } },
   },
-  // Ant Design and React make one large shared chunk; pages load on their own.
-  build: { chunkSizeWarningLimit: 1200 },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Pages load on their own (App.tsx). The libraries every page needs
+        // go in chunks of their own, cached across releases of the portal.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/, priority: 20 },
+            { name: 'query', test: /node_modules[\\/]@tanstack[\\/]/, priority: 20 },
+          ],
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,
