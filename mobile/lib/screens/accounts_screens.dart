@@ -64,6 +64,7 @@ class HomeScreen extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(vertical: 48),
                     child: Text(l.noAccounts, textAlign: TextAlign.center),
                   ),
+                if (list.isNotEmpty) const _QuickActions(),
                 for (final a in list) AccountCard(account: a),
               ],
             ),
@@ -280,6 +281,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       _done = false;
     });
     ref.invalidate(accountProvider(widget.accountId));
+    ref.invalidate(chargesProvider(widget.accountId));
     await _loadMore();
   }
 
@@ -312,6 +314,33 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   ),
                 },
               ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          key: const Key('account-send'),
+                          onPressed: () => context.push('/send?from=${widget.accountId}'),
+                          icon: const Icon(Icons.send),
+                          label: Text(l.sendMoney),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const Key('account-statement'),
+                          onPressed: () => context.push('/accounts/${widget.accountId}/statement'),
+                          icon: const Icon(Icons.receipt_long),
+                          label: Text(l.statementTitle),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(child: ChargesSection(accountId: widget.accountId)),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
@@ -407,6 +436,159 @@ class _AccountHeader extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Shortcuts to the money screens, above the accounts.
+class _QuickActions extends StatelessWidget {
+  const _QuickActions();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    Widget action(Key key, IconData icon, String label, String path) => Expanded(
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: key,
+          onTap: () => context.push(path),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+            child: Column(
+              children: [
+                Icon(icon, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(height: 6),
+                Text(label, textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelMedium),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          action(const Key('home-send'), Icons.send, l.sendMoney, '/send'),
+          action(const Key('home-transfers'), Icons.swap_horiz, l.transfersTitle, '/transfers'),
+          action(const Key('home-recipients'), Icons.people_outline, l.recipientsTitle, '/recipients'),
+        ],
+      ),
+    );
+  }
+}
+
+/// The month-end charges of an account: interest earned, after the
+/// withholding tax, and monthly fees.
+class ChargesSection extends ConsumerWidget {
+  const ChargesSection({super.key, required this.accountId});
+
+  final String accountId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final account = ref.watch(accountProvider(accountId)).value;
+    final charges = ref.watch(chargesProvider(accountId));
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final currency = account?.currency ?? 'TZS';
+    String month(String period) {
+      final d = DateTime.tryParse('$period-01');
+      return d == null ? period : DateFormat.yMMMM(locale).format(d);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l.interestAndFees, style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          switch (charges) {
+            AsyncData(value: final list) when list.isEmpty => Text(l.noCharges, style: theme.textTheme.bodyMedium),
+            AsyncData(value: final list) => Card(
+              margin: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _InterestSummary(charges: list, currency: currency),
+                  const Divider(height: 1),
+                  for (final c in list)
+                    ListTile(
+                      key: Key('charge-${c.id}'),
+                      dense: true,
+                      title: Text(c.isInterest ? l.chargeInterest(month(c.period)) : l.chargeFee(month(c.period))),
+                      subtitle: Text(
+                        [
+                          if (c.isInterest && c.tax > 0)
+                            l.chargeInterestDetail(formatMoney(c.gross, currency), formatMoney(c.tax, currency)),
+                          if (!c.isPosted) l.chargeUnpaid,
+                        ].join(' · '),
+                      ),
+                      trailing: Text(
+                        '${c.isInterest ? '+' : '−'}${formatMoney(c.net, currency)}',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: c.isInterest ? theme.colorScheme.primary : theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            AsyncError(:final error) => ErrorPanel(
+              error: error,
+              onRetry: () => ref.invalidate(chargesProvider(accountId)),
+            ),
+            _ => const Center(child: CircularProgressIndicator()),
+          },
+        ],
+      ),
+    );
+  }
+}
+
+class _InterestSummary extends StatelessWidget {
+  const _InterestSummary({required this.charges, required this.currency});
+
+  final List<Charge> charges;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final paid = charges.where((c) => c.isInterest && c.isPosted);
+    final net = paid.fold(0, (sum, c) => sum + c.net);
+    final tax = paid.fold(0, (sum, c) => sum + c.tax);
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l.interestEarned, style: theme.textTheme.labelMedium),
+                Text(
+                  formatMoney(net, currency),
+                  key: const Key('interest-net'),
+                  style: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(l.taxWithheld, style: theme.textTheme.labelMedium),
+                Text(formatMoney(tax, currency), key: const Key('interest-tax'), style: theme.textTheme.titleMedium),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -2,11 +2,12 @@
 
 The Flutter app customers use to join the bank and see their money: sign up,
 fill in their details, photograph their ID and a selfie, follow their
-application, and once approved, open accounts and read their history. In
-English and Kiswahili.
+application, and once approved, open accounts, read their history, send
+money, keep saved recipients, see the interest they earn and the fees they
+pay, and download monthly statements. In English and Kiswahili.
 
-Flutter 3.44, Material 3, Riverpod, go_router, dio, flutter_secure_storage
-and image_picker. Money is always an integer number of minor units, formatted
+Flutter 3.44, Material 3, Riverpod, go_router, dio, flutter_secure_storage,
+image_picker and share_plus. Money is always an integer number of minor units, formatted
 only for display ("TSh 1,250,000.00").
 
 ## Run it
@@ -38,7 +39,9 @@ flutter run -d web-server --web-port 5174 --web-hostname localhost
 ```
 
 and open <http://localhost:5174>. On the web, Camera and Gallery both open the
-browser's file picker.
+browser's file picker, and a statement's PDF is an ordinary browser download.
+For a release build instead, `flutter build web` and serve `build/web` on
+5174 (the `mobile-web` entry in `.claude/launch.json` does that).
 
 **Linux desktop** needs clang, CMake, Ninja, GTK 3 and libsecret (for the
 secure storage), for example on Ubuntu:
@@ -135,6 +138,11 @@ in `.github/workflows/ci.yml`). Lines are 120 characters
   server with rotating, single-use refresh tokens.
 - `test/validation_test.dart`: the profile rules, and money formatting.
 - `test/onboarding_test.dart`: the screens, end to end, on a fake API.
+- `test/money_test.dart`: sending money (the fee before confirming, a held
+  transfer, refusals, the idempotency key kept for retries), saved
+  recipients, interest and fees, and statements, on the fake API.
+- `test/money_units_test.dart`: every transfer error code in words, in both
+  languages; amounts typed by people; fees; keys; the client's new requests.
 
 ## How it's built
 
@@ -163,6 +171,17 @@ lib/
   customer changes them. The server's messages are in English, so the app
   shows its own words for the stable reasons it knows: `field_codes` (like
   `phone_taken`) and error codes (like `kyc_documents_missing`).
+- **Sending money.** Three steps on one screen: the details, a confirmation
+  with the recipient's masked name from `/v1/accounts/lookup` and amount +
+  fee = total, and the outcome (sent, under review, or on its way). The API
+  doesn't state the fee before a transfer, so `lib/util/fees.dart` keeps the
+  bank's tariff (free between one's own accounts); the outcome shows the fee
+  actually charged. A new `Idempotency-Key` is made when the customer reaches
+  the confirmation and kept for every retry of that send: a lost answer can't
+  send the money twice. Changing the details makes a new one.
+- **Files.** A statement's PDF goes through `FileSaver`
+  (`lib/util/save_file.dart`): a browser download on the web, the share sheet
+  on a phone, from which the customer opens or saves it.
 - **Validation.** `lib/util/validation.dart` mirrors the server's rules
   (`backend/internal/auth/service.go`, `backend/internal/core/customers.go`)
   so mistakes show before anything is sent; the server checks again.

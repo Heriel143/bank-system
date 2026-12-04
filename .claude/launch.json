@@ -4,8 +4,27 @@
     {
       "name": "staff-web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--prefix", "staff-web"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--prefix",
+        "staff-web"
+      ],
       "port": 5173
+    },
+    {
+      "name": "mobile-web",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5174",
+        "--bind",
+        "localhost",
+        "--directory",
+        "mobile/build/web"
+      ],
+      "port": 5174
     }
   ]
 }

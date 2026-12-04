@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 import 'api_exception.dart';
@@ -32,6 +34,27 @@ abstract class BankApi {
   Future<Account> account(String id);
   Future<Account> openAccount(String productId);
   Future<HistoryPage> history(String accountId, {String? cursor, int limit});
+
+  /// Who has this account number: a masked name, for the customer to check.
+  Future<Recipient> lookup(String accountNumber);
+
+  /// Sends money. [idempotencyKey] is one per transfer the customer
+  /// confirmed: sent again with the same key, the server answers with the
+  /// first transfer rather than making a second.
+  Future<Transfer> sendTransfer(String fromAccountId, TransferRequest request, {required String idempotencyKey});
+
+  Future<TransferPage> transfers({String? cursor, int limit});
+
+  Future<List<Beneficiary>> beneficiaries();
+  Future<Beneficiary> addBeneficiary(String accountNumber, String nickname);
+  Future<void> deleteBeneficiary(String id);
+
+  /// Interest paid and monthly fees, from month-end.
+  Future<List<Charge>> charges(String accountId);
+
+  /// [month] is YYYY-MM.
+  Future<Statement> statement(String accountId, String month);
+  Future<DownloadedFile> statementPdf(String accountId, String month);
 }
 
 /// [BankApi] over HTTP, through the gateway. Every failure is an
@@ -194,4 +217,82 @@ class HttpBankApi implements BankApi {
     ),
     (d) => HistoryPage.fromJson(_map(d)),
   );
+
+  static String _account(String id) => '/v1/accounts/${Uri.encodeComponent(id)}';
+
+  @override
+  Future<Recipient> lookup(String accountNumber) => _call(
+    () => dio.get<dynamic>('/v1/accounts/lookup', queryParameters: {'number': accountNumber}),
+    (d) => Recipient.fromJson(_map(d)),
+  );
+
+  @override
+  Future<Transfer> sendTransfer(String fromAccountId, TransferRequest request, {required String idempotencyKey}) =>
+      _call(
+        () => dio.post<dynamic>(
+          '${_account(fromAccountId)}/transfers',
+          data: request.toJson(),
+          options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+        ),
+        (d) => Transfer.fromJson(_map(d)),
+      );
+
+  @override
+  Future<TransferPage> transfers({String? cursor, int limit = 20}) => _call(
+    () => dio.get<dynamic>('/v1/transfers', queryParameters: {'limit': limit, 'cursor': ?cursor}),
+    (d) => TransferPage.fromJson(_map(d)),
+  );
+
+  @override
+  Future<List<Beneficiary>> beneficiaries() =>
+      _call(() => dio.get<dynamic>('/v1/beneficiaries'), (d) => _list(d, 'beneficiaries', Beneficiary.fromJson));
+
+  @override
+  Future<Beneficiary> addBeneficiary(String accountNumber, String nickname) => _call(
+    () => dio.post<dynamic>('/v1/beneficiaries', data: {'account_number': accountNumber, 'nickname': nickname}),
+    (d) => Beneficiary.fromJson(_map(d)),
+  );
+
+  @override
+  Future<void> deleteBeneficiary(String id) =>
+      _call(() => dio.delete<dynamic>('/v1/beneficiaries/${Uri.encodeComponent(id)}'), (_) {});
+
+  @override
+  Future<List<Charge>> charges(String accountId) =>
+      _call(() => dio.get<dynamic>('${_account(accountId)}/charges'), (d) => _list(d, 'charges', Charge.fromJson));
+
+  @override
+  Future<Statement> statement(String accountId, String month) => _call(
+    () => dio.get<dynamic>('${_account(accountId)}/statement', queryParameters: {'month': month, 'format': 'json'}),
+    (d) => Statement.fromJson(_map(d)),
+  );
+
+  @override
+  Future<DownloadedFile> statementPdf(String accountId, String month) async {
+    try {
+      final res = await dio.get<List<int>>(
+        '${_account(accountId)}/statement',
+        queryParameters: {'month': month, 'format': 'pdf'},
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return DownloadedFile(
+        bytes: res.data ?? const [],
+        // The browser hides Content-Disposition from the app, so the name is
+        // made here, as the server makes it.
+        filename: 'statement-$month.pdf',
+        contentType: 'application/pdf',
+      );
+    } on DioException catch (e) {
+      // An error comes back as bytes too: read it as the JSON it is.
+      final data = e.response?.data;
+      if (data is List<int>) {
+        try {
+          e.response!.data = jsonDecode(utf8.decode(data));
+        } on FormatException {
+          // Not JSON: fromDio says so.
+        }
+      }
+      throw ApiException.fromDio(e);
+    }
+  }
 }

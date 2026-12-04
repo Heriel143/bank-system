@@ -220,5 +220,203 @@
   "errBranchClosed": "That branch is closed. Choose another one.",
   "kycMoreInfoTitle": "The bank needs more from you",
   "kycMoreInfoBody": "An officer looked at your application and needs you to fix or add something. Then submit it again.",
-  "kycReason": "From the officer"
+  "kycReason": "From the officer",
+  "sendMoney": "Send money",
+  "transfersTitle": "Transfers",
+  "recipientsTitle": "Saved recipients",
+  "statementTitle": "Statement",
+  "fromAccount": "From",
+  "toLabel": "To",
+  "toMyAccount": "My account",
+  "toSomeoneElse": "Someone else",
+  "chooseAccount": "Choose an account",
+  "noOtherAccount": "You have no other account in this currency.",
+  "noAccountToSendFrom": "You need an open account to send money.",
+  "recipientNumber": "Recipient's account number",
+  "recipientNumberHint": "13 digits, like 0020000000032",
+  "amountIn": "Amount in {currency}",
+  "@amountIn": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "noteLabel": "Note (optional)",
+  "noteHint": "Shown to you both, like \"Rent\"",
+  "issueAmount": "Enter an amount, like 15,000",
+  "issueAccountNumber": "Enter a 13-digit account number",
+  "issueRecipientNotFound": "No account in Kilele Bank has this number",
+  "issueSameAccount": "Choose a different account to send to",
+  "issueCurrencyMismatch": "This account is in another currency: both must be the same",
+  "issueMonth": "Choose a month that isn't in the future",
+  "confirmTitle": "Check and confirm",
+  "confirmIntro": "Make sure this is the person you mean to pay. Money sent can't be pulled back.",
+  "confirmOwnIntro": "You're moving money between your own accounts.",
+  "recipientName": "Name",
+  "amount": "Amount",
+  "fee": "Fee",
+  "feeFree": "Free",
+  "feeUnknown": "Shown after sending",
+  "total": "Total",
+  "confirmSend": "Send {amount}",
+  "@confirmSend": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "changeDetails": "Change details",
+  "transferSentTitle": "Money sent",
+  "transferSentBody": "{name} has received {amount}.",
+  "@transferSentBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "transferReviewTitle": "Under review",
+  "transferReviewBody": "For your safety, the bank checks some transfers before they go. Nothing has left your account yet. Once an officer approves it, the money goes and we'll email you; if they decline it, nothing is taken.",
+  "transferPostingTitle": "On its way",
+  "transferPostingBody": "The bank has your transfer and is finishing it. Look at your transfers in a moment to see it sent.",
+  "transferFailedTitle": "Not sent",
+  "transferFailedBody": "This transfer didn't go through, and nothing was taken from your account.",
+  "done": "Done",
+  "viewTransfers": "See transfers",
+  "statusPendingReview": "Under review",
+  "statusPosting": "On its way",
+  "statusPosted": "Sent",
+  "statusReceived": "Received",
+  "statusRejected": "Declined",
+  "statusFailed": "Failed",
+  "transferTo": "To {name}",
+  "@transferTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "transferFrom": "From {number}",
+  "@transferFrom": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "noTransfers": "No transfers yet.",
+  "feeAmount": "Fee {amount}",
+  "@feeAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "declineReason": "Reason: {reason}",
+  "@declineReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "errInsufficientFunds": "There isn't enough money in this account for the amount and the fee.",
+  "errMinBalance": "This account must keep its minimum balance. Send a smaller amount.",
+  "errTransferLimit": "This would pass the account's daily transfer limit. Send less, or try again tomorrow.",
+  "errRiskDenied": "This transfer can't be made. Please contact your branch.",
+  "errAccountDormant": "This account is dormant because it hasn't been used for a year. Visit your branch to reactivate it.",
+  "errRecipientUnavailable": "The recipient's account can't receive money right now.",
+  "errAccountNotActive": "This account is frozen or closed: no money can leave it.",
+  "errTransferKeyReused": "This transfer was already sent with different details. Start again.",
+  "errTransferIncomplete": "The app couldn't send this transfer. Try again.",
+  "addRecipient": "Add recipient",
+  "lookUp": "Look up",
+  "nickname": "Nickname",
+  "nicknameHint": "How you'll find them, like \"Mama\"",
+  "recipientFound": "Account holder: {name}",
+  "@recipientFound": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recipientOwn": "This is one of your own accounts.",
+  "recipientSaved": "{nickname} is saved.",
+  "@recipientSaved": {
+    "placeholders": {
+      "nickname": {
+        "type": "String"
+      }
+    }
+  },
+  "recipientExists": "This account is saved already.",
+  "removeRecipient": "Remove",
+  "removeRecipientConfirm": "Remove {nickname} from your saved recipients?",
+  "@removeRecipientConfirm": {
+    "placeholders": {
+      "nickname": {
+        "type": "String"
+      }
+    }
+  },
+  "recipientRemoved": "{nickname} removed.",
+  "@recipientRemoved": {
+    "placeholders": {
+      "nickname": {
+        "type": "String"
+      }
+    }
+  },
+  "noRecipients": "No saved recipients yet. Save the people you pay often.",
+  "recipientCantReceive": "Can't receive money now",
+  "saveRecipient": "Save recipient",
+  "interestAndFees": "Interest and fees",
+  "interestEarned": "Interest earned, after tax",
+  "taxWithheld": "Withholding tax",
+  "chargeInterest": "Interest for {month}",
+  "@chargeInterest": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "chargeInterestDetail": "{gross} less {tax} tax",
+  "@chargeInterestDetail": {
+    "placeholders": {
+      "gross": {
+        "type": "String"
+      },
+      "tax": {
+        "type": "String"
+      }
+    }
+  },
+  "chargeFee": "Monthly fee for {month}",
+  "@chargeFee": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "chargeUnpaid": "Not yet paid",
+  "noCharges": "No interest or fees yet. Interest is paid at the end of each month.",
+  "statementMonth": "Month",
+  "openingBalance": "Opening balance",
+  "moneyIn": "Money in",
+  "moneyOut": "Money out",
+  "closingBalance": "Closing balance",
+  "noStatementLines": "Nothing moved in this month.",
+  "statementTruncated": "Only the first lines are shown here. Download the PDF for the whole month.",
+  "downloadPdf": "Download PDF",
+  "statementDownloaded": "Statement downloaded."
 }

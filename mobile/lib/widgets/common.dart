@@ -61,6 +61,12 @@ String serverFieldText(AppLocalizations l, String field, String? code, String me
   'password_length' => l.issuePasswordLength,
   'phone_taken' => l.issuePhoneTaken,
   'nida_taken' => l.issueNidaTaken,
+  'invalid_account_number' => l.issueAccountNumber,
+  'recipient_not_found' => l.issueRecipientNotFound,
+  'same_account' => l.issueSameAccount,
+  'currency_mismatch' => l.issueCurrencyMismatch,
+  'invalid_amount' => l.issueAmount,
+  'invalid_month' => l.issueMonth,
   _ => message,
 };
 
@@ -87,6 +93,28 @@ String errorText(AppLocalizations l, Object error) {
         return l.errStatusChange;
       case 'branch_closed':
         return l.errBranchClosed;
+      case 'insufficient_funds':
+        return l.errInsufficientFunds;
+      case 'min_balance':
+        return l.errMinBalance;
+      case 'transfer_limit':
+        return l.errTransferLimit;
+      case 'risk_denied':
+        return l.errRiskDenied;
+      case 'account_dormant':
+        return l.errAccountDormant;
+      case 'recipient_unavailable':
+        return l.errRecipientUnavailable;
+      case 'account_not_active':
+        return l.errAccountNotActive;
+    }
+    // The app's own mistake, not the customer's: sending again makes a new key.
+    if (error.fields.containsKey('idempotency_key')) return l.errTransferIncomplete;
+    // A refusal of one field, with nothing to show it next to: the field's
+    // reason alone, in words.
+    if (error.fields.length == 1) {
+      final MapEntry(:key, :value) = error.fields.entries.single;
+      return serverFieldText(l, key, error.fieldCodes[key], value);
     }
     return l.genericError(error.message.isEmpty ? error.code : error.message);
   }

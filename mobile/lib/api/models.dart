@@ -232,6 +232,7 @@ class Product {
     required this.minBalance,
     required this.dailyWithdrawalLimit,
     required this.interestRateBps,
+    this.transferFee,
   });
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
@@ -243,6 +244,7 @@ class Product {
     minBalance: (json['min_balance'] as num?)?.toInt() ?? 0,
     dailyWithdrawalLimit: (json['daily_withdrawal_limit'] as num?)?.toInt() ?? 0,
     interestRateBps: (json['interest_rate_bps'] as num?)?.toInt() ?? 0,
+    transferFee: (json['transfer_fee'] as num?)?.toInt(),
   );
 
   final String id;
@@ -253,6 +255,10 @@ class Product {
   final int minBalance;
   final int dailyWithdrawalLimit;
   final int interestRateBps; // 1 bps = 0.01%
+
+  /// The fee for sending to someone else, in minor units, if the server
+  /// said. It doesn't yet: see `transferFee` in util/fees.dart.
+  final int? transferFee;
 }
 
 class Account {
@@ -358,4 +364,262 @@ class DocumentFile {
       _ => 'image/jpeg',
     };
   }
+}
+
+// Phase 3: money moving.
+
+/// A transfer's status.
+enum TransferStatus {
+  pendingReview('pending_review'),
+  posting('posting'),
+  posted('posted'),
+  rejected('rejected'),
+  failed('failed'),
+  unknown('');
+
+  const TransferStatus(this.wire);
+  final String wire;
+
+  static TransferStatus parse(String? s) => values.firstWhere((v) => v.wire == s, orElse: () => unknown);
+}
+
+/// A transfer, as the customer sees it: sent by them, or received.
+class Transfer {
+  const Transfer({
+    required this.id,
+    required this.fromAccountId,
+    required this.fromAccountNumber,
+    required this.toAccountNumber,
+    this.toName = '',
+    required this.amount,
+    required this.fee,
+    required this.currency,
+    this.note = '',
+    required this.status,
+    required this.direction,
+    this.decisionReason = '',
+    this.failureReason = '',
+    required this.createdAt,
+    this.postedAt,
+  });
+
+  factory Transfer.fromJson(Map<String, dynamic> json) => Transfer(
+    id: json['id'] as String,
+    fromAccountId: json['from_account_id'] as String? ?? '',
+    fromAccountNumber: json['from_account_number'] as String? ?? '',
+    toAccountNumber: json['to_account_number'] as String? ?? '',
+    toName: json['to_name'] as String? ?? '',
+    amount: (json['amount'] as num).toInt(),
+    fee: (json['fee'] as num?)?.toInt() ?? 0,
+    currency: json['currency'] as String,
+    note: json['note'] as String? ?? '',
+    status: TransferStatus.parse(json['status'] as String?),
+    direction: json['direction'] as String? ?? 'sent',
+    decisionReason: json['decision_reason'] as String? ?? '',
+    failureReason: json['failure_reason'] as String? ?? '',
+    createdAt: DateTime.parse(json['created_at'] as String),
+    postedAt: json['posted_at'] == null ? null : DateTime.parse(json['posted_at'] as String),
+  );
+
+  final String id;
+  final String fromAccountId;
+  final String fromAccountNumber;
+  final String toAccountNumber;
+  final String toName; // masked: Grace M.
+  final int amount; // minor units
+  final int fee; // minor units; 0 for the recipient
+  final String currency;
+  final String note;
+  final TransferStatus status;
+  final String direction; // sent or received
+  final String decisionReason;
+  final String failureReason;
+  final DateTime createdAt;
+  final DateTime? postedAt;
+
+  bool get isReceived => direction == 'received';
+  int get total => amount + fee;
+}
+
+/// A page of transfers, newest first. [nextCursor] is null on the last page.
+class TransferPage {
+  const TransferPage({required this.transfers, this.nextCursor});
+
+  factory TransferPage.fromJson(Map<String, dynamic> json) => TransferPage(
+    transfers: [
+      for (final e in (json['transfers'] as List<dynamic>? ?? const [])) Transfer.fromJson(e as Map<String, dynamic>),
+    ],
+    nextCursor: switch (json['next_cursor']) {
+      final String s when s.isNotEmpty => s,
+      _ => null,
+    },
+  );
+
+  final List<Transfer> transfers;
+  final String? nextCursor;
+}
+
+/// What a customer asks to send: the body of POST /v1/accounts/{id}/transfers.
+class TransferRequest {
+  const TransferRequest({required this.toAccountNumber, required this.amount, this.note = ''});
+
+  final String toAccountNumber;
+  final int amount; // minor units
+  final String note;
+
+  Map<String, dynamic> toJson() => {'to_account_number': toAccountNumber, 'amount': amount, 'note': note};
+}
+
+/// What GET /v1/accounts/lookup tells a sender about an account.
+class Recipient {
+  const Recipient({required this.accountNumber, required this.name, required this.currency, this.own = false});
+
+  factory Recipient.fromJson(Map<String, dynamic> json) => Recipient(
+    accountNumber: json['account_number'] as String,
+    name: json['name'] as String? ?? '',
+    currency: json['currency'] as String,
+    own: json['own'] as bool? ?? false,
+  );
+
+  final String accountNumber;
+  final String name; // masked: Grace M.
+  final String currency;
+  final bool own; // one of the customer's own accounts
+}
+
+/// A saved recipient.
+class Beneficiary {
+  const Beneficiary({
+    required this.id,
+    required this.nickname,
+    required this.accountNumber,
+    required this.name,
+    required this.currency,
+    this.available = true,
+  });
+
+  factory Beneficiary.fromJson(Map<String, dynamic> json) => Beneficiary(
+    id: json['id'] as String,
+    nickname: json['nickname'] as String? ?? '',
+    accountNumber: json['account_number'] as String,
+    name: json['name'] as String? ?? '',
+    currency: json['currency'] as String? ?? '',
+    available: json['available'] as bool? ?? true,
+  );
+
+  final String id;
+  final String nickname;
+  final String accountNumber;
+  final String name; // masked
+  final String currency;
+  final bool available; // the account can receive money now
+}
+
+/// A month-end charge on an account: interest paid, or a monthly fee.
+class Charge {
+  const Charge({
+    required this.id,
+    required this.period,
+    required this.kind,
+    required this.gross,
+    required this.tax,
+    required this.net,
+    required this.status,
+  });
+
+  factory Charge.fromJson(Map<String, dynamic> json) => Charge(
+    id: json['id'] as String,
+    period: json['period'] as String? ?? '',
+    kind: json['kind'] as String? ?? '',
+    gross: (json['gross'] as num?)?.toInt() ?? 0,
+    tax: (json['tax'] as num?)?.toInt() ?? 0,
+    net: (json['net'] as num?)?.toInt() ?? 0,
+    status: json['status'] as String? ?? '',
+  );
+
+  final String id;
+  final String period; // YYYY-MM
+  final String kind; // interest or monthly_fee
+  final int gross;
+  final int tax; // withheld from interest
+  final int net;
+  final String status; // posted, or not (yet) paid
+
+  bool get isInterest => kind == 'interest';
+  bool get isFee => kind == 'monthly_fee';
+  bool get isPosted => status == 'posted';
+}
+
+/// One line of a statement: [amount] is signed, money in positive.
+class StatementLine {
+  const StatementLine({required this.description, required this.amount, required this.balance, required this.at});
+
+  factory StatementLine.fromJson(Map<String, dynamic> json) => StatementLine(
+    description: json['description'] as String? ?? '',
+    amount: (json['amount'] as num).toInt(),
+    balance: (json['balance'] as num).toInt(),
+    at: DateTime.parse(json['at'] as String),
+  );
+
+  final String description;
+  final int amount;
+  final int balance;
+  final DateTime at;
+}
+
+/// An account's statement for a month.
+class Statement {
+  const Statement({
+    required this.accountNumber,
+    required this.customerName,
+    required this.productName,
+    required this.branchName,
+    required this.currency,
+    required this.month,
+    required this.opening,
+    required this.moneyIn,
+    required this.moneyOut,
+    required this.closing,
+    required this.lines,
+    this.truncated = false,
+  });
+
+  factory Statement.fromJson(Map<String, dynamic> json) => Statement(
+    accountNumber: json['account_number'] as String? ?? '',
+    customerName: json['customer_name'] as String? ?? '',
+    productName: json['product_name'] as String? ?? '',
+    branchName: json['branch_name'] as String? ?? '',
+    currency: json['currency'] as String,
+    month: json['month'] as String? ?? '',
+    opening: (json['opening'] as num?)?.toInt() ?? 0,
+    moneyIn: (json['money_in'] as num?)?.toInt() ?? 0,
+    moneyOut: (json['money_out'] as num?)?.toInt() ?? 0,
+    closing: (json['closing'] as num?)?.toInt() ?? 0,
+    lines: [
+      for (final e in (json['lines'] as List<dynamic>? ?? const [])) StatementLine.fromJson(e as Map<String, dynamic>),
+    ],
+    truncated: json['truncated'] as bool? ?? false,
+  );
+
+  final String accountNumber;
+  final String customerName;
+  final String productName;
+  final String branchName;
+  final String currency;
+  final String month; // YYYY-MM
+  final int opening;
+  final int moneyIn;
+  final int moneyOut;
+  final int closing;
+  final List<StatementLine> lines;
+  final bool truncated;
+}
+
+/// A file the server sent: a statement's PDF.
+class DownloadedFile {
+  const DownloadedFile({required this.bytes, required this.filename, required this.contentType});
+
+  final List<int> bytes;
+  final String filename;
+  final String contentType;
 }
