@@ -4,7 +4,9 @@ The Flutter app customers use to join the bank and see their money: sign up,
 fill in their details, photograph their ID and a selfie, follow their
 application, and once approved, open accounts, read their history, send
 money, keep saved recipients, see the interest they earn and the fees they
-pay, and download monthly statements. In English and Kiswahili.
+pay, and download monthly statements; and borrow: compare loans and what they
+cost, apply, follow the application, and repay or pay off. In English and
+Kiswahili.
 
 Flutter 3.44, Material 3, Riverpod, go_router, dio, flutter_secure_storage,
 image_picker and share_plus. Money is always an integer number of minor units, formatted
@@ -143,6 +145,12 @@ in `.github/workflows/ci.yml`). Lines are 120 characters
   recipients, interest and fees, and statements, on the fake API.
 - `test/money_units_test.dart`: every transfer error code in words, in both
   languages; amounts typed by people; fees; keys; the client's new requests.
+- `test/loans_test.dart`: loans on the fake API: the calculator, applying,
+  an application's status and cancelling it, arrears, repaying (keys kept
+  for retries, new after a refusal) and paying off.
+- `test/loans_units_test.dart`: the loan models from the server's JSON, the
+  client's loan requests, and every loan error code in words, in both
+  languages.
 
 ## How it's built
 
@@ -179,6 +187,16 @@ lib/
   actually charged. A new `Idempotency-Key` is made when the customer reaches
   the confirmation and kept for every retry of that send: a lost answer can't
   send the money twice. Changing the details makes a new one.
+- **Loans.** The calculator asks the server for a quote (instalment,
+  interest, fee, what arrives, the schedule); applying sends that quote's
+  product, amount and term with the customer's income, purpose and a TZS
+  account. Repaying works like sending money: a new `Idempotency-Key` when
+  the customer reaches the confirmation, kept for retries while the outcome
+  is unknown (no answer, a server fault, `loan_busy`). A definite refusal,
+  like `insufficient_funds`, makes the next try a new payment, because the
+  server keeps the refused one under its key. Paying off shows the server's
+  payoff amount first; if it changed meanwhile (`payoff_amount`), the app
+  fetches it again.
 - **Files.** A statement's PDF goes through `FileSaver`
   (`lib/util/save_file.dart`): a browser download on the web, the share sheet
   on a phone, from which the customer opens or saves it.
