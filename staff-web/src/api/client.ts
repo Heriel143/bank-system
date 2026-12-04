@@ -118,9 +118,9 @@ export class ApiClient {
     return { status: res.status, data: await readBody<T>(res) }
   }
 
-  /** blob fetches a file with the token, for documents shown in the page. */
-  async blob(path: string): Promise<Blob> {
-    const res = await this.authorized(path, {})
+  /** blob fetches a file with the token: documents shown in the page, statements to save. */
+  async blob(path: string, query?: Query): Promise<Blob> {
+    const res = await this.authorized(path, { query })
     return res.blob()
   }
 

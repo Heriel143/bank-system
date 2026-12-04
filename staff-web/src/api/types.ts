@@ -193,3 +193,90 @@ export interface Dashboard {
   open_accounts: number
   open_tills: number
 }
+
+// Phase 3: transfers, month-end, statements, jobs.
+
+export type RiskReason = 'large_amount' | 'new_recipient' | 'new_wallet' | 'velocity_amount' | 'velocity_unknown'
+
+export interface Transfer {
+  id: string
+  from_account_id: string
+  from_account_number?: string
+  to_account_id: string
+  to_account_number?: string
+  /** Masked, like "Amina J.". */
+  to_name?: string
+  amount: number
+  fee: number
+  currency: string
+  note?: string
+  status: 'pending_review' | 'posting' | 'posted' | 'rejected' | 'failed'
+  /** Usually a RiskReason; the backend may add rules the portal doesn't know yet. */
+  risk_reasons?: string[]
+  decision_reason?: string
+  failure_reason?: string
+  reviewer_staff_id?: string
+  created_at: string
+  posted_at?: string
+}
+
+/** A month-end charge: interest paid (less tax), or a monthly fee. */
+export interface Charge {
+  id: string
+  /** YYYY-MM */
+  period: string
+  kind: 'interest' | 'monthly_fee'
+  gross: number
+  tax: number
+  net: number
+  status: 'posting' | 'posted' | 'unpaid' | 'skipped' | 'failed'
+  failure_reason?: string
+  posted_at?: string
+}
+
+export interface StatementLine {
+  description: string
+  /** Signed: money in is positive. */
+  amount: number
+  balance: number
+  at: string
+}
+
+export interface Statement {
+  bank_name: string
+  customer_name: string
+  customer_number: string
+  account_number: string
+  product_name: string
+  branch_name: string
+  currency: string
+  month: string
+  from: string
+  to: string
+  opening: number
+  money_in: number
+  money_out: number
+  closing: number
+  lines: StatementLine[]
+  truncated?: boolean
+  generated_at: string
+}
+
+export type StatementFormat = 'pdf' | 'csv'
+
+export type JobName = 'accrue-interest' | 'month-end' | 'dormancy'
+
+export interface JobRun {
+  id: number
+  job: string
+  slot: string
+  status: string
+  summary?: Record<string, unknown>
+  started_at: string
+  finished_at?: string
+}
+
+export interface JobResult {
+  job: string
+  result: unknown
+}
