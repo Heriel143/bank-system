@@ -193,10 +193,11 @@ WHERE loan_id = sqlc.arg(loan_id) AND number = sqlc.arg(number);
 -- name: RescheduleInstalment :exec
 -- A future instalment, recalculated after a prepayment or a payoff.
 UPDATE loan_instalments
-SET principal = $3, interest = $4,
-    status = CASE WHEN $3 = paid_principal AND $4 = 0 AND penalty = paid_penalty THEN 'paid' ELSE 'due' END,
-    interest_charged = interest_charged OR $4 = 0
-WHERE loan_id = $1 AND number = $2 AND NOT interest_charged;
+SET principal = sqlc.arg(principal)::bigint, interest = sqlc.arg(interest)::bigint,
+    status = CASE WHEN sqlc.arg(principal)::bigint = paid_principal AND sqlc.arg(interest)::bigint = 0
+                       AND penalty = paid_penalty THEN 'paid' ELSE 'due' END,
+    interest_charged = interest_charged OR sqlc.arg(interest)::bigint = 0
+WHERE loan_id = sqlc.arg(loan_id) AND number = sqlc.arg(number) AND NOT interest_charged;
 
 -- name: DueForReminder :many
 -- Instalments due within the next few days that nobody's reminded about.

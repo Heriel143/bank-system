@@ -1583,26 +1583,27 @@ func (q *Queries) RecommendLoanApplication(ctx context.Context, arg RecommendLoa
 
 const rescheduleInstalment = `-- name: RescheduleInstalment :exec
 UPDATE loan_instalments
-SET principal = $3, interest = $4,
-    status = CASE WHEN $3 = paid_principal AND $4 = 0 AND penalty = paid_penalty THEN 'paid' ELSE 'due' END,
-    interest_charged = interest_charged OR $4 = 0
-WHERE loan_id = $1 AND number = $2 AND NOT interest_charged
+SET principal = $1::bigint, interest = $2::bigint,
+    status = CASE WHEN $1::bigint = paid_principal AND $2::bigint = 0
+                       AND penalty = paid_penalty THEN 'paid' ELSE 'due' END,
+    interest_charged = interest_charged OR $2::bigint = 0
+WHERE loan_id = $3 AND number = $4 AND NOT interest_charged
 `
 
 type RescheduleInstalmentParams struct {
-	LoanID    uuid.UUID
-	Number    int32
 	Principal int64
 	Interest  int64
+	LoanID    uuid.UUID
+	Number    int32
 }
 
 // A future instalment, recalculated after a prepayment or a payoff.
 func (q *Queries) RescheduleInstalment(ctx context.Context, arg RescheduleInstalmentParams) error {
 	_, err := q.db.Exec(ctx, rescheduleInstalment,
-		arg.LoanID,
-		arg.Number,
 		arg.Principal,
 		arg.Interest,
+		arg.LoanID,
+		arg.Number,
 	)
 	return err
 }

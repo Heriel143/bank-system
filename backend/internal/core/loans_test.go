@@ -157,8 +157,15 @@ func TestLoanApplicationToDisbursement(t *testing.T) {
 	if got := l.balance(t, l.borrower.UserID, l.account.ID); got != tzs(10_000)+tzs(990_000) {
 		t.Errorf("borrower's balance: %d", got)
 	}
-	if got := bookBalance(t, e, core.BookIncome, "fee_income") - feesBefore; got != tzs(10_000) {
-		t.Errorf("fee income: %d", got)
+	if got := bookBalance(t, e, core.BookIncome, "fee_income") - feesBefore; got < tzs(10_000) {
+		t.Errorf("fee income: %d", got) // at least: other tests disburse at the same time
+	}
+	// The borrower's history: the loan in, the fee out, each in its own words.
+	hist, err := e.svc.MyAccountHistory(ctx, l.borrower.UserID, l.account.ID, "", 10)
+	if err != nil || len(hist.Entries) < 3 || hist.Entries[0].Amount != tzs(10_000) || hist.Entries[0].Direction != "debit" ||
+		hist.Entries[0].Description != "Loan "+loan.Number+" processing fee" || hist.Entries[1].Amount != tzs(1_000_000) ||
+		hist.Entries[1].Description != "Loan "+loan.Number+" disbursement" {
+		t.Errorf("history: %+v, %v", hist, err)
 	}
 	if _, err := e.svc.DisburseLoan(ctx, l.officer, app.ID); !isRule(err, "invalid_application_status") {
 		t.Errorf("disburse twice: %v", err)
@@ -236,4 +243,39 @@ func bookBalance(t *testing.T, e env, kind core.Book, name string) int64 {
 		t.Fatal(err)
 	}
 	return b[id]
+}
+
+func TestLoanPrepayment(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	l := newLending(t, e, tzs(100_000))
+	ctx := t.Context()
+	loan := l.disbursed(t, tzs(1_000_000), 12)
+
+	// Half of it back the same day: every instalment falls, over the same months.
+	if _, err := e.svc.RepayMyLoan(ctx, l.borrower.UserID, loan.ID, tzs(500_000), uuid.NewString()); err != nil {
+		t.Fatalf("prepay: %v", err)
+	}
+	got, err := e.svc.MyLoan(ctx, l.borrower.UserID, loan.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var principal int64
+	for _, line := range got.Schedule {
+		principal += line.Principal
+	}
+	if got.Outstanding != tzs(500_000) || principal != tzs(500_000) || len(got.Schedule) != 12 ||
+		got.Instalment != core.Instalment(tzs(500_000), l.salary.AnnualRateBps, 12) {
+		t.Errorf("after prepaying half: outstanding %d, principal %d, instalment %d", got.Outstanding, principal, got.Instalment)
+	}
+	payoff, err := e.svc.MyLoanPayoff(ctx, l.borrower.UserID, loan.ID)
+	if err != nil || payoff.Amount != tzs(500_000) || payoff.AccruedInterest != 0 {
+		t.Fatalf("payoff the same day: %+v, %v", payoff, err)
+	}
+	if _, err := e.svc.RepayMyLoan(ctx, l.borrower.UserID, loan.ID, payoff.Amount, uuid.NewString()); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.svc.MyLoan(ctx, l.borrower.UserID, loan.ID); got.Status != core.LoanClosed {
+		t.Errorf("paid off: %s", got.Status)
+	}
 }

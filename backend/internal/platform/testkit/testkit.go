@@ -82,6 +82,8 @@ func (k *Kit) Postgres(service string) string {
 		postgres.WithPassword("payments"),
 		postgres.WithOrderedInitScripts(scripts...),
 		postgres.BasicWaitStrategies(),
+		// Every parallel test connects a few pools of its own.
+		testcontainers.WithCmdArgs("-c", "max_connections=300"),
 	)
 	if !k.keep(c, err) {
 		return ""
