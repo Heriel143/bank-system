@@ -1,0 +1,174 @@
+# Kilele Bank: the customer app
+
+The Flutter app customers use to join the bank and see their money: sign up,
+fill in their details, photograph their ID and a selfie, follow their
+application, and once approved, open accounts and read their history. In
+English and Kiswahili.
+
+Flutter 3.44, Material 3, Riverpod, go_router, dio, flutter_secure_storage
+and image_picker. Money is always an integer number of minor units, formatted
+only for display ("TSh 1,250,000.00").
+
+## Run it
+
+The app talks to the gateway of the local stack, on port 8090. Start the
+stack and the demo data first, from `backend/`:
+
+```bash
+docker compose --profile app up -d --build --wait
+```
+
+```bash
+make admin && make seed-demo
+```
+
+`amina@example.com`, password `correct horse battery staple`, is an approved
+customer with a funded account.
+
+Then, from `mobile/`, pick a target.
+
+**Web** (no extra tools needed). The gateway's CORS allows the staff portal
+on `http://localhost:5173` and this app on `http://localhost:5174`
+(`GATEWAY_CORS_ORIGINS` in `backend/cmd/gateway/config.go`; the 5174 default
+comes with the staff portal's branch, `claude/phase-2b-staff-web-9a0e8e`).
+Serve the app on 5174:
+
+```bash
+flutter run -d web-server --web-port 5174 --web-hostname localhost
+```
+
+and open <http://localhost:5174>. On the web, Camera and Gallery both open the
+browser's file picker.
+
+**Linux desktop** needs clang, CMake, Ninja, GTK 3 and libsecret (for the
+secure storage), for example on Ubuntu:
+
+```bash
+sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev
+```
+
+```bash
+flutter run -d linux
+```
+
+Desktop has no camera: documents come from files.
+
+**Android emulator**: see below. The emulator reaches the host's localhost at
+`10.0.2.2`, which is the default on Android, and the app allows plain HTTP to
+that address only (`android/app/src/main/res/xml/network_security_config.xml`).
+
+```bash
+flutter run -d emulator-5554
+```
+
+**Another server**: pass the gateway's address at build time.
+
+```bash
+flutter run --dart-define=API_URL=https://staging.example.com
+```
+
+## Set up an Android emulator
+
+The Android SDK is enough to build an APK only with a JDK, and to run one only
+with a virtual device. Once:
+
+1. Install a JDK 17, and tell Flutter where it is if it isn't on your `PATH`:
+
+   ```bash
+   sudo apt install openjdk-17-jdk
+   ```
+
+   ```bash
+   flutter config --jdk-dir /usr/lib/jvm/java-17-openjdk-amd64
+   ```
+
+2. Install the command-line tools, a system image and the emulator, with
+   Android Studio's SDK Manager or `sdkmanager` (in
+   `~/Android/Sdk/cmdline-tools/latest/bin`):
+
+   ```bash
+   sdkmanager "cmdline-tools;latest" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+   ```
+
+   ```bash
+   flutter doctor --android-licenses
+   ```
+
+3. Create a device, and start it. On Linux, the emulator needs KVM: your user
+   must be in the `kvm` group (`sudo usermod -aG kvm $USER`, then log in again).
+
+   ```bash
+   avdmanager create avd -n kilele -k "system-images;android-35;google_apis;x86_64" -d pixel_7
+   ```
+
+   ```bash
+   flutter emulators --launch kilele
+   ```
+
+4. `flutter devices` should list `emulator-5554`. `flutter doctor` should show
+   no Android problems.
+
+The emulator's camera is a simulated scene, good enough to try the document
+capture.
+
+## Check it
+
+```bash
+flutter analyze
+```
+
+```bash
+flutter test
+```
+
+```bash
+flutter build apk --debug
+```
+
+CI runs the same, plus `dart format --set-exit-if-changed` (the `mobile` job
+in `.github/workflows/ci.yml`). Lines are 120 characters
+(`analysis_options.yaml`).
+
+- `test/api_client_test.dart`: the HTTP client against a fake adapter: request
+  shapes, error parsing, multipart uploads, paging.
+- `test/token_refresh_test.dart`: the refresh interceptor against a fake auth
+  server with rotating, single-use refresh tokens.
+- `test/validation_test.dart`: the profile rules, and money formatting.
+- `test/onboarding_test.dart`: the screens, end to end, on a fake API.
+
+## How it's built
+
+```
+lib/
+  api/          the HTTP client: models, errors, token store, refresh interceptor
+  state/        Riverpod providers: the session, the language, fetched data
+  screens/      one file per part of the journey
+  util/         validation (the server's rules, checked first) and money
+  l10n/         app_en.arb and app_sw.arb; Dart is generated on pub get
+  router.dart   go_router, redirecting on the session
+```
+
+- **Tokens.** The access token (15 minutes) lives in memory; the refresh
+  token, in the platform's secure storage. `AuthInterceptor` refreshes before
+  a request when the access token is about to expire, and after a 401 retries
+  once. Refresh tokens rotate and work once, so concurrent requests share a
+  single refresh. A refused refresh token ends the session; a network failure
+  doesn't.
+- **Where a customer lands.** After sign-in, the gate screen reads
+  `/v1/customers/me`: no profile → the profile form; `active` → home;
+  anything else → the application screen, which explains the status and
+  offers what can be done next.
+- **Errors.** The API's `{"error": {code, message, fields}}` becomes an
+  `ApiException`; field messages are shown under their inputs until the
+  customer changes them. The server's messages are in English, so the app
+  shows its own words for the stable reasons it knows: `field_codes` (like
+  `phone_taken`) and error codes (like `kyc_documents_missing`).
+- **Validation.** `lib/util/validation.dart` mirrors the server's rules
+  (`backend/internal/auth/service.go`, `backend/internal/core/customers.go`)
+  so mistakes show before anything is sent; the server checks again.
+
+## Language
+
+Strings are in `lib/l10n/app_en.arb` and `app_sw.arb`; add a key to both.
+The language is chosen from any screen's translate icon or from Settings, and
+kept between runs.

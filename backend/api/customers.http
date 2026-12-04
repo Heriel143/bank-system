@@ -47,6 +47,10 @@ Content-Type: application/json
   "home_branch_id": "{{secondBranch}}"
 }
 
+# Another user with Amina's phone gets a 422: fields.phone, and field_codes.phone
+# is phone_taken, a stable reason the app shows in the customer's language. Sign
+# up and sign in a second user, and send Amina's profile with their token, to see it.
+
 ### Submitting without documents: kyc_documents_missing
 POST {{baseUrl}}/v1/customers/me/kyc/submit
 Authorization: Bearer {{customer}}
@@ -122,7 +126,7 @@ Content-Type: application/json
 
 {"risk_rating": "low"}
 
-### Amina is active
+### Amina is active, and sees the decision: latest_review (no reviewer, no rating)
 GET {{baseUrl}}/v1/customers/me
 Authorization: Bearer {{customer}}
 

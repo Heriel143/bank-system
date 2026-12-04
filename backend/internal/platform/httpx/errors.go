@@ -20,6 +20,8 @@ type errorDetail struct {
 	Message   string            `json:"message"`
 	RequestID string            `json:"request_id,omitempty"`
 	Fields    map[string]string `json:"fields,omitempty"`
+	// FieldCodes are stable reasons, for the fields that have one.
+	FieldCodes map[string]string `json:"field_codes,omitempty"`
 }
 
 // classify maps an error to an HTTP status and a stable error code. It's the
@@ -57,6 +59,7 @@ func Error(w http.ResponseWriter, r *http.Request, err error) {
 	d := errorDetail{Code: code, Message: err.Error()}
 	if valErr, ok := errors.AsType[*apperr.ValidationError](err); ok {
 		d.Fields = valErr.Fields
+		d.FieldCodes = valErr.Codes
 	}
 	if status >= 500 {
 		slog.ErrorContext(r.Context(), "request failed", "err", err)

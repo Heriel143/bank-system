@@ -1,0 +1,224 @@
+{
+  "@@locale": "en",
+  "appName": "Kilele Bank",
+  "tagline": "Banking at the top, wherever you are.",
+  "welcomeBody": "Open an account from your phone: tell us about yourself, take a photo of your ID and a selfie, and we'll do the rest.",
+  "createAccount": "Create an account",
+  "signIn": "Sign in",
+  "signOut": "Sign out",
+  "register": "Sign up",
+  "email": "Email",
+  "password": "Password",
+  "confirmPassword": "Confirm password",
+  "passwordHint": "At least 12 characters. A phrase is easier to remember.",
+  "passwordsDiffer": "The passwords don't match",
+  "haveAccount": "Already with us? Sign in",
+  "noAccount": "New here? Create an account",
+  "invalidCredentials": "That email and password don't match.",
+  "emailTaken": "This email is already registered. Sign in instead.",
+  "sessionExpired": "Your session ended. Please sign in again.",
+  "networkError": "Can't reach the bank. Check your connection and try again.",
+  "genericError": "Something went wrong: {message}",
+  "@genericError": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "tooManyRequests": "Too many attempts. Wait a minute and try again.",
+  "retry": "Try again",
+  "save": "Save",
+  "saveAndContinue": "Save and continue",
+  "cancel": "Cancel",
+  "continueLabel": "Continue",
+  "refresh": "Refresh",
+  "loading": "Loading…",
+  "issueRequired": "Required",
+  "issueTooLong": "At most {max} characters",
+  "@issueTooLong": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "issueEmail": "Enter an email address, like amina@example.com",
+  "issuePasswordLength": "Use 12 to 128 characters",
+  "issueDateFormat": "Enter a date, like 1994-07-21",
+  "issueDateNotReal": "Enter a real date of birth",
+  "issueUnderage": "You must be at least {age} years old",
+  "@issueUnderage": {
+    "placeholders": {
+      "age": {
+        "type": "int"
+      }
+    }
+  },
+  "issueGender": "Choose one",
+  "issuePhone": "Enter a Tanzanian mobile number, like 0754 123 456",
+  "issueCountry": "Enter a two-letter country code, like TZ",
+  "issueNidaRequired": "Required for Tanzanian citizens",
+  "issueNida": "Enter the 20 digits on your NIDA card",
+  "issueBranch": "Choose a branch",
+  "profileTitle": "About you",
+  "profileIntro": "As on your national ID. We use this to verify who you are.",
+  "firstName": "First name",
+  "middleName": "Middle name (optional)",
+  "lastName": "Last name",
+  "dateOfBirth": "Date of birth",
+  "dateOfBirthHint": "YYYY-MM-DD",
+  "gender": "Gender",
+  "female": "Female",
+  "male": "Male",
+  "phone": "Mobile number",
+  "phoneHint": "0754 123 456",
+  "nationality": "Nationality",
+  "nationalityHint": "Two letters, like TZ or KE",
+  "nidaNumber": "NIDA number",
+  "nidaHint": "20 digits; dashes are fine",
+  "region": "Region",
+  "district": "District",
+  "street": "Street",
+  "occupation": "Occupation (optional)",
+  "homeBranch": "Your branch",
+  "homeBranchHint": "Where you'd go for help in person",
+  "sectionPersonal": "Personal details",
+  "sectionIdentity": "Identity",
+  "sectionAddress": "Where you live",
+  "sectionBank": "Banking",
+  "fixErrors": "Please fix the highlighted fields.",
+  "documentsTitle": "Your documents",
+  "documentsIntro": "Take clear photos in good light. JPEG or PNG, up to 5 MB each.",
+  "idDocument": "Identity document",
+  "idDocumentBody": "Your national ID card, passport or driving licence.",
+  "selfie": "Selfie",
+  "selfieBody": "A photo of your face, without sunglasses or a hat.",
+  "proofOfAddress": "Proof of address (optional)",
+  "proofOfAddressBody": "A recent utility bill or a letter from your local government office.",
+  "docNationalId": "National ID",
+  "docPassport": "Passport",
+  "docDrivingLicence": "Driving licence",
+  "docSelfie": "Selfie",
+  "docProofOfAddress": "Proof of address",
+  "takePhoto": "Camera",
+  "chooseFile": "Gallery",
+  "uploaded": "Uploaded",
+  "notUploaded": "Not yet uploaded",
+  "uploading": "Uploading…",
+  "replace": "Replace",
+  "fileTooLarge": "That file is larger than 5 MB. Try a smaller photo.",
+  "submitForReview": "Submit for review",
+  "submitNeeds": "Add an identity document and a selfie to submit.",
+  "editProfile": "Edit your details",
+  "kycTitle": "Your application",
+  "kycPendingTitle": "Finish your application",
+  "kycPendingBody": "We need your details, an identity document and a selfie before we can review your application.",
+  "kycSubmittedTitle": "We're reviewing your application",
+  "kycSubmittedBody": "An officer at your branch is checking your details. This usually takes one working day; we'll email you when it's done.",
+  "kycActiveTitle": "You're approved",
+  "kycActiveBody": "Welcome to Kilele Bank. You can now open accounts.",
+  "kycRejectedTitle": "We couldn't approve your application",
+  "kycRejectedBody": "Something in your details or documents didn't check out. Fix your details or upload new documents, then submit again.",
+  "kycSuspendedTitle": "Your profile is suspended",
+  "kycSuspendedBody": "Your branch has paused your accounts. Please visit or call your branch.",
+  "kycClosedTitle": "Your profile is closed",
+  "kycClosedBody": "You're no longer a customer of Kilele Bank. Visit a branch if you'd like to join again.",
+  "kycUnknownTitle": "Unknown status",
+  "kycUnknownBody": "We couldn't read your status. Try again later.",
+  "customerNumber": "Customer number {number}",
+  "@customerNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "goToAccounts": "Go to my accounts",
+  "addDocuments": "Add documents",
+  "stepDetails": "Your details",
+  "stepDocuments": "Your documents",
+  "stepReview": "Review by the bank",
+  "homeTitle": "My accounts",
+  "hello": "Hello, {name}",
+  "@hello": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noAccounts": "You don't have an account yet.",
+  "openAccount": "Open an account",
+  "balance": "Balance",
+  "balanceUnknown": "Balance unavailable",
+  "accountStatusFrozen": "Frozen",
+  "accountStatusClosed": "Closed",
+  "openAccountTitle": "Open an account",
+  "openAccountIntro": "Choose the kind of account you'd like.",
+  "productSavings": "Savings",
+  "productCurrent": "Current",
+  "minBalance": "Minimum balance {amount}",
+  "@minBalance": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "dailyLimit": "Daily withdrawal limit {amount}",
+  "@dailyLimit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "interestRate": "Interest {rate} a year",
+  "@interestRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "noInterest": "No interest",
+  "openThis": "Open this account",
+  "accountOpened": "Your account {number} is open.",
+  "@accountOpened": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "noProducts": "There are no accounts to open right now.",
+  "accountTitle": "Account",
+  "accountNumber": "Account number",
+  "history": "History",
+  "noHistory": "No transactions yet. Deposit cash at any branch to get started.",
+  "loadMore": "Load more",
+  "openedOn": "Opened {date}",
+  "@openedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "settings": "Settings",
+  "language": "Language",
+  "english": "English",
+  "swahili": "Kiswahili",
+  "signOutConfirm": "Sign out of Kilele Bank?",
+  "issuePhoneTaken": "Another customer has this phone number",
+  "issueNidaTaken": "Another customer has this NIDA number",
+  "errDocumentsMissing": "Add an identity document and a selfie first.",
+  "errDocumentUnsupported": "A document must be a JPEG or PNG photo, or a PDF.",
+  "errCustomerNotActive": "You can open accounts once the bank approves you.",
+  "errStatusChange": "Your application can't be changed right now. Refresh to see where it stands.",
+  "errBranchClosed": "That branch is closed. Choose another one.",
+  "kycMoreInfoTitle": "The bank needs more from you",
+  "kycMoreInfoBody": "An officer looked at your application and needs you to fix or add something. Then submit it again.",
+  "kycReason": "From the officer"
+}

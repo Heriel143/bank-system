@@ -88,6 +88,20 @@ func TestCustomerRoutes(t *testing.T) {
 	if w := a.do(t, "POST", "/v1/customers/me", token, "application/json", body); w.Code != http.StatusCreated {
 		t.Fatalf("create profile: %d %s", w.Code, w.Body)
 	}
+	// No decision yet: no latest_review.
+	if w := a.do(t, "GET", "/v1/customers/me", token, "", nil); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "latest_review") {
+		t.Errorf("my profile: %d %s", w.Code, w.Body)
+	}
+	// Another user with the same phone: a 422 on the phone field, with its reason.
+	twin := details(branch.ID)
+	var created core.Customer
+	json.Unmarshal(a.do(t, "GET", "/v1/customers/me", token, "", nil).Body.Bytes(), &created)
+	twin.Phone = created.Phone
+	twinBody, _ := json.Marshal(twin)
+	w0 := a.do(t, "POST", "/v1/customers/me", a.customerToken(t, uuid.New()), "application/json", twinBody)
+	if w0.Code != http.StatusUnprocessableEntity || !strings.Contains(w0.Body.String(), `"field_codes":{"phone":"phone_taken"}`) {
+		t.Errorf("someone else's phone: %d %s", w0.Code, w0.Body)
+	}
 	for typ, data := range map[string][]byte{core.DocNationalID: pdf, core.DocSelfie: jpeg} {
 		ct, body := form(t, typ, data)
 		if w := a.do(t, "POST", "/v1/customers/me/documents", token, ct, body); w.Code != http.StatusCreated {

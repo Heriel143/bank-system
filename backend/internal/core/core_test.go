@@ -178,6 +178,13 @@ func TestCreateProfile(t *testing.T) {
 			}
 		})
 	}
+	// Someone else's phone is a mistake in that field, with its reason.
+	x := details(branch.ID)
+	x.Phone = d.Phone
+	_, err = e.svc.CreateProfile(t.Context(), uuid.New(), x)
+	if v, _ := errors.AsType[*apperr.ValidationError](err); v == nil || v.Codes["phone"] != "phone_taken" {
+		t.Errorf("someone else's phone: err = %v, want a phone_taken field error", err)
+	}
 	if _, err := e.svc.MyProfile(t.Context(), uuid.New()); !errors.Is(err, core.ErrNoProfile) {
 		t.Errorf("no profile: err = %v, want ErrNoProfile", err)
 	}
@@ -291,6 +298,12 @@ func TestKYCMoreInfoAndRejection(t *testing.T) {
 	if err != nil || c.Status != core.StatusPendingKYC {
 		t.Fatalf("request info: %+v, %v", c, err)
 	}
+	// The customer sees what the officer asked for: not who, nor any rating.
+	mine, err := e.svc.MyProfileWithReview(t.Context(), c.UserID)
+	if err != nil || mine.LatestReview == nil || mine.LatestReview.Decision != "more_info" ||
+		mine.LatestReview.Reason != "The ID photo is blurred." {
+		t.Errorf("my profile after request-info: %+v, %v", mine.LatestReview, err)
+	}
 	// Back with the customer: they fix things, and submit again.
 	if _, err := e.svc.UploadDocument(t.Context(), c.UserID, core.DocNationalID, png); err != nil {
 		t.Fatalf("upload again: %v", err)
@@ -302,6 +315,11 @@ func TestKYCMoreInfoAndRejection(t *testing.T) {
 		core.Decision{Action: "reject", Reason: "The NIDA number doesn't match the card."})
 	if err != nil || c.Status != core.StatusRejected {
 		t.Fatalf("reject: %+v, %v", c, err)
+	}
+	// The latest decision is the one they see.
+	if mine, err := e.svc.MyProfileWithReview(t.Context(), c.UserID); err != nil || mine.LatestReview == nil ||
+		mine.LatestReview.Decision != "rejected" || mine.LatestReview.Reason != "The NIDA number doesn't match the card." {
+		t.Errorf("my profile after rejection: %+v, %v", mine.LatestReview, err)
 	}
 	// A rejected customer may correct their details and try once more.
 	d := details(branch.ID)

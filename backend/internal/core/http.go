@@ -148,8 +148,9 @@ func (h *Handler) createProfile(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// myProfile returns the customer's profile, with the latest KYC decision.
 func (h *Handler) myProfile(w http.ResponseWriter, r *http.Request) error {
-	c, err := h.svc.MyProfile(r.Context(), caller(r).ID)
+	c, err := h.svc.MyProfileWithReview(r.Context(), caller(r).ID)
 	if err != nil {
 		return err
 	}

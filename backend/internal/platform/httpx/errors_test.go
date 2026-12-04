@@ -14,10 +14,11 @@ import (
 // errorResponse mirrors the JSON error body, the way a client would see it.
 type errorResponse struct {
 	Error struct {
-		Code      string            `json:"code"`
-		Message   string            `json:"message"`
-		RequestID string            `json:"request_id"`
-		Fields    map[string]string `json:"fields"`
+		Code       string            `json:"code"`
+		Message    string            `json:"message"`
+		RequestID  string            `json:"request_id"`
+		Fields     map[string]string `json:"fields"`
+		FieldCodes map[string]string `json:"field_codes"`
 	} `json:"error"`
 }
 
@@ -65,5 +66,22 @@ func TestError(t *testing.T) {
 				t.Errorf("got %q %q, want %q %q", body.Error.Code, body.Error.Message, tt.code, tt.message)
 			}
 		})
+	}
+}
+
+// A field's stable reason travels with its message; fields without one
+// have only the message.
+func TestErrorFieldCodes(t *testing.T) {
+	var v apperr.ValidationError
+	v.AddCode("phone", "phone_taken", "another customer has this phone number")
+	v.Add("note", "too long")
+	rr := httptest.NewRecorder()
+	httpx.Error(rr, httptest.NewRequest("POST", "/", nil), v.Err())
+	body := decodeError(t, rr)
+	if rr.Code != 422 || body.Error.Fields["phone"] != "another customer has this phone number" || body.Error.Fields["note"] != "too long" {
+		t.Errorf("got %d %+v", rr.Code, body.Error)
+	}
+	if len(body.Error.FieldCodes) != 1 || body.Error.FieldCodes["phone"] != "phone_taken" {
+		t.Errorf("field codes = %v, want only phone: phone_taken", body.Error.FieldCodes)
 	}
 }

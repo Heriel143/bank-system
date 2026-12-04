@@ -95,6 +95,40 @@ func toReview(r coredb.KycReview) Review {
 	}
 }
 
+// CustomerReview is a KYC decision as the customer sees it: what was
+// decided, and why, but not who decided, nor the risk rating.
+type CustomerReview struct {
+	Decision  string    `json:"decision"` // approved, rejected or more_info
+	Reason    string    `json:"reason,omitempty"`
+	DecidedAt time.Time `json:"decided_at"`
+}
+
+// MyProfileView is the customer's profile, with the bank's latest decision
+// on it, if there is one: a rejected customer, or one asked for more, needs
+// to know why.
+type MyProfileView struct {
+	Customer
+	LatestReview *CustomerReview `json:"latest_review,omitempty"`
+}
+
+// MyProfileWithReview returns the user's profile and the latest decision on it.
+func (s *Service) MyProfileWithReview(ctx context.Context, userID uuid.UUID) (MyProfileView, error) {
+	c, err := s.MyProfile(ctx, userID)
+	if err != nil {
+		return MyProfileView{}, err
+	}
+	rows, err := s.q.ListReviews(ctx, c.ID) // oldest first
+	if err != nil {
+		return MyProfileView{}, fmt.Errorf("list reviews: %w", err)
+	}
+	v := MyProfileView{Customer: c}
+	if len(rows) > 0 {
+		r := rows[len(rows)-1]
+		v.LatestReview = &CustomerReview{Decision: r.Decision, Reason: r.Reason, DecidedAt: r.DecidedAt}
+	}
+	return v, nil
+}
+
 // UploadDocument keeps a document the user uploaded, while they can still
 // change their profile. It never replaces an earlier one.
 func (s *Service) UploadDocument(ctx context.Context, userID uuid.UUID, docType string, data []byte) (Document, error) {
