@@ -6,6 +6,8 @@ import 'screens/accounts_screens.dart';
 import 'screens/auth_screens.dart';
 import 'screens/documents_screen.dart';
 import 'screens/kyc_screen.dart';
+import 'screens/loan_detail_screens.dart';
+import 'screens/loan_screens.dart';
 import 'screens/profile_screen.dart';
 import 'screens/recipients_screen.dart';
 import 'screens/settings_screen.dart';
@@ -65,6 +67,40 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/transfers', builder: (_, _) => const TransfersScreen()),
       GoRoute(path: '/recipients', builder: (_, _) => const RecipientsScreen()),
       GoRoute(path: '/recipients/add', builder: (_, _) => const AddRecipientScreen()),
+      GoRoute(path: '/loans', builder: (_, _) => const LoansScreen()),
+      GoRoute(
+        path: '/loans/new',
+        builder: (_, state) => LoanCalculatorScreen(productId: state.uri.queryParameters['product']),
+      ),
+      GoRoute(
+        path: '/loans/apply',
+        builder: (_, state) {
+          final q = state.uri.queryParameters;
+          final amount = int.tryParse(q['amount'] ?? '');
+          final term = int.tryParse(q['term'] ?? '');
+          final product = q['product'];
+          // Without a quote to apply for, start at the calculator.
+          if (product == null || amount == null || term == null) return const LoanCalculatorScreen();
+          return LoanApplyScreen(productId: product, amount: amount, term: term);
+        },
+      ),
+      GoRoute(
+        path: '/loans/applications/:id',
+        builder: (_, state) => LoanApplicationScreen(applicationId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/loans/:id',
+        builder: (_, state) => LoanScreen(loanId: state.pathParameters['id']!),
+        routes: [
+          GoRoute(
+            path: 'repay',
+            builder: (_, state) => RepayLoanScreen(
+              loanId: state.pathParameters['id']!,
+              payoff: state.uri.queryParameters['payoff'] == '1',
+            ),
+          ),
+        ],
+      ),
     ],
   );
   ref.onDispose(router.dispose);
