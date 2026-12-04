@@ -158,10 +158,63 @@ func compose(evt events.Event) (Message, bool, error) {
 			m.Body = hello + "The monthly fee of " + money(c.Gross, ccy) + " for " + c.Period +
 				" was taken from your " + c.Account.ProductName + " " + masked(c.Account.Number) + "."
 		}
+	case coreevents.LoanApplied, coreevents.LoanApproved, coreevents.LoanDeclined, coreevents.LoanDisbursed,
+		coreevents.LoanDueSoon, coreevents.LoanRepaid, coreevents.LoanOverdue, coreevents.LoanPenalty, coreevents.LoanPaidOff:
+		var l coreevents.Loan
+		if err := json.Unmarshal(evt.Data, &l); err != nil {
+			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
+		}
+		m.UserID = l.UserID
+		m.Subject, m.Body = loanMessage(evt.Type, l)
 	default:
 		return m, false, nil
 	}
 	return m, true, nil
+}
+
+// loanMessage tells a borrower what happened to their loan.
+func loanMessage(typ string, l coreevents.Loan) (subject, body string) {
+	hello := "Hello " + l.FirstName + ",\n\n"
+	amount := money(l.Amount, l.Currency)
+	left := ""
+	if l.Outstanding > 0 {
+		left = " You now owe " + money(l.Outstanding, l.Currency) + "."
+	}
+	switch typ {
+	case coreevents.LoanApplied:
+		return "We received your loan application",
+			hello + "Thank you for applying for a " + l.ProductName + " of " + amount + ", with instalments of " +
+				money(l.Instalment, l.Currency) + " a month. A loan officer will review it, and we'll email you when it's decided." +
+				"\n\nYour application number is " + l.Number + "."
+	case coreevents.LoanApproved:
+		return "Your loan is approved",
+			hello + "Your " + l.ProductName + " of " + amount + " (" + l.Number + ") is approved. The money will be in your account shortly."
+	case coreevents.LoanDeclined:
+		return "Your loan application wasn't approved",
+			hello + "We couldn't approve your " + l.ProductName + " of " + amount + " (" + l.Number + "). Reason: " + l.Reason +
+				"\n\nYou're welcome to talk it through at your branch."
+	case coreevents.LoanDisbursed:
+		return amount + " from your loan is in your account",
+			hello + "Your loan " + l.Number + " is paid out: " + amount + " after the processing fee. Your instalment is " +
+				money(l.Instalment, l.Currency) + " a month, collected from your account on each due date."
+	case coreevents.LoanDueSoon:
+		return "Your loan instalment is due on " + l.DueDate,
+			hello + amount + " for loan " + l.Number + " is due on " + l.DueDate +
+				". We'll collect it from your account that morning: please make sure the money is there."
+	case coreevents.LoanRepaid:
+		return "We received " + amount + " for your loan",
+			hello + amount + " went toward your loan " + l.Number + "." + left
+	case coreevents.LoanOverdue:
+		return "Your loan instalment wasn't paid",
+			hello + amount + " for loan " + l.Number + ", due on " + l.DueDate + ", is still unpaid. " +
+				"Please pay it in the app or at a branch soon: after a few days, a late penalty is charged."
+	case coreevents.LoanPenalty:
+		return "A late penalty on your loan",
+			hello + "A late penalty of " + amount + " was charged on loan " + l.Number + ", for an instalment past due." + left
+	default: // paid off
+		return "Your loan is paid off",
+			hello + "Congratulations: loan " + l.Number + " is fully repaid. Thank you for banking with us."
+	}
 }
 
 // masked shows only an account number's last four digits, for email.

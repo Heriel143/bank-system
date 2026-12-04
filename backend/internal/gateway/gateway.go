@@ -134,7 +134,12 @@ func New(cfg Config) http.Handler {
 	mux.Handle("/v1/beneficiaries/", private(coreTimeout, core))
 	mux.Handle("GET /v1/accounts/{id}/statement", slow(documentTimeout, private(documentTimeout, core)))
 	mux.Handle("GET /v1/staff/accounts/{id}/statement", slow(documentTimeout, staff(documentTimeout, core)))
-	for _, p := range []string{"products", "dashboard", "accounts", "tills", "cash", "approvals", "vaults", "transfers", "jobs"} {
+	// Loans: products, quotes, applications and repayments for customers;
+	// review, disbursement and the loan book for staff.
+	mux.Handle("GET /v1/loan-products", private(coreTimeout, core))
+	mux.Handle("/v1/loans", private(coreTimeout, core))
+	mux.Handle("/v1/loans/", private(coreTimeout, core))
+	for _, p := range []string{"products", "dashboard", "accounts", "tills", "cash", "approvals", "vaults", "transfers", "jobs", "loans", "loan-applications"} {
 		mux.Handle("/v1/staff/"+p, staff(coreTimeout, core))
 		mux.Handle("/v1/staff/"+p+"/", staff(coreTimeout, core))
 	}

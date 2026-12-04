@@ -1,0 +1,162 @@
+# Loans, end to end: a customer applies, a loan officer recommends, a
+# manager approves, the officer disburses; then repayments, collections,
+# the loan book and month-end provisioning. After make seed-demo: put the
+# passwords from .env below, and amina@example.com's (the seed's) is set.
+@baseUrl = http://localhost:8090
+@staffPassword = paste DEMO_STAFF_PASSWORD from .env here
+@adminPassword = paste ADMIN_PASSWORD from .env here
+@customer = {{customerLogin.response.body.access_token}}
+@officer = {{officerLogin.response.body.access_token}}
+@manager = {{managerLogin.response.body.access_token}}
+@teller = {{tellerLogin.response.body.access_token}}
+@admin = {{adminLogin.response.body.access_token}}
+@salary = {{products.response.body.products[1].id}}
+@account = {{accounts.response.body.accounts[0].id}}
+@application = {{apply.response.body.id}}
+@loan = {{disburse.response.body.id}}
+
+###
+# @name customerLogin
+POST {{baseUrl}}/v1/auth/login
+Content-Type: application/json
+
+{"email": "amina@example.com", "password": "correct horse battery staple"}
+
+###
+# @name officerLogin
+POST {{baseUrl}}/v1/staff/auth/login
+Content-Type: application/json
+
+{"email": "loans.hq@bank.test", "password": "{{staffPassword}}"}
+
+###
+# @name managerLogin
+POST {{baseUrl}}/v1/staff/auth/login
+Content-Type: application/json
+
+{"email": "manager.hq@bank.test", "password": "{{staffPassword}}"}
+
+###
+# @name tellerLogin
+POST {{baseUrl}}/v1/staff/auth/login
+Content-Type: application/json
+
+{"email": "teller.hq@bank.test", "password": "{{staffPassword}}"}
+
+###
+# @name adminLogin
+POST {{baseUrl}}/v1/staff/auth/login
+Content-Type: application/json
+
+{"email": "admin@bank.test", "password": "{{adminPassword}}"}
+
+### The loans on offer (Emergency, Salary, Business: by smallest amount)
+# @name products
+GET {{baseUrl}}/v1/loan-products
+Authorization: Bearer {{customer}}
+
+### What TSh 1,000,000 over 12 months costs: TSh 91,679.99 a month at 18%
+GET {{baseUrl}}/v1/loans/quote?product={{salary}}&amount=100000000&term=12
+Authorization: Bearer {{customer}}
+
+###
+# @name accounts
+GET {{baseUrl}}/v1/accounts
+Authorization: Bearer {{customer}}
+
+### Apply. Instalments over 40% of income are flagged for the officer, not refused.
+# @name apply
+POST {{baseUrl}}/v1/loans/applications
+Authorization: Bearer {{customer}}
+Content-Type: application/json
+
+{"product_id": "{{salary}}", "amount": 100000000, "term_months": 12, "purpose": "School fees",
+ "monthly_income": 80000000, "repayment_account_id": "{{account}}"}
+
+### The officer's queue
+GET {{baseUrl}}/v1/staff/loan-applications?status=submitted
+Authorization: Bearer {{officer}}
+
+### The officer recommends
+POST {{baseUrl}}/v1/staff/loan-applications/{{application}}/recommend
+Authorization: Bearer {{officer}}
+Content-Type: application/json
+
+{"reason": "Payslips checked"}
+
+### ...and can't approve their own recommendation: 422 recommender_cannot_approve
+POST {{baseUrl}}/v1/staff/loan-applications/{{application}}/approve
+Authorization: Bearer {{officer}}
+
+### The manager approves (above the product's limit, only a manager may)
+POST {{baseUrl}}/v1/staff/loan-applications/{{application}}/approve
+Authorization: Bearer {{manager}}
+Content-Type: application/json
+
+{"reason": "Within policy"}
+
+### The officer disburses: the principal in, less the 1% fee
+# @name disburse
+POST {{baseUrl}}/v1/staff/loan-applications/{{application}}/disburse
+Authorization: Bearer {{officer}}
+
+### The customer's loans, and this one with its schedule
+GET {{baseUrl}}/v1/loans
+Authorization: Bearer {{customer}}
+
+###
+GET {{baseUrl}}/v1/loans/{{loan}}
+Authorization: Bearer {{customer}}
+
+### Pay early from the app: beyond what's due lowers every instalment to come
+POST {{baseUrl}}/v1/loans/{{loan}}/repayments
+Authorization: Bearer {{customer}}
+Content-Type: application/json
+Idempotency-Key: loans-http-1
+
+{"amount": 10000000}
+
+### Cash at the counter (the teller's till must be open)
+POST {{baseUrl}}/v1/staff/loans/{{loan}}/repayments
+Authorization: Bearer {{teller}}
+Content-Type: application/json
+
+{"amount": 5000000}
+
+### What clears it today: overdue, principal left, and interest accrued since the last due date
+GET {{baseUrl}}/v1/loans/{{loan}}/payoff
+Authorization: Bearer {{customer}}
+
+### Collections, as of the first due date (development only: as of another day).
+# Interest falls due, the instalment is collected, penalties after 3 days' grace.
+POST {{baseUrl}}/v1/staff/jobs/loan-collections/run
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"as_of": "2027-01-04T06:00:00+03:00"}
+
+### The loan book, and the portfolio: by class, provision required, PAR30
+GET {{baseUrl}}/v1/staff/loans?status=active
+Authorization: Bearer {{manager}}
+
+###
+GET {{baseUrl}}/v1/staff/loans/portfolio
+Authorization: Bearer {{admin}}
+
+### Month-end sets the loan loss allowance (in the summary's provisioning)
+POST {{baseUrl}}/v1/staff/jobs/month-end/run
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"as_of": "2027-01-01T01:00:00+03:00"}
+
+### A loan classed as loss: a manager proposes the write-off, an admin confirms
+POST {{baseUrl}}/v1/staff/loans/{{loan}}/write-off
+Authorization: Bearer {{manager}}
+Content-Type: application/json
+
+{"reason": "Over a year in arrears, every effort made"}
+
+###
+POST {{baseUrl}}/v1/staff/loans/{{loan}}/write-off/confirm
+Authorization: Bearer {{admin}}

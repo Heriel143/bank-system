@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Demo data for the bank, through the gateway, the way people would make it:
 # staff at both branches, cash in the vaults, and a few customers who passed
-# KYC, with accounts and money in them. Safe to run again: what exists stays.
+# KYC, with accounts and money in them, and loans: one paid out, one waiting
+# for review. Safe to run again: what exists stays.
 #
 #   make seed-demo        (the stack must be up, and make admin done)
 #
@@ -79,6 +80,8 @@ staff manager.br2@bank.test "Rehema Mushi"  branch_manager "\"$BR2\""
 staff teller.br2@bank.test  "Juma Ngowi"    teller         "\"$BR2\""
 staff kyc.br2@bank.test     "Neema Lyimo"   kyc_officer    "\"$BR2\""
 staff reviewer@bank.test    "Dana Massawe"  reviewer       null
+staff loans.hq@bank.test    "Eliya Mrisho"  loan_officer   "\"$HQ\""
+staff loans.br2@bank.test   "Halima Said"   loan_officer   "\"$BR2\""
 
 # Cash in each vault, the first time only.
 for b in hq br2; do
@@ -167,5 +170,46 @@ echo "transfers"
 transfer amina@example.com  baraka@example.com 25000 seed-transfer-1 "Rent share"
 transfer baraka@example.com grace@example.com  40000 seed-transfer-2 "School fees"
 transfer grace@example.com  amina@example.com  10000 seed-transfer-3 "Thank you"
+
+# loan EMAIL BRANCH PRODUCT_CODE SHILLINGS MONTHS INCOME_SHILLINGS UNTIL PURPOSE:
+# the customer applies, then the branch's loan officer recommends and its
+# manager approves and the officer disburses, as far as UNTIL (submitted or
+# disbursed). It looks at their first application first, so a second run
+# only finishes what's left.
+loan() {
+  local email=$1 b=$2 code=$3 amount=$4 months=$5 income=$6 until=$7 purpose=$8
+  local token=${CUSTOMER_TOKEN[$email]}
+  call GET /v1/loans "$token" >/dev/null
+  local app status
+  app=$(field '.applications[-1].id // empty'); status=$(field '.applications[-1].status // empty')
+  if [[ -z $app ]]; then
+    call GET /v1/loan-products "$token" >/dev/null
+    local product; product=$(field ".products[] | select(.code==\"$code\") | .id")
+    [[ $(call POST /v1/loans/applications "$token" "{\"product_id\":\"$product\",\"amount\":$((amount * 100)),
+      \"term_months\":$months,\"purpose\":\"$purpose\",\"monthly_income\":$((income * 100)),
+      \"repayment_account_id\":\"${ACCOUNT_ID[$email]}\"}") == 201 ]] || fail "loan application for $email"
+    app=$(field .id); status=submitted
+  fi
+  staff_login "loans.$b@bank.test" "$DEMO_PASSWORD"; local officer=$TOKEN
+  staff_login "manager.$b@bank.test" "$DEMO_PASSWORD"; local manager=$TOKEN
+  if [[ $until == disbursed && $status == submitted ]]; then
+    [[ $(call POST "/v1/staff/loan-applications/$app/recommend" "$officer" '{"reason":"Payslips and bank statements checked"}') == 200 ]] \
+      || fail "recommend $email's loan"
+    status=recommended
+  fi
+  if [[ $until == disbursed && $status == recommended ]]; then
+    [[ $(call POST "/v1/staff/loan-applications/$app/approve" "$manager" '{"reason":"Within policy"}') == 200 ]] \
+      || fail "approve $email's loan"
+    status=approved
+  fi
+  if [[ $until == disbursed && $status == approved ]]; then
+    [[ $(call POST "/v1/staff/loan-applications/$app/disburse" "$officer") =~ ^20[12]$ ]] || fail "disburse $email's loan"
+    status=disbursed
+  fi
+  echo "  loan: $email, $code TSh $amount over $months months: $status"
+}
+echo "loans"
+loan baraka@example.com hq  LN-SALARY    2000000 12 1500000 disbursed "Stock for the shop"
+loan grace@example.com  br2 LN-EMERGENCY 500000  6  600000  submitted "Hospital bill"
 
 echo "done: sign in to the staff API as manager.hq@bank.test, teller.br2@bank.test, ... with DEMO_STAFF_PASSWORD"

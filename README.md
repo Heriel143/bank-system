@@ -2,15 +2,15 @@
 
 A core banking system for a two-branch bank in Tanzania, built as a portfolio project: a Go backend of services around a double-entry ledger, a Flutter app for customers, and a React portal for bank staff.
 
-> **Status:** Phase 1 (foundation) is in progress: staff identity, branches, and customer onboarding with KYC. The mobile app and the staff portal come in later phases.
+> **Status:** Phases 1–3 are done: staff identity, branches and KYC; accounts, tellers and cash; transfers, interest, fees, month-end and statements, with the Flutter app and the React staff portal. Phase 4, loans, is in progress.
 
 ## Repository layout
 
 | Folder | What's in it |
 |---|---|
 | [`backend/`](backend) | Go services, database migrations, Docker Compose, Kubernetes and load tests |
-| `mobile/` | Flutter customer app (planned) |
-| `staff-web/` | React staff portal (planned) |
+| [`mobile/`](mobile) | Flutter customer app |
+| [`staff-web/`](staff-web) | React staff portal |
 
 ## The backend
 
@@ -24,7 +24,7 @@ Go services in one module, each with its own PostgreSQL database, talking over H
 | transfer | 8083 | Transfers as sagas, risk rules and manual review |
 | notification | 8084 | Emails from events, idempotent consumers, a dead-letter queue |
 | webhook | 8085 | Signed webhook deliveries with retries and replay |
-| core | 8086 | Branches, customer profiles, KYC documents and review, with an audit trail |
+| core | 8086 | Branches, customers and KYC; accounts, tills and cash; transfers, interest, fees and statements; loans; with an audit trail |
 
 Rules the code never breaks:
 - Money is an `int64` count of minor units, never a float.
@@ -50,7 +50,7 @@ cp .env.example .env
 make admin
 ```
 
-Then send the requests in [`backend/api/`](backend/api) with the VS Code REST Client extension: `staff.http` (the admin creates staff), then `customers.http` (a customer onboards and a KYC officer approves them). The original payments walkthroughs start with `gateway.http`.
+Then send the requests in [`backend/api/`](backend/api) with the VS Code REST Client extension: `staff.http` (the admin creates staff), then `customers.http` (a customer onboards and a KYC officer approves them). `make seed-demo` adds staff, customers, money and loans; `teller.http`, `transfers-bank.http`, `month-end.http` and `loans.http` walk through the rest. The original payments walkthroughs start with `gateway.http`.
 
 | UI | URL |
 |---|---|
@@ -77,7 +77,10 @@ Built in this project, on top of it:
 - The repository layout, local port changes and module rename
 - Staff identity: separate staff logins, roles and branches (Phase 1)
 - Branches, customer onboarding and KYC review (Phase 1)
-- Account products, tellers, loans, the Flutter app and the React staff portal (later phases)
+- Account products, tellers, tills and vaults, with maker-checker approvals (Phase 2)
+- Transfers between customers, daily interest, withholding tax, fees, month-end, dormancy and statements (Phase 3)
+- The Flutter customer app and the React staff portal (Phases 2–3)
+- Loans: applications, maker-checker approval, disbursement, collections, penalties, classification, provisioning and write-off (Phase 4)
 
 ## License
 

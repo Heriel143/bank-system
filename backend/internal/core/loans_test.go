@@ -1,7 +1,13 @@
 package core_test
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -277,5 +283,96 @@ func TestLoanPrepayment(t *testing.T) {
 	}
 	if got, _ := e.svc.MyLoan(ctx, l.borrower.UserID, loan.ID); got.Status != core.LoanClosed {
 		t.Errorf("paid off: %s", got.Status)
+	}
+}
+
+func TestLoanRoutes(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	d := newBranchDay(t, a.env)
+	c, acct := d.funded(t, "CUR-TZS", tzs(50_000))
+	me := a.customerToken(t, c.UserID)
+	officer, officer2 := atBranch(d.branch, authn.RoleLoanOfficer), atBranch(d.branch, authn.RoleLoanOfficer)
+	salary := a.loanProduct(t, "LN-SALARY")
+
+	if w := a.do(t, "GET", "/v1/loan-products", me, "", nil); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "LN-SALARY") {
+		t.Errorf("loan products: %d %s", w.Code, w.Body)
+	}
+	if w := a.do(t, "GET", fmt.Sprintf("/v1/loans/quote?product=%s&amount=%d&term=12", salary.ID, tzs(1_000_000)), me, "", nil); w.Code != http.StatusOK ||
+		!strings.Contains(w.Body.String(), `"instalment":9167999`) {
+		t.Errorf("quote: %d %s", w.Code, w.Body)
+	}
+	if w := a.do(t, "GET", "/v1/loans/quote?amount=x", me, "", nil); w.Code != http.StatusUnprocessableEntity ||
+		!strings.Contains(w.Body.String(), `"product":"required"`) {
+		t.Errorf("a quote of nothing: %d %s", w.Code, w.Body)
+	}
+	body, _ := json.Marshal(map[string]any{
+		"product_id": salary.ID, "amount": tzs(1_000_000), "term_months": 12, "purpose": "Rent",
+		"monthly_income": tzs(600_000), "repayment_account_id": acct.ID,
+	})
+	w := a.do(t, "POST", "/v1/loans/applications", me, "application/json", body)
+	var app core.LoanApplication
+	if json.Unmarshal(w.Body.Bytes(), &app); w.Code != http.StatusCreated || app.Status != core.AppSubmitted {
+		t.Fatalf("apply: %d %s", w.Code, w.Body)
+	}
+	step := func(who authn.User, action string, want int) {
+		t.Helper()
+		path := "/v1/staff/loan-applications/" + app.ID.String() + "/" + action
+		if w := a.do(t, "POST", path, a.staffToken(t, who), "application/json", []byte(`{"reason":"ok"}`)); w.Code != want {
+			t.Fatalf("%s: %d %s", action, w.Code, w.Body)
+		}
+	}
+	step(d.teller, "recommend", http.StatusForbidden)
+	step(officer, "recommend", http.StatusOK)
+	step(officer, "approve", http.StatusUnprocessableEntity) // the recommender
+	step(officer2, "approve", http.StatusOK)
+	step(officer, "disburse", http.StatusCreated)
+
+	w = a.do(t, "GET", "/v1/loans", me, "", nil)
+	var mine core.MyLoans
+	if json.Unmarshal(w.Body.Bytes(), &mine); w.Code != http.StatusOK || len(mine.Loans) != 1 {
+		t.Fatalf("my loans: %d %s", w.Code, w.Body)
+	}
+	loanPath := "/v1/loans/" + mine.Loans[0].ID.String()
+	if w := a.do(t, "GET", loanPath, me, "", nil); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"schedule"`) {
+		t.Errorf("my loan: %d %s", w.Code, w.Body)
+	}
+	if w := a.do(t, "GET", loanPath, a.customerToken(t, uuid.New()), "", nil); w.Code != http.StatusNotFound {
+		t.Errorf("someone else's loan: %d %s", w.Code, w.Body)
+	}
+	if w := a.do(t, "GET", loanPath+"/payoff", me, "", nil); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"amount":100000000`) {
+		t.Errorf("payoff: %d %s", w.Code, w.Body)
+	}
+	repay := func(key string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", loanPath+"/repayments", bytes.NewReader([]byte(`{"amount":1000000}`)))
+		r.Header.Set("Authorization", "Bearer "+me)
+		r.Header.Set("Content-Type", "application/json")
+		if key != "" {
+			r.Header.Set("Idempotency-Key", key)
+		}
+		w := httptest.NewRecorder()
+		a.handler.ServeHTTP(w, r)
+		return w
+	}
+	if w := repay(""); w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("repay without a key: %d %s", w.Code, w.Body)
+	}
+	if w := repay("k-1"); w.Code != http.StatusCreated || !strings.Contains(w.Body.String(), `"prepay":1000000`) {
+		t.Errorf("repay: %d %s", w.Code, w.Body)
+	}
+
+	if w := a.do(t, "GET", "/v1/staff/loans/portfolio", a.staffToken(t, d.manager), "", nil); w.Code != http.StatusOK ||
+		!strings.Contains(w.Body.String(), `"loans":1`) {
+		t.Errorf("portfolio: %d %s", w.Code, w.Body)
+	}
+	if w := a.do(t, "GET", "/v1/staff/loans/portfolio", a.staffToken(t, d.teller), "", nil); w.Code != http.StatusForbidden {
+		t.Errorf("a teller's portfolio: %d", w.Code)
+	}
+	if w := a.do(t, "GET", "/v1/staff/loans", a.staffToken(t, d.teller), "", nil); w.Code != http.StatusOK ||
+		!strings.Contains(w.Body.String(), mine.Loans[0].Number) {
+		t.Errorf("the loan book, for a teller: %d %s", w.Code, w.Body)
+	}
+	if w := a.do(t, "GET", "/v1/loans", a.staffToken(t, officer), "", nil); w.Code != http.StatusUnauthorized {
+		t.Errorf("a staff token on a customer route: %d", w.Code)
 	}
 }

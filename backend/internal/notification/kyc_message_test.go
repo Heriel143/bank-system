@@ -86,4 +86,18 @@ func TestComposeTransfersAndCharges(t *testing.T) {
 	if m, ok, _ := compose(unpaid); !ok || !strings.Contains(m.Subject, "couldn't be paid") {
 		t.Errorf("unpaid fee: %+v", m)
 	}
+
+	loan := coreevents.Loan{ID: uuid.New(), Number: "LN0000007", UserID: uuid.New(), FirstName: "Amina",
+		ProductName: "Salary Loan", Currency: "TZS", Amount: 9_168_000, Instalment: 9_168_000, DueDate: "2027-01-31",
+		Outstanding: 50_000_000, Reason: "Income not verified"}
+	for typ, want := range map[string]string{
+		coreevents.LoanApplied: "LN0000007", coreevents.LoanApproved: "approved", coreevents.LoanDeclined: "Income not verified",
+		coreevents.LoanDisbursed: "91680.00 TZS a month", coreevents.LoanDueSoon: "2027-01-31", coreevents.LoanRepaid: "500000.00 TZS",
+		coreevents.LoanOverdue: "late penalty", coreevents.LoanPenalty: "past due", coreevents.LoanPaidOff: "fully repaid",
+	} {
+		evt, _ := events.New(typ, loan.ID, loan)
+		if m, ok, err := compose(evt); err != nil || !ok || m.UserID != loan.UserID || !strings.Contains(m.Body, want) {
+			t.Errorf("%s: %+v, %v, %v", typ, m, ok, err)
+		}
+	}
 }
