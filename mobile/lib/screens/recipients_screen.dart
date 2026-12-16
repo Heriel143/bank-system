@@ -6,14 +6,28 @@ import 'package:go_router/go_router.dart';
 import '../api/api_exception.dart';
 import '../api/models.dart';
 import '../state/providers.dart';
+import '../widgets/bot/bot.dart';
 import '../widgets/common.dart';
 
-/// The customer's saved recipients: tap one to pay them, remove one, or add
-/// one by account number once the bank says whose it is.
-class RecipientsScreen extends ConsumerWidget {
+/// The customer's saved recipients: find one and tap to pay them, remove
+/// one, or add someone new by account number once the bank says whose it is.
+class RecipientsScreen extends ConsumerStatefulWidget {
   const RecipientsScreen({super.key});
 
-  Future<void> _remove(BuildContext context, WidgetRef ref, Beneficiary b) async {
+  @override
+  ConsumerState<RecipientsScreen> createState() => _RecipientsScreenState();
+}
+
+class _RecipientsScreenState extends ConsumerState<RecipientsScreen> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _remove(Beneficiary b) async {
     final l = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     final yes = await showDialog<bool>(
@@ -36,59 +50,100 @@ class RecipientsScreen extends ConsumerWidget {
       ref.invalidate(beneficiariesProvider);
       messenger.showSnackBar(SnackBar(content: Text(l.recipientRemoved(b.nickname))));
     } on ApiException catch (e) {
-      if (context.mounted) showError(context, e);
+      if (mounted) showError(context, e);
     }
   }
 
+  bool _matches(Beneficiary b, String q) {
+    if (q.isEmpty) return true;
+    final digits = q.replaceAll(' ', '');
+    return b.nickname.toLowerCase().contains(q) ||
+        b.name.toLowerCase().contains(q) ||
+        (digits.isNotEmpty && b.accountNumber.contains(digits));
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = context.l10n;
     final theme = Theme.of(context);
     final list = ref.watch(beneficiariesProvider);
     return Scaffold(
       appBar: AppBar(title: Text(l.recipientsTitle)),
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('add-recipient'),
-        onPressed: () => context.push('/recipients/add'),
-        icon: const Icon(Icons.person_add_alt),
-        label: Text(l.addRecipient),
-      ),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(beneficiariesProvider.future),
         child: AsyncView(
           value: list,
           onRetry: () => ref.invalidate(beneficiariesProvider),
-          data: (items) => FormWidth(
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.only(top: 8, bottom: 96),
-              children: [
-                if (items.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Text(l.noRecipients, textAlign: TextAlign.center),
-                  ),
-                for (final b in items)
-                  ListTile(
-                    key: Key('beneficiary-${b.id}'),
-                    leading: CircleAvatar(child: Text(b.nickname.characters.first.toUpperCase())),
-                    title: Text(b.nickname),
-                    subtitle: Text(
-                      ['${b.name} · ${b.accountNumber}', if (!b.available) l.recipientCantReceive].join('\n'),
+          data: (items) {
+            final q = _search.text.trim().toLowerCase();
+            final shown = items.where((b) => _matches(b, q)).toList();
+            return FormWidth(
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                children: [
+                  if (items.isNotEmpty) ...[
+                    TextField(
+                      key: const Key('search-recipients'),
+                      controller: _search,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(hintText: l.searchRecipients, prefixIcon: const Icon(Icons.search)),
                     ),
-                    isThreeLine: !b.available,
-                    enabled: b.available,
-                    onTap: () => context.push('/send?to=${b.accountNumber}'),
-                    trailing: IconButton(
-                      key: Key('remove-${b.id}'),
-                      icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
-                      tooltip: l.removeRecipient,
-                      onPressed: () => _remove(context, ref, b),
+                    const SizedBox(height: 12),
+                  ],
+                  SolidCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: BotTile(
+                      key: const Key('add-recipient'),
+                      icon: Icons.person_add_alt,
+                      title: l.someoneNew,
+                      subtitle: l.someoneNewBody,
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/recipients/add'),
                     ),
                   ),
-              ],
-            ),
-          ),
+                  const SizedBox(height: 12),
+                  if (items.isEmpty)
+                    EmptyState(icon: Icons.people_outline, title: l.recipientsTitle, body: l.noRecipients)
+                  else if (shown.isEmpty)
+                    EmptyState(
+                      key: const Key('no-matches'),
+                      icon: Icons.search_off,
+                      title: l.noMatches,
+                      body: l.noMatchesBody,
+                    )
+                  else
+                    SolidCard(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      child: Column(
+                        children: [
+                          for (final b in shown)
+                            Opacity(
+                              opacity: b.available ? 1 : 0.55,
+                              child: BotTile(
+                                key: Key('beneficiary-${b.id}'),
+                                leading: Initials(b.nickname),
+                                title: b.nickname,
+                                subtitle: [
+                                  '${b.name} · ${b.accountNumber}',
+                                  if (!b.available) l.recipientCantReceive,
+                                ].join('\n'),
+                                onTap: b.available ? () => context.push('/send?to=${b.accountNumber}') : null,
+                                trailing: IconButton(
+                                  key: Key('remove-${b.id}'),
+                                  icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
+                                  tooltip: l.removeRecipient,
+                                  onPressed: () => _remove(b),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
@@ -198,6 +253,8 @@ class _AddRecipientScreenState extends ConsumerState<AddRecipientScreen> {
                 controller: _number,
                 decoration: InputDecoration(labelText: l.recipientNumber, hintText: l.recipientNumberHint),
                 keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.search,
+                onFieldSubmitted: (_) => _found == null ? _lookUp() : null,
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d ]'))],
                 onChanged: (_) => setState(() {
                   _found = null;

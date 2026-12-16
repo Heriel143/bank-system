@@ -7,122 +7,16 @@ import '../api/api_exception.dart';
 import '../api/models.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../state/providers.dart';
-import '../theme.dart';
 import '../util/money.dart';
 import '../widgets/common.dart';
+import 'home_screen.dart';
+import '../widgets/bot/bot.dart';
 
 String productTypeName(AppLocalizations l, String type) => switch (type) {
   'savings' => l.productSavings,
   'current' => l.productCurrent,
   _ => type,
 };
-
-/// The customer's accounts and their balances.
-class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.l10n;
-    final accounts = ref.watch(accountsProvider);
-    final name = ref.watch(customerProvider).value?.details.firstName ?? '';
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l.homeTitle),
-        actions: [
-          IconButton(
-            key: const Key('settings'),
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: l.settings,
-            onPressed: () => context.push('/settings'),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('open-account'),
-        onPressed: () => context.push('/accounts/open'),
-        icon: const Icon(Icons.add),
-        label: Text(l.openAccount),
-      ),
-      body: RefreshIndicator(
-        onRefresh: () => ref.refresh(accountsProvider.future),
-        child: AsyncView(
-          value: accounts,
-          onRetry: () => ref.invalidate(accountsProvider),
-          data: (list) => FormWidth(
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-              children: [
-                if (name.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(l.hello(name), style: Theme.of(context).textTheme.headlineSmall),
-                  ),
-                if (list.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 48),
-                    child: Text(l.noAccounts, textAlign: TextAlign.center),
-                  ),
-                if (list.isNotEmpty) const _QuickActions(),
-                for (final a in list) AccountCard(account: a),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class AccountCard extends StatelessWidget {
-  const AccountCard({super.key, required this.account});
-
-  final Account account;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final theme = Theme.of(context);
-    final balance = account.balance;
-    final status = switch (account.status) {
-      'frozen' => l.accountStatusFrozen,
-      'closed' => l.accountStatusClosed,
-      _ => null,
-    };
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.push('/accounts/${account.id}'),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: Text(account.product.name, style: theme.textTheme.titleMedium)),
-                  if (status != null) Chip(label: Text(status), visualDensity: VisualDensity.compact),
-                ],
-              ),
-              Text(account.accountNumber, style: theme.textTheme.bodyMedium?.copyWith(letterSpacing: 1.2)),
-              const SizedBox(height: 12),
-              Text(l.balance, style: theme.textTheme.labelMedium),
-              Text(
-                balance == null ? l.balanceUnknown : formatMoney(balance, account.currency),
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// Opens an account: the customer chooses a product.
 class OpenAccountScreen extends ConsumerStatefulWidget {
@@ -143,6 +37,7 @@ class _OpenAccountScreenState extends ConsumerState<OpenAccountScreen> {
     try {
       final account = await ref.read(apiProvider).openAccount(_productId!);
       ref.invalidate(accountsProvider);
+      ref.invalidate(recentActivityProvider);
       messenger.showSnackBar(SnackBar(content: Text(l.accountOpened(account.accountNumber))));
       if (mounted) context.pushReplacement('/accounts/${account.id}');
     } on ApiException catch (e) {
@@ -290,8 +185,6 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final l = context.l10n;
     final theme = Theme.of(context);
     final account = ref.watch(accountProvider(widget.accountId));
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    final dateFormat = DateFormat.yMMMd(locale).add_Hm();
     return Scaffold(
       appBar: AppBar(title: Text(account.value?.product.name ?? l.accountTitle)),
       body: RefreshIndicator(
@@ -316,7 +209,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Row(
                     children: [
                       Expanded(
@@ -343,8 +236,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               SliverToBoxAdapter(child: ChargesSection(accountId: widget.accountId)),
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                  child: Text(l.history, style: theme.textTheme.titleMedium),
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+                  child: Semantics(header: true, child: Text(l.history, style: theme.textTheme.titleMedium)),
                 ),
               ),
               if (_entries.isEmpty && _done)
@@ -354,27 +247,12 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     child: Text(l.noHistory, textAlign: TextAlign.center),
                   ),
                 ),
-              SliverList.separated(
-                itemCount: _entries.length,
-                separatorBuilder: (_, _) => const Divider(height: 1, indent: 16, endIndent: 16),
-                itemBuilder: (context, i) {
-                  final e = _entries[i];
-                  final color = e.isCredit ? theme.colorScheme.primary : theme.colorScheme.onSurface;
-                  return ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: e.isCredit
-                          ? theme.colorScheme.primaryContainer
-                          : theme.colorScheme.surfaceContainerHighest,
-                      child: Icon(e.isCredit ? Icons.south_west : Icons.north_east, size: 18, color: color),
-                    ),
-                    title: Text(e.description.isEmpty ? '—' : e.description),
-                    subtitle: Text(dateFormat.format(e.at.toLocal())),
-                    trailing: Text(
-                      '${e.isCredit ? '+' : '−'}${formatMoney(e.amount, e.currency)}',
-                      style: theme.textTheme.titleSmall?.copyWith(color: color),
-                    ),
-                  );
-                },
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverList.builder(
+                  itemCount: _entries.length,
+                  itemBuilder: (context, i) => EntryTile(entry: _entries[i]),
+                ),
               ),
               SliverToBoxAdapter(
                 child: Padding(
@@ -409,73 +287,33 @@ class _AccountHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final balance = account.balance;
-    return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(20),
-      // The bank's own green, in light and dark alike, with white and gold on it.
-      decoration: BoxDecoration(color: brandGreen, borderRadius: BorderRadius.circular(16)),
-      child: DefaultTextStyle(
-        style: TextStyle(color: Colors.white),
+    final line = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      child: FrostedCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l.balance, style: TextStyle(color: Colors.white70)),
-            const SizedBox(height: 4),
-            Text(
-              balance == null ? l.balanceUnknown : formatMoney(balance, account.currency),
-              key: const Key('balance'),
-              style: theme.textTheme.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 16),
-            Text(l.accountNumber, style: TextStyle(color: Colors.white70)),
-            Text(account.accountNumber, style: const TextStyle(fontSize: 18, letterSpacing: 1.5)),
-            const SizedBox(height: 8),
             Text(
               '${productTypeName(l, account.product.type)} · ${l.openedOn(DateFormat.yMMMd(locale).format(account.openedAt.toLocal()))}',
-              style: const TextStyle(color: brandGold),
+              style: line,
             ),
+            const SizedBox(height: 6),
+            KeyedSubtree(
+              key: const Key('balance'),
+              child: balance == null
+                  ? Text(l.balanceUnknown, style: theme.textTheme.titleMedium)
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: BigAmount(balance, account.currency),
+                    ),
+            ),
+            const SizedBox(height: 10),
+            Text(l.accountNumber, style: line),
+            SelectableText(account.accountNumber, style: theme.textTheme.titleMedium?.copyWith(letterSpacing: 1.2)),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Shortcuts to the money screens, above the accounts.
-class _QuickActions extends StatelessWidget {
-  const _QuickActions();
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    Widget action(Key key, IconData icon, String label, String path) => Expanded(
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: key,
-          onTap: () => context.push(path),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
-            child: Column(
-              children: [
-                Icon(icon, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(height: 6),
-                Text(label, textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelMedium),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        children: [
-          action(const Key('home-send'), Icons.send, l.sendMoney, '/send'),
-          action(const Key('home-transfers'), Icons.swap_horiz, l.transfersTitle, '/transfers'),
-          action(const Key('home-recipients'), Icons.people_outline, l.recipientsTitle, '/recipients'),
-          action(const Key('home-loans'), Icons.savings_outlined, l.loansTitle, '/loans'),
-        ],
       ),
     );
   }

@@ -2,7 +2,7 @@
 
 A core banking system for a two-branch bank in Tanzania, built as a portfolio project: a Go backend of services around a double-entry ledger, a Flutter app for customers, and a React portal for bank staff.
 
-> **Status:** Phases 1–3 are done: staff identity, branches and KYC; accounts, tellers and cash; transfers, interest, fees, month-end and statements, with the Flutter app and the React staff portal. Phase 4, loans, is in progress.
+> **Status:** Phases 1–4 are done: staff identity, branches and KYC; accounts, tellers and cash; transfers, interest, fees, month-end and statements; and loans, with the Flutter app and the React staff portal. Phase 5a, the customer app's new look as **BOT** and sign-in with a 4-digit PIN on a trusted phone, is in progress.
 
 ## Repository layout
 
@@ -81,6 +81,7 @@ Built in this project, on top of it:
 - Transfers between customers, daily interest, withholding tax, fees, month-end, dormancy and statements (Phase 3)
 - The Flutter customer app and the React staff portal (Phases 2–3)
 - Loans: applications, maker-checker approval, disbursement, collections, penalties, classification, provisioning and write-off (Phase 4)
+- The customer app as BOT: a new look, five tabs, light and dark, and sign-in with a PIN on a phone the bank trusts after an SMS code (Phase 5a; the SMS is simulated and lands in Mailpit)
 
 ## License
 

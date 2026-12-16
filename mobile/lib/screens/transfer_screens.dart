@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:intl/intl.dart';
 
 import '../api/api_exception.dart';
@@ -12,13 +13,11 @@ import '../theme.dart';
 import '../util/fees.dart';
 import '../util/idempotency.dart';
 import '../util/money.dart';
+import '../widgets/bot/bot.dart';
 import '../widgets/common.dart';
 
 /// A 13-digit account number, once spaces are gone.
 final _accountNumber = RegExp(r'^\d{13}$');
-
-/// Amber dark enough to read on a light background, for what's still waiting.
-const _pending = Color(0xFF9A6700);
 
 String _digits(String s) => s.replaceAll(RegExp(r'\s'), '');
 
@@ -173,6 +172,8 @@ class _SendMoneyScreenState extends ConsumerState<SendMoneyScreen> {
   });
 
   Future<void> _send() async {
+    // A second tap before the button greys out or goes: one send is enough.
+    if (_busy || _step != _Step.confirm) return;
     final d = _draft!;
     setState(() {
       _busy = true;
@@ -188,6 +189,7 @@ class _SendMoneyScreenState extends ConsumerState<SendMoneyScreen> {
           );
       ref.invalidate(accountsProvider);
       ref.invalidate(accountProvider(d.from.id));
+      ref.invalidate(recentActivityProvider);
       if (!mounted) return;
       setState(() {
         _result = t;
@@ -232,7 +234,8 @@ class _SendMoneyScreenState extends ConsumerState<SendMoneyScreen> {
         if (!didPop && _step == _Step.confirm && !_busy) _backToDetails();
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(title), automaticallyImplyLeading: _step != _Step.result),
+        // The receipt has its own glow, from the top; Done leads on.
+        appBar: _step == _Step.result ? null : AppBar(title: Text(title)),
         body: switch (_step) {
           _Step.details => _details(context),
           _Step.confirm => _ConfirmView(
@@ -358,7 +361,9 @@ class _SendMoneyScreenState extends ConsumerState<SendMoneyScreen> {
                   key: const Key('amount'),
                   controller: _amount,
                   decoration: InputDecoration(labelText: l.amountIn(from.currency)),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w300),
+                  // The keypad below types it; a hardware keyboard works too.
+                  keyboardType: TextInputType.none,
                   inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d,. ]'))],
                   onChanged: (_) => _clearFieldError('amount'),
                   validator: (v) {
@@ -366,6 +371,14 @@ class _SendMoneyScreenState extends ConsumerState<SendMoneyScreen> {
                     if (minor == null || minor <= 0) return (v ?? '').trim().isEmpty ? l.issueRequired : l.issueAmount;
                     return _fieldErrors['amount'];
                   },
+                ),
+                _LeftAfter(controller: _amount, from: from, own: _own),
+                const SizedBox(height: 8),
+                AmountKeypad(
+                  controller: _amount,
+                  currency: from.currency,
+                  quickAmounts: from.currency == 'TZS' ? const [1000000, 2000000, 5000000, 10000000] : const [],
+                  onChanged: (_) => setState(() => _clearFieldError('amount')),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
@@ -454,60 +467,57 @@ class _ConfirmView extends StatelessWidget {
     final fee = draft.fee;
     return FormWidth(
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
-          Text(r.own ? l.confirmOwnIntro : l.confirmIntro, style: theme.textTheme.bodyLarge),
+          Text(
+            r.own ? l.confirmOwnIntro : l.confirmIntro,
+            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 20),
+          Center(child: Initials(r.name, size: 56)),
+          const SizedBox(height: 10),
+          Text(
+            r.name,
+            key: const Key('recipient-name'),
+            style: theme.textTheme.titleLarge,
+            textAlign: TextAlign.center,
+          ),
+          Text(r.accountNumber, style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
           const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l.toLabel, style: theme.textTheme.labelMedium),
-                  Text(r.name, key: const Key('recipient-name'), style: theme.textTheme.headlineSmall),
-                  Text(r.accountNumber, style: theme.textTheme.bodyMedium?.copyWith(letterSpacing: 1.2)),
-                  const Divider(height: 28),
-                  _Row(label: l.fromAccount, value: '${draft.from.product.name} · ${draft.from.accountNumber}'),
-                  if (draft.note.isNotEmpty) _Row(label: l.noteLabel, value: draft.note),
-                  const SizedBox(height: 8),
-                  _Row(label: l.amount, value: formatMoney(draft.amount, c), valueKey: const Key('amount-value')),
+          Center(
+            child: FittedBox(fit: BoxFit.scaleDown, child: BigAmount(draft.amount, c)),
+          ),
+          const SizedBox(height: 20),
+          SolidCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _Row(label: l.fromAccount, value: '${draft.from.product.name} · ${draft.from.accountNumber}'),
+                if (draft.note.isNotEmpty) _Row(label: l.noteLabel, value: draft.note),
+                _Row(label: l.amount, value: formatMoney(draft.amount, c), valueKey: const Key('amount-value')),
+                _Row(
+                  label: l.fee,
+                  value: fee == null
+                      ? l.feeUnknown
+                      : fee == 0
+                      ? l.feeFree
+                      : formatMoney(fee, c),
+                  valueKey: const Key('fee'),
+                ),
+                const Divider(height: 20),
+                _Row(label: l.total, value: formatMoney(draft.total, c), valueKey: const Key('total'), strong: true),
+                if (draft.from.balance != null)
                   _Row(
-                    label: l.fee,
-                    value: fee == null
-                        ? l.feeUnknown
-                        : fee == 0
-                        ? l.feeFree
-                        : formatMoney(fee, c),
-                    valueKey: const Key('fee'),
+                    label: l.leftAfterLabel,
+                    value: formatMoney(draft.from.balance! - draft.total, c),
+                    valueKey: const Key('confirm-left'),
                   ),
-                  const Divider(height: 20),
-                  _Row(label: l.total, value: formatMoney(draft.total, c), valueKey: const Key('total'), strong: true),
-                ],
-              ),
+              ],
             ),
           ),
           if (error != null) ...[
             const SizedBox(height: 12),
-            Card(
-              key: const Key('send-error'),
-              color: theme.colorScheme.errorContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Icon(Icons.error_outline, color: theme.colorScheme.onErrorContainer),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        sendErrorText(l, error!),
-                        style: TextStyle(color: theme.colorScheme.onErrorContainer),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            NoticeCard(key: const Key('send-error'), text: sendErrorText(l, error!)),
           ],
           const SizedBox(height: 20),
           BusyButton(
@@ -520,6 +530,38 @@ class _ConfirmView extends StatelessWidget {
           TextButton(key: const Key('change-details'), onPressed: busy ? null : onChange, child: Text(l.changeDetails)),
         ],
       ),
+    );
+  }
+}
+
+/// What the account will hold after this transfer and its fee, as the
+/// customer types: a nudge, not a check (the server decides).
+class _LeftAfter extends StatelessWidget {
+  const _LeftAfter({required this.controller, required this.from, required this.own});
+
+  final TextEditingController controller;
+  final Account from;
+  final bool own;
+
+  @override
+  Widget build(BuildContext context) {
+    final balance = from.balance;
+    if (balance == null) return const SizedBox.shrink();
+    return ValueListenableBuilder(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        final amount = parseMoney(value.text, from.currency) ?? 0;
+        final left = balance - amount - (amount > 0 ? (transferFee(from, own: own) ?? 0) : 0);
+        final theme = Theme.of(context);
+        return Padding(
+          padding: const EdgeInsets.only(top: 6, left: 4),
+          child: Text(
+            context.l10n.leftAfter(formatMoney(left, from.currency)),
+            key: const Key('left-after'),
+            style: theme.textTheme.bodySmall?.copyWith(color: left < 0 ? theme.colorScheme.error : null),
+          ),
+        );
+      },
     );
   }
 }
@@ -585,36 +627,32 @@ class _ResultView extends StatelessWidget {
       TransferStatus.failed => (Icons.cancel, theme.colorScheme.error, l.transferFailedTitle, l.transferFailedBody),
       _ => (Icons.schedule, brandGold, l.transferPostingTitle, l.transferPostingBody),
     };
-    return FormWidth(
-      child: ListView(
-        key: const Key('transfer-result'),
-        padding: const EdgeInsets.all(24),
-        children: [
-          Icon(icon, size: 72, color: color),
-          const SizedBox(height: 12),
-          Text(title, textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
-          const SizedBox(height: 12),
-          Text(body, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
-          const SizedBox(height: 20),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  _Row(label: l.toLabel, value: '${draft.recipient.name} · ${t.toAccountNumber}'),
-                  _Row(label: l.amount, value: formatMoney(t.amount, t.currency)),
-                  _Row(
-                    label: l.fee,
-                    value: t.fee == 0 ? l.feeFree : formatMoney(t.fee, t.currency),
-                    valueKey: const Key('result-fee'),
-                  ),
-                  _Row(label: l.total, value: formatMoney(t.total, t.currency), strong: true),
-                ],
-              ),
-            ),
+    final status = transferStatusText(l, t);
+    return KeyedSubtree(
+      key: const Key('transfer-result'),
+      child: ReceiptView(
+        title: title,
+        body: body,
+        icon: icon,
+        iconColor: color,
+        amount: t.amount,
+        currency: t.currency,
+        reference: t.id,
+        rows: [
+          ValueRow(label: l.toLabel, value: '${draft.recipient.name} · ${t.toAccountNumber}'),
+          ValueRow(
+            label: l.fee,
+            value: t.fee == 0 ? l.feeFree : formatMoney(t.fee, t.currency),
+            valueKey: const Key('result-fee'),
           ),
-          const SizedBox(height: 24),
-          BusyButton(key: const Key('done'), label: l.done, onPressed: () => context.go('/home')),
+          ValueRow(label: l.total, value: formatMoney(t.total, t.currency), strong: true),
+        ],
+        doneKey: const Key('done'),
+        onDone: () => context.go('/home'),
+        onShare: () => SharePlus.instance.share(
+          ShareParams(text: l.shareTransferText(t.id, formatMoney(t.amount, t.currency), draft.recipient.name, status)),
+        ),
+        more: [
           const SizedBox(height: 8),
           TextButton(onPressed: () => context.pushReplacement('/transfers'), child: Text(l.viewTransfers)),
         ],
@@ -715,7 +753,7 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
               }
               final t = _items[i];
               final incoming = t.isReceived;
-              final color = incoming ? theme.colorScheme.primary : theme.colorScheme.onSurface;
+              final color = incoming ? context.bot.moneyIn : theme.colorScheme.onSurface;
               final settled = t.status == TransferStatus.posted;
               final details = [
                 dateFormat.format(t.createdAt.toLocal()),
@@ -724,43 +762,57 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
                 if (t.status == TransferStatus.rejected && t.decisionReason.isNotEmpty)
                   l.declineReason(t.decisionReason),
               ];
-              return ListTile(
+              final waiting = t.status == TransferStatus.pendingReview || t.status == TransferStatus.posting;
+              return Padding(
                 key: Key('transfer-${t.id}'),
-                leading: CircleAvatar(
-                  backgroundColor: incoming
-                      ? theme.colorScheme.primaryContainer
-                      : theme.colorScheme.surfaceContainerHighest,
-                  child: Icon(incoming ? Icons.south_west : Icons.north_east, size: 18, color: color),
-                ),
-                title: Text(
-                  incoming
-                      ? l.transferFrom(t.fromAccountNumber)
-                      : l.transferTo(t.toName.isEmpty ? t.toAccountNumber : t.toName),
-                ),
-                subtitle: Text(details.join(' · ')),
-                isThreeLine: details.length > 2,
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '${incoming ? '+' : '−'}${formatMoney(t.amount, t.currency)}',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: color,
-                        decoration: t.status == TransferStatus.rejected || t.status == TransferStatus.failed
-                            ? TextDecoration.lineThrough
-                            : null,
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: theme.cardTheme.color,
+                        borderRadius: BorderRadius.circular(BotTokens.radiusSm),
+                      ),
+                      child: Icon(incoming ? Icons.south_west : Icons.north_east, size: 18),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            incoming
+                                ? l.transferFrom(t.fromAccountNumber)
+                                : l.transferTo(t.toName.isEmpty ? t.toAccountNumber : t.toName),
+                            style: theme.textTheme.titleSmall,
+                          ),
+                          Text(details.join(' · '), style: theme.textTheme.bodySmall),
+                        ],
                       ),
                     ),
-                    if (!settled)
-                      Text(
-                        transferStatusText(l, t),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: t.status == TransferStatus.pendingReview || t.status == TransferStatus.posting
-                              ? _pending
-                              : theme.colorScheme.error,
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${incoming ? '+' : '−'}${formatMoney(t.amount, t.currency)}',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: color,
+                            decoration: t.status == TransferStatus.rejected || t.status == TransferStatus.failed
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
                         ),
-                      ),
+                        if (!settled) ...[
+                          const SizedBox(height: 4),
+                          StatusPill(transferStatusText(l, t), tone: waiting ? PillTone.peach : PillTone.overdue),
+                        ],
+                      ],
+                    ),
                   ],
                 ),
               );

@@ -1,5 +1,5 @@
 name: kilele_bank
-description: "Kilele Bank's customer app: onboarding, KYC and accounts."
+description: "BOT, Kilele Bank's customer app: onboarding, KYC, accounts, payments and loans."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -29,3 +29,12 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  # Plus Jakarta Sans, bundled so it works offline and in tests. SIL Open
+  # Font License: assets/fonts/OFL.txt. One variable file: FontWeight sets
+  # its weight axis.
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans.ttf
+        - asset: assets/fonts/PlusJakartaSans-Italic.ttf
+          style: italic

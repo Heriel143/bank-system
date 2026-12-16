@@ -19,6 +19,9 @@ enum IssueKind {
   nidaRequired,
   nida,
   branch,
+  accountNumber,
+  pinFormat,
+  weakPin,
 }
 
 class Issue {
@@ -128,3 +131,10 @@ Issue? validateNida(String value, {required String nationality}) {
 }
 
 Issue? validateBranch(String? id) => id == null || id.isEmpty ? const Issue(IssueKind.branch) : null;
+
+/// An account number: 13 digits, spaces allowed as people group them.
+Issue? validateAccountNumber(String value) {
+  final digits = value.replaceAll(' ', '');
+  if (digits.isEmpty) return const Issue(IssueKind.required);
+  return RegExp(r'^[0-9]{13}$').hasMatch(digits) ? null : const Issue(IssueKind.accountNumber);
+}

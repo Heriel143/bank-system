@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../api/models.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../state/providers.dart';
+import '../theme.dart';
+import '../widgets/bot/bot.dart';
 import '../widgets/common.dart';
 import 'auth_screens.dart';
 import 'profile_screen.dart';
@@ -19,7 +21,7 @@ class GateScreen extends ConsumerWidget {
     final customer = ref.watch(customerProvider);
     if (customer case AsyncData(:final value)) {
       final to = switch (value?.status) {
-        null => '/profile',
+        null => '/profile/details',
         CustomerStatus.active => '/home',
         _ => '/kyc',
       };
@@ -87,12 +89,15 @@ class KycScreen extends ConsumerWidget {
         data: (c) {
           if (c == null) {
             return Center(
-              child: FilledButton(onPressed: () => context.go('/profile'), child: Text(l.continueLabel)),
+              child: FilledButton(onPressed: () => context.go('/profile/details'), child: Text(l.continueLabel)),
             );
           }
           return RefreshIndicator(
             onRefresh: () => ref.refresh(customerProvider.future),
-            child: FormWidth(child: _StatusView(customer: c)),
+            child: GlowBackground(
+              height: 380,
+              child: FormWidth(child: _StatusView(customer: c)),
+            ),
           );
         },
       ),
@@ -119,42 +124,51 @@ class _StatusView extends StatelessWidget {
         status == CustomerStatus.suspended ||
         status == CustomerStatus.closed ||
         customer.askedForMore;
-    final color = bad ? theme.colorScheme.error : theme.colorScheme.primary;
+    final pill = bad ? context.bot.overdue : context.bot.lilac;
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
       children: [
-        Icon(text.icon, size: 64, color: color),
-        const SizedBox(height: 16),
-        Text(
-          text.title,
-          key: const Key('kyc-title'),
-          textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall?.copyWith(color: color),
+        Center(
+          child: Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(color: pill.background, shape: BoxShape.circle),
+            child: Icon(text.icon, size: 36, color: pill.foreground),
+          ),
         ),
-        const SizedBox(height: 12),
-        Text(text.body, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
+        const SizedBox(height: 20),
+        Semantics(
+          header: true,
+          child: Text(
+            text.title,
+            key: const Key('kyc-title'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineMedium,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          text.body,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
         if (showReason) ...[
           const SizedBox(height: 16),
-          Card(
+          Container(
             key: const Key('kyc-reason'),
-            color: theme.colorScheme.errorContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l.kycReason,
-                    style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onErrorContainer),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    review.reason,
-                    style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onErrorContainer),
-                  ),
-                ],
-              ),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: context.bot.overdue.background,
+              borderRadius: BorderRadius.circular(BotTokens.radiusMd),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l.kycReason, style: theme.textTheme.labelLarge?.copyWith(color: context.bot.overdue.foreground)),
+                const SizedBox(height: 4),
+                Text(review.reason, style: theme.textTheme.bodyLarge?.copyWith(color: context.bot.overdue.foreground)),
+              ],
             ),
           ),
         ],
@@ -181,11 +195,7 @@ class _StatusView extends StatelessWidget {
       CustomerStatus.pendingKyc || CustomerStatus.rejected => [
         BusyButton(key: const Key('kyc-documents'), label: l.addDocuments, onPressed: () => context.go('/documents')),
         const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: () => context.go('/profile'),
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          child: Text(l.editProfile),
-        ),
+        OutlinedButton(onPressed: () => context.go('/profile/details'), child: Text(l.editProfile)),
       ],
       _ => const [],
     };
@@ -204,15 +214,39 @@ class _Steps extends StatelessWidget {
     final theme = Theme.of(context);
     final submitted = status != CustomerStatus.pendingKyc && status != CustomerStatus.rejected;
     final reviewed = status == CustomerStatus.active || status == CustomerStatus.suspended;
-    Widget step(String label, bool done, bool current) => ListTile(
-      dense: true,
-      leading: Icon(
-        done ? Icons.check_circle : (current ? Icons.radio_button_checked : Icons.radio_button_unchecked),
-        color: done || current ? theme.colorScheme.primary : theme.colorScheme.outline,
-      ),
-      title: Text(label, style: current ? const TextStyle(fontWeight: FontWeight.w600) : null),
-    );
-    return Card(
+    Widget step(String label, bool done, bool current) {
+      final pill = done ? context.bot.sage : (current ? context.bot.peach : null);
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: pill?.background ?? theme.colorScheme.surfaceContainerHighest,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                done ? Icons.check : (current ? Icons.more_horiz : Icons.circle_outlined),
+                size: 16,
+                color: pill?.foreground ?? theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.bodyLarge?.copyWith(fontWeight: current ? FontWeight.w600 : null),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SolidCard(
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
         children: [
           step(l.stepDetails, true, false),

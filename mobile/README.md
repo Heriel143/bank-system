@@ -1,4 +1,4 @@
-# Kilele Bank: the customer app
+# BOT: Kilele Bank's customer app
 
 The Flutter app customers use to join the bank and see their money: sign up,
 fill in their details, photograph their ID and a selfie, follow their
@@ -6,7 +6,22 @@ application, and once approved, open accounts, read their history, send
 money, keep saved recipients, see the interest they earn and the fees they
 pay, and download monthly statements; and borrow: compare loans and what they
 cost, apply, follow the application, and repay or pay off. In English and
-Kiswahili.
+Kiswahili, light and dark.
+
+The app is called **BOT**; the bank behind it is still Kilele Bank. Its look
+follows the BOT design canvas: a sand ground, a peach and lilac glow behind the
+one figure that matters, Plus Jakarta Sans (bundled under `assets/fonts/`,
+OFL), and a dark floating tab bar with Home, Pay, Loans, Statement and
+Profile.
+
+| Welcome | Home | Confirm a transfer | Statement |
+|---|---|---|---|
+| ![Welcome](docs/screenshots/welcome.png) | ![Home](docs/screenshots/home.png) | ![Confirm](docs/screenshots/confirm.png) | ![Statement](docs/screenshots/statement.png) |
+| **Loan calculator** | **PIN, dark, Kiswahili** | **Home, dark, Kiswahili** | |
+| ![Loan quote](docs/screenshots/loan-quote.png) | ![PIN](docs/screenshots/pin-dark-sw.png) | ![Home in Kiswahili](docs/screenshots/home-dark-sw.png) | |
+
+Screenshots from the Android emulator (Pixel 7, Android 35) against the local
+stack, as the demo customer Baraka.
 
 Flutter 3.44, Material 3, Riverpod, go_router, dio, flutter_secure_storage,
 image_picker and share_plus. Money is always an integer number of minor units, formatted
@@ -25,8 +40,18 @@ docker compose --profile app up -d --build --wait
 make admin && make seed-demo
 ```
 
-`amina@example.com`, password `correct horse battery staple`, is an approved
-customer with a funded account.
+Customers sign in with a 4-digit PIN on a phone BOT trusts. The first time on
+a phone, "I already bank with BOT" asks for the name on the account, the
+account number and the phone number; BOT sends a 6-digit code by SMS, then
+asks for the PIN. The SMS is simulated: it arrives in Mailpit, at
+<http://localhost:8025>, addressed to `<phone>@sms.kilele.test`. After that,
+the phone opens straight to "Karibu tena" and the PIN. Five wrong PINs, 90
+days unused, "Forget this phone" or cleared app data mean the full check
+again.
+
+The demo customers (Amina, Baraka and the others `make seed-demo` creates)
+share one PIN, `DEMO_CUSTOMER_PIN` in `backend/.env`; the seed makes one if
+it's missing and never prints it.
 
 Then, from `mobile/`, pick a target.
 
@@ -85,6 +110,12 @@ with a virtual device. Once:
 
    ```bash
    flutter config --jdk-dir /usr/lib/jvm/java-17-openjdk-amd64
+   ```
+
+   With Android Studio installed, its bundled JDK works too; for the snap:
+
+   ```bash
+   flutter config --jdk-dir /snap/android-studio/current/jbr
    ```
 
 2. Install the command-line tools, a system image and the emulator, with
@@ -151,14 +182,28 @@ in `.github/workflows/ci.yml`). Lines are 120 characters
 - `test/loans_units_test.dart`: the loan models from the server's JSON, the
   client's loan requests, and every loan error code in words, in both
   languages.
+- `test/login_test.dart` and `test/api_login_test.dart`: the PIN, the phone
+  check, the code and its resend countdown, wrong PINs, forgot PIN, "Not
+  you?", and the HTTP client's side of each.
+- `test/theme_test.dart`: every text and ground pair in both themes meets
+  WCAG contrast (4.5:1, or 3:1 for large text).
+- `test/bot_widgets_test.dart`, `test/shell_test.dart`,
+  `test/send_keypad_test.dart` and `test/bot_screens_test.dart`: the BOT
+  pieces, the tabs, the keypad and receipt, My accounts, the overdue banner,
+  the calculator's sliders and the saved theme.
+- `test/layout_test.dart`: every main screen at 390×844 in English and
+  Kiswahili, light and dark, with nothing overflowing, and the offline state.
 
 ## How it's built
 
 ```
 lib/
   api/          the HTTP client: models, errors, token store, refresh interceptor
-  state/        Riverpod providers: the session, the language, fetched data
-  screens/      one file per part of the journey
+  state/        Riverpod providers: the session, language, theme, fetched data
+  screens/      one file per part of the journey; shell.dart holds the tabs
+  theme/        the BOT tokens: colours, radii, spacing, light and dark
+  widgets/bot/  BOT pieces: glow, frosted cards, big amounts, pills, keypads,
+                the confirm sheet, the receipt, the PIN pad, the tab bar
   util/         validation (the server's rules, checked first) and money
   l10n/         app_en.arb and app_sw.arb; Dart is generated on pub get
   router.dart   go_router, redirecting on the session
@@ -170,6 +215,10 @@ lib/
   once. Refresh tokens rotate and work once, so concurrent requests share a
   single refresh. A refused refresh token ends the session; a network failure
   doesn't.
+- **Signing in.** A trusted phone keeps a device id and secret in secure
+  storage, with the customer's name for "Karibu tena". `/v1/auth/pin-login`
+  sends them with the PIN; a `device_not_trusted` answer clears them and the
+  app goes back to the phone check. Registration takes an email and a PIN.
 - **Where a customer lands.** After sign-in, the gate screen reads
   `/v1/customers/me`: no profile → the profile form; `active` → home;
   anything else → the application screen, which explains the status and
@@ -207,5 +256,5 @@ lib/
 ## Language
 
 Strings are in `lib/l10n/app_en.arb` and `app_sw.arb`; add a key to both.
-The language is chosen from any screen's translate icon or from Settings, and
-kept between runs.
+The language is chosen with the EN | SW switch on the sign-in screens or in
+Profile, and kept between runs, like the Light, Dark or Like the phone choice.

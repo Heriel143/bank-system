@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appName": "Kilele Bank",
+  "appName": "BOT",
   "tagline": "Banking at the top, wherever you are.",
   "welcomeBody": "Open an account from your phone: tell us about yourself, take a photo of your ID and a selfie, and we'll do the rest.",
   "createAccount": "Create an account",
@@ -210,7 +210,7 @@
   "language": "Language",
   "english": "English",
   "swahili": "Kiswahili",
-  "signOutConfirm": "Sign out of Kilele Bank?",
+  "signOutConfirm": "Sign out of BOT?",
   "issuePhoneTaken": "Another customer has this phone number",
   "issueNidaTaken": "Another customer has this NIDA number",
   "errDocumentsMissing": "Add an identity document and a selfie first.",
@@ -740,5 +740,243 @@
   "errRepaymentKeyReused": "This payment was already sent with a different amount. Start again.",
   "errRepayInsufficientFunds": "There isn't enough money in your repayment account for this payment.",
   "errRepayMinBalance": "Your repayment account must keep its minimum balance. Pay less, or add money first.",
-  "errLoanCustomerNotActive": "You can borrow once the bank approves you."
+  "errLoanCustomerNotActive": "You can borrow once the bank approves you.",
+  "keypadDelete": "Delete",
+  "receiptReference": "Reference",
+  "receiptShare": "Share receipt",
+  "copyReference": "Copy reference",
+  "copied": "Copied",
+  "haveAccount2": "I already bank with BOT",
+  "stepOf": "Step {step} of {total}",
+  "@stepOf": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "registerTitle": "Your email",
+  "registerBody": "For statements and receipts. You'll sign in with a PIN, not a password.",
+  "createPinTitle": "Create a PIN",
+  "createPinBody": "4 digits to sign in with. Not 1234, and not one digit four times.",
+  "confirmPinTitle": "Enter it again",
+  "confirmPinBody": "So we know you've got it.",
+  "pinsDiffer": "The PINs don't match. Choose one again.",
+  "issueWeakPin": "Too easy to guess. Avoid repeats and runs like 1234.",
+  "issuePinFormat": "A PIN is 4 digits.",
+  "phoneCheckTitle": "Let's check it's you",
+  "phoneCheckBody": "The name on your account, its number, and the mobile number BOT has for you.",
+  "resetPinTitle": "Forgot your PIN?",
+  "resetPinBody": "Check it's you, and choose a new one. Your other phones will be signed out.",
+  "nameOnAccount": "Name on the account",
+  "nameOnAccountHint": "As it is on your account, like Baraka Kweka",
+  "sendCode": "Send code",
+  "codeTitle": "Enter the code",
+  "codeBody": "We sent 6 digits to {phone}. They work for 5 minutes.",
+  "@codeBody": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "resendIn": "Send a new code in {seconds}s",
+  "@resendIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "resendCode": "Send a new code",
+  "codeSent": "A new code is on its way.",
+  "codeNeverAsk": "BOT staff will never ask you for this code.",
+  "enterPinTitle": "Enter your PIN",
+  "enterPinBody": "The 4 digits you chose when you joined BOT.",
+  "newPinTitle": "Choose a new PIN",
+  "welcomeBack": "Karibu tena, {name}",
+  "@welcomeBack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "welcomeBackNoName": "Karibu tena",
+  "forgotPin": "Forgot PIN?",
+  "notYou": "Not {name}?",
+  "@notYou": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notYouNoName": "Not you?",
+  "pinEntered": "{count} of {total} entered",
+  "@pinEntered": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "errDetailsMismatch": "Those details don't match our records. Check them and try again.",
+  "errTooManyCodes": "Too many codes in the last hour. Try again later.",
+  "errResendTooSoon": "Wait {seconds} seconds before asking for another code.",
+  "@errResendTooSoon": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "errWrongCode": "{tries, plural, =1{That code isn't right. 1 try left.} other{That code isn't right. {tries} tries left.}}",
+  "@errWrongCode": {
+    "placeholders": {
+      "tries": {
+        "type": "int"
+      }
+    }
+  },
+  "errCodeExpired": "That code has expired. Ask for a new one.",
+  "errCodeUsed": "That code has been used. Start again.",
+  "errTooManyTries": "Too many wrong tries. Start again for a new code.",
+  "errWrongPin": "{tries, plural, =1{Wrong PIN. 1 try left before this phone needs checking again.} other{Wrong PIN. {tries} tries left.}}",
+  "@errWrongPin": {
+    "placeholders": {
+      "tries": {
+        "type": "int"
+      }
+    }
+  },
+  "errPinNotSet": "You haven't chosen a PIN yet. Use Forgot PIN to choose one.",
+  "errDeviceNotTrusted": "For your safety, let's check it's you again.",
+  "errUsePin": "This account signs in with a PIN.",
+  "errTooManyAttempts": "Too many tries with that account number. Wait 15 minutes.",
+  "tabHome": "Home",
+  "tabPay": "Pay",
+  "tabLoans": "Loans",
+  "tabStatement": "Statement",
+  "tabProfile": "Profile",
+  "payTitle": "Pay",
+  "payBotAccount": "To a BOT account",
+  "payBotAccountBody": "Instant, to anyone who banks with BOT",
+  "payRecipientsBody": "People you send to often",
+  "payHistoryBody": "What you've sent, and where it is",
+  "payLater": "Bills, GePG control numbers and other banks are coming to BOT soon.",
+  "statementNoAccount": "Open an account to see its statement here.",
+  "recentActivity": "Recent activity",
+  "seeAll": "See all",
+  "hideBalance": "Hide balance",
+  "showBalance": "Show balance",
+  "myAccounts": "My accounts",
+  "myAccountsTotal": "All your {currency} accounts",
+  "@myAccountsTotal": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "openAnother": "Open another account",
+  "showOnHome": "Show this account on Home",
+  "accountDetails": "Account details",
+  "changeAccount": "Change account: {account}",
+  "@changeAccount": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "nextInstalment": "{product} · next instalment",
+  "@nextInstalment": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "onDate": "on {date}",
+  "@onDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "instalmentsPaid": "{paid} of {total} paid",
+  "@instalmentsPaid": {
+    "placeholders": {
+      "paid": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "noActivity": "Nothing here yet",
+  "noActivityBody": "Money in and out of this account shows here.",
+  "homeNoAccountBody": "Open an account to start saving, sending and borrowing.",
+  "actionSend": "Send",
+  "leftAfter": "Left after: {amount}",
+  "shareTransferText": "BOT transfer {reference}: {amount} to {name}, {status}.",
+  "@leftAfter": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@shareTransferText": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "leftAfterLabel": "Left after",
+  "searchRecipients": "Search by name or number",
+  "someoneNew": "Someone new",
+  "someoneNewBody": "Save an account number to send to",
+  "noMatches": "Nobody matches that",
+  "noMatchesBody": "Check the spelling, or add them as someone new.",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "whatCouldIBorrow": "What could I borrow?",
+  "whatCouldIBorrowBody": "See the cost before you apply",
+  "payOverdue": "Pay overdue",
+  "appearance": "Appearance",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "themeSystem": "Auto",
+  "profileMoney": "Money",
+  "profileYou": "You",
+  "myDetails": "My details",
+  "myDetailsBody": "Name, address and work",
+  "forgetPhone": "Forget this phone",
+  "forgetPhoneBody": "Next time, BOT checks your details and sends a code again.",
+  "forgetPhoneConfirm": "Forget this phone and sign out?",
+  "welcomeHeadline": "Your money, close at hand.",
+  "toDo": "To do",
+  "offlineTitle": "You're offline",
+  "errorTitle": "That didn't load",
+  "actionRecipients": "Recipients"
 }

@@ -31,6 +31,7 @@ class _KileleAppState extends ConsumerState<KileleApp> {
     // What survived the last run: the language, and perhaps a session.
     Future.microtask(() async {
       await ref.read(localeProvider.notifier).load();
+      await ref.read(themeModeProvider.notifier).load();
       await ref.read(sessionProvider).restore(ref.read(apiProvider));
     });
   }
@@ -42,6 +43,7 @@ class _KileleAppState extends ConsumerState<KileleApp> {
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
+      themeMode: ref.watch(themeModeProvider),
       locale: ref.watch(localeProvider),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [

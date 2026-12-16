@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kilele_bank/widgets/bot/bot.dart';
 import 'package:kilele_bank/api/api_exception.dart';
 import 'package:kilele_bank/api/models.dart';
 import 'package:kilele_bank/api/token_store.dart';
 import 'package:kilele_bank/state/providers.dart';
 
 import 'support/fake_api.dart';
-
-const password = 'correct horse battery staple';
 
 const aminaDetails = CustomerDetails(
   firstName: 'Amina',
@@ -46,15 +45,26 @@ void main() {
 
   Future<void> fill(WidgetTester tester, String key, String value) => tester.enterText(find.byKey(Key(key)), value);
 
-  Future<void> signUp(WidgetTester tester, FakeBankApi api) async {
-    await tester.pumpWidget(testApp(api));
+  Future<void> typePin(WidgetTester tester, String pin) async {
+    for (final d in pin.split('')) {
+      await tester.tap(find.byKey(Key('pin-$d')));
+    }
     await tester.pumpAndSettle();
+  }
+
+  /// Step 1, the email; step 2, a PIN, twice.
+  Future<void> signUp(WidgetTester tester, FakeBankApi api, {bool start = true}) async {
+    if (start) {
+      await tester.pumpWidget(testApp(api));
+      await tester.pumpAndSettle();
+    }
     await tapText(tester, 'Create an account');
     await fill(tester, 'email', 'baraka@example.com');
-    await fill(tester, 'password', password);
-    await fill(tester, 'confirm', password);
     await tester.tap(find.byKey(const Key('submit')));
     await tester.pumpAndSettle();
+    expect(find.text('Step 2 of 3'), findsOneWidget);
+    await typePin(tester, '4826');
+    await typePin(tester, '4826');
   }
 
   testWidgets('a new customer signs up, fills in the profile, adds documents and submits', (tester) async {
@@ -62,16 +72,13 @@ void main() {
     final picker = FakePicker();
     await tester.pumpWidget(testApp(api, picker: picker));
     await tester.pumpAndSettle();
-    expect(find.text('Kilele Bank'), findsOneWidget);
+    expect(find.bySemanticsLabel('BOT'), findsOneWidget); // the wordmark
 
-    // Sign up: signs in too, and the gate sends them to the profile form.
-    await tapText(tester, 'Create an account');
-    await fill(tester, 'email', 'baraka@example.com');
-    await fill(tester, 'password', password);
-    await fill(tester, 'confirm', password);
-    await tester.tap(find.byKey(const Key('submit')));
-    await tester.pumpAndSettle();
-    expect(api.calls, ['register', 'login']);
+    // Sign up: an email and a PIN; signs in too, trusts this phone, and the
+    // gate sends them to the profile form.
+    await signUp(tester, api, start: false);
+    expect(api.calls, ['signUp']);
+    expect(api.device, isNotNull);
     expect(find.text('About you'), findsOneWidget);
 
     // Nothing filled in: every rule speaks up, and nothing is sent.
@@ -161,37 +168,35 @@ void main() {
     expect(find.text('Customer number KB00000042'), findsOneWidget);
   });
 
-  testWidgets('a short password is caught before anything is sent', (tester) async {
+  testWidgets('a weak PIN, or two that differ, are caught before anything is sent', (tester) async {
     final api = FakeBankApi();
     await tester.pumpWidget(testApp(api));
     await tester.pumpAndSettle();
     await tapText(tester, 'Create an account');
-    await fill(tester, 'email', 'baraka@example.com');
-    await fill(tester, 'password', 'too short');
-    await fill(tester, 'confirm', 'not the same');
     await tester.tap(find.byKey(const Key('submit')));
     await tester.pumpAndSettle();
-    expect(find.text('Use 12 to 128 characters'), findsOneWidget);
-    expect(find.text("The passwords don't match"), findsOneWidget);
+    expect(find.text('Step 2 of 3'), findsNothing); // no email, no step 2
+    await fill(tester, 'email', 'baraka@example.com');
+    await tester.tap(find.byKey(const Key('submit')));
+    await tester.pumpAndSettle();
+
+    await typePin(tester, '1234');
+    expect(find.text('Too easy to guess. Avoid repeats and runs like 1234.'), findsOneWidget);
+    await typePin(tester, '7777');
+    expect(find.text('Too easy to guess. Avoid repeats and runs like 1234.'), findsOneWidget);
+    await typePin(tester, '4826');
+    expect(find.byKey(const Key('pin-again')), findsOneWidget);
+    await typePin(tester, '4862');
+    expect(find.text("The PINs don't match. Choose one again."), findsOneWidget);
+    expect(find.byKey(const Key('pin-first')), findsOneWidget);
     expect(api.calls, isEmpty);
   });
 
   testWidgets('an email already registered says so', (tester) async {
-    final api = FakeBankApi()..registered['baraka@example.com'] = password;
+    final api = FakeBankApi()..registered['baraka@example.com'] = '4826';
     await signUp(tester, api);
     expect(find.text('This email is already registered. Sign in instead.'), findsOneWidget);
-  });
-
-  testWidgets('a wrong password says so', (tester) async {
-    final api = FakeBankApi()..registered['amina@example.com'] = password;
-    await tester.pumpWidget(testApp(api));
-    await tester.pumpAndSettle();
-    await tapText(tester, 'Sign in');
-    await fill(tester, 'email', 'amina@example.com');
-    await fill(tester, 'password', 'not my password at all');
-    await tester.tap(find.byKey(const Key('submit')));
-    await tester.pumpAndSettle();
-    expect(find.text("That email and password don't match."), findsOneWidget);
+    expect(api.device, isNull);
   });
 
   testWidgets('a rejected customer sees why, and can fix their details', (tester) async {
@@ -226,11 +231,10 @@ void main() {
     final store = MemoryStore();
     await tester.pumpWidget(testApp(FakeBankApi(), store: store));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('language-menu')));
+    await tester.tap(find.byKey(const Key('lang-sw')));
     await tester.pumpAndSettle();
-    await tapText(tester, 'Kiswahili');
     expect(find.text('Fungua akaunti'), findsOneWidget);
-    expect(find.text('Ingia'), findsOneWidget);
+    expect(find.text('Tayari natumia BOT'), findsOneWidget);
     expect(store.values[LocaleController.key], 'sw');
   });
 
@@ -258,14 +262,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.calls, ['openAccount']);
     expect(find.byKey(const Key('balance')), findsOneWidget);
-    expect(find.text('TSh 0.00'), findsOneWidget);
+    expect(
+      tester
+          .widget<BigAmount>(find.descendant(of: find.byKey(const Key('balance')), matching: find.byType(BigAmount)))
+          .minor,
+      0,
+    );
     expect(find.textContaining('No transactions yet'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('0110000010'), findsOneWidget);
+    expect(find.text('0110000010'), findsOneWidget); // Home shows it now
+    expect(find.byKey(const Key('home-send')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('settings')));
+    await tester.tap(find.byKey(const Key('tab-profile')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sign-out')));
     await tester.pumpAndSettle();

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import 'api_exception.dart';
 import 'auth_interceptor.dart';
@@ -16,7 +17,45 @@ abstract class BankApi {
 
   Future<void> register(String email, String password);
   Future<void> login(String email, String password);
+
+  /// Ends this session. A trusted phone stays trusted: the PIN opens it again.
   Future<void> logout();
+
+  // Signing in with a PIN, on a phone BOT trusts.
+
+  /// This phone, if BOT trusts it.
+  Future<TrustedDevice?> trustedDevice();
+
+  /// Opens an account with an email and a PIN, and trusts this phone.
+  Future<void> signUp(String email, String pin);
+
+  /// Checks who the customer is, and sends a code to the phone on record.
+  Future<PhoneChallenge> startPhone({
+    required PhonePurpose purpose,
+    required String name,
+    required String accountNumber,
+    required String phone,
+  });
+
+  /// The code from the text: a one-time token for [completePhone].
+  Future<String> verifyPhone(String challengeId, String code);
+
+  /// Trusts this phone, with the customer's [pin], or with a [newPin] after
+  /// they forgot theirs. Signs them in.
+  Future<void> completePhone(String phoneToken, {String? pin, String? newPin});
+
+  /// Signs in on this phone. When BOT no longer trusts it, the error is
+  /// device_not_trusted, and the phone is forgotten here too.
+  Future<void> pinLogin(String pin);
+
+  /// Changes the PIN: the [current] one first, if there is one.
+  Future<void> setPin(String? current, String pin);
+
+  /// Signs this phone out for good: the phone check comes next time.
+  Future<void> forgetDevice();
+
+  /// Keeps the customer's name for the PIN screen's greeting.
+  Future<void> rememberName(String firstName, String lastName);
 
   Future<List<Branch>> branches();
 
@@ -169,6 +208,112 @@ class HttpBankApi implements BankApi {
       // The token expires on its own.
     }
   }
+
+  /// What the customer sees in their list of trusted phones.
+  static String deviceLabel() {
+    if (kIsWeb) return 'BOT on the web';
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.android => 'BOT on Android',
+      TargetPlatform.iOS => 'BOT on iPhone',
+      _ => 'BOT on ${defaultTargetPlatform.name}',
+    };
+  }
+
+  /// Keeps what a device login returns: the tokens, and the phone's own
+  /// credentials.
+  Future<void> _deviceLogin(dynamic data) async {
+    final m = _map(data);
+    final t = Tokens.fromJson(m);
+    await tokens.save(accessToken: t.accessToken, refreshToken: t.refreshToken, expiresIn: t.expiresIn);
+    if (m['device_id'] is String && m['device_secret'] is String) {
+      await tokens.saveDevice(m['device_id'] as String, m['device_secret'] as String);
+    }
+  }
+
+  Future<void> _postDeviceLogin(String path, Map<String, dynamic> body) async {
+    final data = await _call(
+      () => dio.post<dynamic>(
+        path,
+        data: body,
+        options: Options(extra: noAuth),
+      ),
+      (d) => d,
+    );
+    await _deviceLogin(data);
+  }
+
+  @override
+  Future<TrustedDevice?> trustedDevice() => tokens.readDevice();
+
+  @override
+  Future<void> signUp(String email, String pin) =>
+      _postDeviceLogin('/v1/auth/signup', {'email': email, 'pin': pin, 'device_name': deviceLabel()});
+
+  @override
+  Future<PhoneChallenge> startPhone({
+    required PhonePurpose purpose,
+    required String name,
+    required String accountNumber,
+    required String phone,
+  }) => _call(
+    () => dio.post<dynamic>(
+      '/v1/auth/phone/start',
+      data: {'purpose': purpose.wire, 'name': name, 'account_number': accountNumber, 'phone': phone},
+      options: Options(extra: noAuth),
+    ),
+    (d) => PhoneChallenge.fromJson(_map(d)),
+  );
+
+  @override
+  Future<String> verifyPhone(String challengeId, String code) => _call(
+    () => dio.post<dynamic>(
+      '/v1/auth/phone/verify',
+      data: {'challenge_id': challengeId, 'code': code},
+      options: Options(extra: noAuth),
+    ),
+    (d) => _map(d)['phone_token'] as String,
+  );
+
+  @override
+  Future<void> completePhone(String phoneToken, {String? pin, String? newPin}) => _postDeviceLogin(
+    '/v1/auth/phone/complete',
+    {'phone_token': phoneToken, 'pin': ?pin, 'new_pin': ?newPin, 'device_name': deviceLabel()},
+  );
+
+  @override
+  Future<void> pinLogin(String pin) async {
+    final device = await tokens.readDevice();
+    final secret = await tokens.readDeviceSecret();
+    if (device == null || secret == null) {
+      throw const ApiException(code: 'device_not_trusted', message: 'this phone is not trusted', status: 422);
+    }
+    try {
+      await _postDeviceLogin('/v1/auth/pin-login', {'device_id': device.id, 'device_secret': secret, 'pin': pin});
+    } on ApiException catch (e) {
+      if (e.code == 'device_not_trusted') await tokens.clearDevice();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> setPin(String? current, String pin) =>
+      _call(() => dio.put<dynamic>('/v1/auth/pin', data: {'current_pin': ?current, 'pin': pin}), (_) {});
+
+  @override
+  Future<void> forgetDevice() async {
+    final device = await tokens.readDevice();
+    if (device != null && !tokens.accessExpired) {
+      try {
+        await dio.delete<dynamic>('/v1/auth/devices/${device.id}');
+      } on DioException {
+        // Forgotten here all the same: unused, it expires on the server.
+      }
+    }
+    await tokens.clearDevice();
+  }
+
+  @override
+  Future<void> rememberName(String firstName, String lastName) => tokens.saveName(firstName, lastName);
 
   @override
   Future<List<Branch>> branches() =>

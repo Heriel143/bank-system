@@ -43,6 +43,141 @@ class FakeBankApi implements BankApi {
   @override
   Future<bool> hasSession() async => signedIn;
 
+  // Signing in with a PIN, on a phone BOT trusts.
+
+  /// This phone, as the store would keep it.
+  TrustedDevice? device;
+
+  /// The customer's PIN, and who the phone check matches.
+  String pin = '4826';
+  ({String name, String account, String phone}) identity = (
+    name: 'Baraka Kweka',
+    account: '0010000000025',
+    phone: '0754000102',
+  );
+
+  /// The code the last text carried.
+  String lastCode = '';
+  int codeTries = 5, pinTries = 5, challengeSeq = 0;
+  String? token;
+  PhonePurpose? purpose;
+  DateTime Function() clock = DateTime.now;
+
+  @override
+  Future<TrustedDevice?> trustedDevice() async => device;
+
+  void _trust() => device = TrustedDevice(
+    id: 'd${challengeSeq + 1}',
+    firstName: device?.firstName ?? '',
+    lastName: device?.lastName ?? '',
+  );
+
+  @override
+  Future<void> signUp(String email, String pin) async {
+    calls.add('signUp');
+    if (registered.containsKey(email)) {
+      throw const ApiException(code: 'conflict', message: 'conflict: email already registered', status: 409);
+    }
+    registered[email] = pin;
+    this.pin = pin;
+    signedIn = true;
+    _trust();
+  }
+
+  static const _mismatch = ApiException(code: 'details_mismatch', message: 'details do not match', status: 422);
+
+  @override
+  Future<PhoneChallenge> startPhone({
+    required PhonePurpose purpose,
+    required String name,
+    required String accountNumber,
+    required String phone,
+  }) async {
+    calls.add('startPhone');
+    if (name.toLowerCase() != identity.name.toLowerCase() ||
+        accountNumber != identity.account ||
+        phone.replaceAll(' ', '') != identity.phone) {
+      throw _mismatch;
+    }
+    this.purpose = purpose;
+    challengeSeq++;
+    lastCode = '${123450 + challengeSeq}';
+    codeTries = 5;
+    token = null;
+    final now = clock();
+    return PhoneChallenge(
+      id: 'c$challengeSeq',
+      maskedPhone: '+255 754 ••• 102',
+      expiresAt: now.add(const Duration(minutes: 5)),
+      resendAt: now.add(const Duration(seconds: 60)),
+    );
+  }
+
+  @override
+  Future<String> verifyPhone(String challengeId, String code) async {
+    calls.add('verifyPhone');
+    if (codeTries <= 0) throw const ApiException(code: 'too_many_tries', message: 'too many tries', status: 422);
+    if (code != lastCode) {
+      codeTries--;
+      throw ApiException(code: 'wrong_code', message: 'wrong code', status: 422, details: {'tries_left': codeTries});
+    }
+    return token = 'phone-token-$challengeSeq';
+  }
+
+  @override
+  Future<void> completePhone(String phoneToken, {String? pin, String? newPin}) async {
+    calls.add('completePhone');
+    if (phoneToken != token) throw const ApiException(code: 'code_used', message: 'used', status: 422);
+    if (purpose == PhonePurpose.resetPin) {
+      this.pin = newPin!;
+    } else if (pin != this.pin) {
+      codeTries--;
+      if (codeTries <= 0) throw const ApiException(code: 'too_many_tries', message: 'too many tries', status: 422);
+      throw ApiException(code: 'wrong_pin', message: 'wrong PIN', status: 422, details: {'tries_left': codeTries});
+    }
+    token = null;
+    signedIn = true;
+    pinTries = 5;
+    _trust();
+  }
+
+  @override
+  Future<void> pinLogin(String pin) async {
+    calls.add('pinLogin');
+    if (device == null) throw const ApiException(code: 'device_not_trusted', message: 'not trusted', status: 422);
+    if (pin != this.pin) {
+      pinTries--;
+      if (pinTries <= 0) {
+        device = null;
+        throw const ApiException(code: 'device_not_trusted', message: 'not trusted', status: 422);
+      }
+      throw ApiException(code: 'wrong_pin', message: 'wrong PIN', status: 422, details: {'tries_left': pinTries});
+    }
+    pinTries = 5;
+    signedIn = true;
+  }
+
+  @override
+  Future<void> setPin(String? current, String pin) async {
+    calls.add('setPin');
+    if (current != null && current != this.pin) {
+      throw const ApiException(code: 'wrong_pin', message: 'wrong PIN', status: 422);
+    }
+    this.pin = pin;
+  }
+
+  @override
+  Future<void> forgetDevice() async {
+    calls.add('forgetDevice');
+    device = null;
+  }
+
+  @override
+  Future<void> rememberName(String firstName, String lastName) async {
+    final d = device;
+    if (d != null) device = TrustedDevice(id: d.id, firstName: firstName, lastName: lastName);
+  }
+
   @override
   Future<void> register(String email, String password) async {
     calls.add('register');
@@ -131,8 +266,18 @@ class FakeBankApi implements BankApi {
   @override
   Future<List<Product>> products() async => productList;
 
+  /// The next accounts() fails with this, once.
+  ApiException? nextAccountsError;
+
   @override
-  Future<List<Account>> accounts() async => List.of(accountsList);
+  Future<List<Account>> accounts() async {
+    final err = nextAccountsError;
+    if (err != null) {
+      nextAccountsError = null;
+      throw err;
+    }
+    return List.of(accountsList);
+  }
 
   @override
   Future<Account> account(String id) async => accountsList.firstWhere((a) => a.id == id);
@@ -154,8 +299,13 @@ class FakeBankApi implements BankApi {
   }
 
   @override
-  Future<HistoryPage> history(String accountId, {String? cursor, int limit = 20}) async =>
-      const HistoryPage(entries: []);
+  Future<HistoryPage> history(String accountId, {String? cursor, int limit = 20}) async {
+    historyCalls++;
+    return const HistoryPage(entries: []);
+  }
+
+  /// How many times a history page was asked for.
+  int historyCalls = 0;
 
   // Money moving.
 

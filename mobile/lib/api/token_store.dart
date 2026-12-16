@@ -41,12 +41,27 @@ class MemoryStore implements KeyValueStore {
   Future<void> delete(String key) async => values.remove(key);
 }
 
+/// A phone BOT trusts: what the PIN screen needs to greet the customer, and
+/// the device's id. Its secret stays in the store.
+class TrustedDevice {
+  const TrustedDevice({required this.id, this.firstName = '', this.lastName = ''});
+
+  final String id;
+  final String firstName, lastName;
+
+  String get fullName => '$firstName $lastName'.trim();
+}
+
 /// The customer's tokens: the access token in memory, with when it expires,
 /// and the refresh token in [store].
 class TokenStore {
   TokenStore(this.store, {DateTime Function()? clock}) : _now = clock ?? DateTime.now;
 
   static const refreshKey = 'refresh_token';
+  static const deviceIdKey = 'device_id';
+  static const deviceSecretKey = 'device_secret';
+  static const firstNameKey = 'device_first_name';
+  static const lastNameKey = 'device_last_name';
 
   final KeyValueStore store;
   final DateTime Function() _now;
@@ -73,5 +88,36 @@ class TokenStore {
     _access = null;
     _expiresAt = null;
     await store.delete(refreshKey);
+  }
+
+  /// This phone, if BOT trusts it.
+  Future<TrustedDevice?> readDevice() async {
+    final id = await store.read(deviceIdKey);
+    if (id == null || await store.read(deviceSecretKey) == null) return null;
+    return TrustedDevice(
+      id: id,
+      firstName: await store.read(firstNameKey) ?? '',
+      lastName: await store.read(lastNameKey) ?? '',
+    );
+  }
+
+  Future<String?> readDeviceSecret() => store.read(deviceSecretKey);
+
+  Future<void> saveDevice(String id, String secret) async {
+    await store.write(deviceIdKey, id);
+    await store.write(deviceSecretKey, secret);
+  }
+
+  /// The name the PIN screen greets.
+  Future<void> saveName(String firstName, String lastName) async {
+    await store.write(firstNameKey, firstName);
+    await store.write(lastNameKey, lastName);
+  }
+
+  /// BOT no longer trusts this phone: the phone check comes next.
+  Future<void> clearDevice() async {
+    for (final k in [deviceIdKey, deviceSecretKey, firstNameKey, lastNameKey]) {
+      await store.delete(k);
+    }
   }
 }

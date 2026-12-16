@@ -9,6 +9,7 @@ class ApiException implements Exception {
     this.status,
     this.fields = const {},
     this.fieldCodes = const {},
+    this.details = const {},
   });
 
   /// The app couldn't reach the server at all.
@@ -25,6 +26,9 @@ class ApiException implements Exception {
   /// Stable reasons for [fields], like phone_taken, for the app to put in
   /// the customer's language. Not every field has one.
   final Map<String, String> fieldCodes;
+
+  /// Numbers that go with [code]: tries_left, retry_after (seconds).
+  final Map<String, int> details;
 
   bool get isNetwork => code == network;
   bool get isNotFound => status == 404;
@@ -47,6 +51,11 @@ class ApiException implements Exception {
         status: response.statusCode,
         fields: strings(err['fields']),
         fieldCodes: strings(err['field_codes']),
+        details: {
+          if (err['details'] is Map)
+            for (final e in (err['details'] as Map).entries)
+              if (e.value is num) '${e.key}': (e.value as num).toInt(),
+        },
       );
     }
     return ApiException(code: unexpected, message: 'HTTP ${response.statusCode}', status: response.statusCode);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kilele_bank/widgets/bot/bot.dart';
 import 'package:kilele_bank/api/api_exception.dart';
 import 'package:kilele_bank/api/models.dart';
 
@@ -301,7 +302,7 @@ void main() {
     ];
     await tester.pumpWidget(testApp(api));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('0010000000017'));
+    await tester.tap(find.byKey(const Key('see-all'))); // Home's account: its page
     await tester.pumpAndSettle();
 
     expect(find.text('Interest and fees'), findsOneWidget);
@@ -345,11 +346,11 @@ void main() {
     final saver = FakeFileSaver();
     await tester.pumpWidget(testApp(api, saver: saver));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('0010000000017'));
+    await tester.tap(find.byKey(const Key('see-all'))); // Home's account: its page
     await tester.pumpAndSettle();
     await tap(tester, 'account-statement');
 
-    expect(textOf(tester, 'closing'), 'TSh 724,000.00');
+    expect(tester.widget<BigAmount>(find.byKey(const Key('closing'))).minor, 72400000);
     expect(textOf(tester, 'money-in'), 'TSh 750,000.00');
     expect(find.text('Cash deposit at Main Branch'), findsOneWidget);
     expect(find.text('−TSh 26,000.00'), findsOneWidget);

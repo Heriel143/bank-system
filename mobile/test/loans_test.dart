@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kilele_bank/widgets/bot/bot.dart';
 import 'package:kilele_bank/api/api_exception.dart';
 import 'package:kilele_bank/api/models.dart';
 import 'package:kilele_bank/api/token_store.dart';
@@ -336,7 +337,7 @@ void main() {
       await tap(tester, 'loan-ln1');
       expect(find.byKey(const Key('arrears-warning')), findsOneWidget);
       expect(find.textContaining("After 3 days' grace, a penalty of 2% a month"), findsOneWidget);
-      expect(textOf(tester, 'loan-outstanding'), 'TSh 1,016,833.60');
+      expect(tester.widget<BigAmount>(find.byKey(const Key('loan-outstanding'))).minor, 101683360);
       expect(textOf(tester, 'next-due-amount'), 'TSh 93,513.59');
       expect(find.byKey(const Key('instalment-3')), findsOneWidget);
       expect(find.text('Overdue'), findsOneWidget);

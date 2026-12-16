@@ -1133,3 +1133,30 @@ class Repayment {
   /// Beyond what was due: it lowers the instalments to come.
   final int prepaid;
 }
+
+/// Why the customer is checking their phone.
+enum PhonePurpose {
+  trustPhone('trust_phone'),
+  resetPin('reset_pin');
+
+  const PhonePurpose(this.wire);
+  final String wire;
+}
+
+/// A code on its way to the customer's phone.
+class PhoneChallenge {
+  const PhoneChallenge({required this.id, required this.maskedPhone, required this.expiresAt, required this.resendAt});
+
+  factory PhoneChallenge.fromJson(Map<String, dynamic> json) => PhoneChallenge(
+    id: json['challenge_id'] as String,
+    maskedPhone: json['masked_phone'] as String,
+    expiresAt: DateTime.parse(json['expires_at'] as String),
+    resendAt: DateTime.parse(json['resend_at'] as String),
+  );
+
+  final String id;
+
+  /// Like "+255 754 ••• 456".
+  final String maskedPhone;
+  final DateTime expiresAt, resendAt;
+}

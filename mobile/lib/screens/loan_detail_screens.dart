@@ -9,6 +9,7 @@ import '../state/providers.dart';
 import '../theme.dart';
 import '../util/idempotency.dart';
 import '../util/money.dart';
+import '../widgets/bot/bot.dart';
 import '../widgets/common.dart';
 import 'loan_screens.dart';
 
@@ -60,86 +61,105 @@ class _LoanView extends StatelessWidget {
     final active = loan.status == LoanStatus.active;
     final status = loanStatusText(l, loan.status);
     final payments = loan.repayments;
+    final paid = loan.schedule.where((i) => i.status == InstalmentStatus.paid).length;
     return FormWidth(
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: Text(loan.product.name, style: theme.textTheme.titleMedium)),
-                      if (status != null) StatusChip(label: status, color: theme.colorScheme.outline),
-                    ],
-                  ),
+          FrostedCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text(loan.product.name, style: theme.textTheme.titleMedium)),
+                    if (status != null)
+                      StatusPill(status, tone: PillTone.lilac)
+                    else if (active && loan.termMonths > 0)
+                      StatusPill(l.instalmentsPaid(paid, loan.termMonths), tone: PillTone.sage),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(l.loanOutstanding, style: theme.textTheme.bodySmall),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: BigAmount(loan.outstanding, c, key: const Key('loan-outstanding')),
+                ),
+                if (active && loan.termMonths > 0) ...[
                   const SizedBox(height: 12),
-                  Text(l.loanOutstanding, style: theme.textTheme.labelMedium),
-                  Text(
-                    formatMoney(loan.outstanding, c),
-                    key: const Key('loan-outstanding'),
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(value: paid / loan.termMonths, minHeight: 6),
                   ),
-                  const Divider(height: 24),
-                  ValueRow(label: l.loanBorrowed, value: formatMoney(loan.principal, c)),
-                  ValueRow(label: l.loanRateLabel, value: l.loanRate(formatRate(loan.annualRateBps))),
-                  ValueRow(label: l.loanTerm, value: l.monthsCount(loan.termMonths)),
-                  ValueRow(label: l.monthlyInstalment, value: formatMoney(loan.instalment, c)),
                 ],
-              ),
+                const Divider(height: 28),
+                ValueRow(label: l.loanBorrowed, value: formatMoney(loan.principal, c)),
+                ValueRow(label: l.loanRateLabel, value: l.loanRate(formatRate(loan.annualRateBps))),
+                ValueRow(label: l.loanTerm, value: l.monthsCount(loan.termMonths)),
+                ValueRow(label: l.monthlyInstalment, value: formatMoney(loan.instalment, c)),
+              ],
             ),
           ),
+          const SizedBox(height: 12),
           if (loan.status == LoanStatus.disbursing)
             NoticeCard(text: l.loanDisbursingBody, icon: Icons.schedule, error: false),
           if (loan.status == LoanStatus.closed)
             NoticeCard(key: const Key('loan-closed'), text: l.loanClosedBody, icon: Icons.check_circle, error: false),
           if (active && loan.overdue > 0)
-            Card(
+            Container(
               key: const Key('arrears-warning'),
-              color: theme.colorScheme.errorContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.warning_amber, color: theme.colorScheme.onErrorContainer),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            loan.daysInArrears > 0
-                                ? l.arrearsWarning(loan.daysInArrears, formatMoney(loan.overdue, c))
-                                : l.dueNowWarning(formatMoney(loan.overdue, c)),
-                            style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.onErrorContainer),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            l.penaltyNote(loan.product.graceDays, formatRate(loan.product.penaltyBps)),
-                            style: TextStyle(color: theme.colorScheme.onErrorContainer),
-                          ),
-                        ],
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: context.bot.overdue.background,
+                borderRadius: BorderRadius.circular(BotTokens.radiusMd),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.warning_amber, color: context.bot.overdue.foreground),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          loan.daysInArrears > 0
+                              ? l.arrearsWarning(loan.daysInArrears, formatMoney(loan.overdue, c))
+                              : l.dueNowWarning(formatMoney(loan.overdue, c)),
+                          style: theme.textTheme.titleSmall?.copyWith(color: context.bot.overdue.foreground),
+                        ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    l.penaltyNote(loan.product.graceDays, formatRate(loan.product.penaltyBps)),
+                    style: theme.textTheme.bodyMedium?.copyWith(color: context.bot.overdue.foreground),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const Key('pay-overdue'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: context.bot.overdue.foreground,
+                      foregroundColor: Colors.white,
                     ),
-                  ],
-                ),
+                    onPressed: () => context.push('/loans/${loan.id}/repay?overdue=1'),
+                    child: Text(l.payOverdue),
+                  ),
+                ],
               ),
             ),
           if (next != null)
-            Card(
+            SolidCard(
               key: const Key('next-due'),
-              child: ListTile(
-                leading: const Icon(Icons.event),
-                title: Text(l.nextDue),
-                subtitle: Text(l.dueOn(formatDay(context, next.dueDate))),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: BotTile(
+                icon: Icons.event,
+                title: l.nextDue,
+                subtitle: l.dueOn(formatDay(context, next.dueDate)),
                 trailing: Text(
                   formatMoney(next.owed, c),
                   key: const Key('next-due-amount'),
@@ -157,14 +177,14 @@ class _LoanView extends StatelessWidget {
             const SizedBox(height: 8),
             OutlinedButton(
               key: const Key('payoff'),
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
               onPressed: () => context.push('/loans/${loan.id}/repay?payoff=1'),
               child: Text(l.payOff),
             ),
           ],
           if (loan.schedule.isNotEmpty) ...[
             SectionTitle(l.repaymentSchedule),
-            Card(
+            SolidCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
                 children: [for (final i in loan.schedule) _InstalmentTile(line: i, currency: c)],
               ),
@@ -174,7 +194,8 @@ class _LoanView extends StatelessWidget {
           if (payments.isEmpty)
             Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(l.noLoanPayments))
           else
-            Card(
+            SolidCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
                 children: [
                   for (final p in payments)
@@ -223,29 +244,54 @@ class _InstalmentTile extends StatelessWidget {
     final theme = Theme.of(context);
     final i = line;
     String m(int v) => formatMoney(v, currency);
-    final (label, color) = switch (i.status) {
-      InstalmentStatus.paid => (l.instPaid, brandGreen),
-      InstalmentStatus.overdue => (l.instOverdue, theme.colorScheme.error),
-      _ => (l.instDue, theme.colorScheme.outline),
+    final (label, tone) = switch (i.status) {
+      InstalmentStatus.paid => (l.instPaid, PillTone.sage),
+      InstalmentStatus.overdue => (l.instOverdue, PillTone.overdue),
+      _ => (l.instDue, PillTone.lilac),
+    };
+    final pill = switch (tone) {
+      PillTone.sage => context.bot.sage,
+      PillTone.overdue => context.bot.overdue,
+      PillTone.peach => context.bot.peach,
+      PillTone.lilac => context.bot.lilac,
     };
     final details = [
       l.scheduleLine(m(i.principal), m(i.interest)),
       if (i.penalty > 0) l.penaltyAmount(m(i.penalty)),
       if (i.paid > 0 && i.status != InstalmentStatus.paid) l.instPaidPart(m(i.paid), m(i.payment)),
     ];
-    return ListTile(
+    return Padding(
       key: Key('instalment-${i.number}'),
-      dense: true,
-      leading: CircleAvatar(radius: 14, child: Text('${i.number}', style: const TextStyle(fontSize: 12))),
-      title: Text(formatDay(context, i.dueDate)),
-      subtitle: Text(details.join('\n')),
-      isThreeLine: details.length > 1,
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(m(i.payment), style: theme.textTheme.titleSmall),
-          Text(label, style: theme.textTheme.labelSmall?.copyWith(color: color)),
+          Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: pill.background, shape: BoxShape.circle),
+            child: Text('${i.number}', style: theme.textTheme.labelSmall?.copyWith(color: pill.foreground)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(formatDay(context, i.dueDate), style: theme.textTheme.titleSmall),
+                Text(details.join('\n'), style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(m(i.payment), style: theme.textTheme.titleSmall),
+              const SizedBox(height: 4),
+              StatusPill(label, tone: tone),
+            ],
+          ),
         ],
       ),
     );
@@ -258,10 +304,13 @@ enum _Step { details, confirm, result }
 /// payment the customer confirms gets a new idempotency key, kept for every
 /// retry while its outcome is unknown.
 class RepayLoanScreen extends ConsumerStatefulWidget {
-  const RepayLoanScreen({super.key, required this.loanId, this.payoff = false});
+  const RepayLoanScreen({super.key, required this.loanId, this.payoff = false, this.overdue = false});
 
   final String loanId;
   final bool payoff;
+
+  /// Open with the overdue amount filled in.
+  final bool overdue;
 
   @override
   ConsumerState<RepayLoanScreen> createState() => _RepayLoanScreenState();
@@ -283,6 +332,7 @@ class _RepayLoanScreenState extends ConsumerState<RepayLoanScreen> {
 
   LoanPayoff? _payoff;
   Object? _payoffError;
+  bool _prefilled = false;
 
   @override
   void initState() {
@@ -332,10 +382,12 @@ class _RepayLoanScreenState extends ConsumerState<RepayLoanScreen> {
     ref.invalidate(loanProvider(loan.id));
     ref.invalidate(myLoansProvider);
     ref.invalidate(accountsProvider);
+    ref.invalidate(recentActivityProvider);
     ref.invalidate(accountProvider(loan.repaymentAccountId));
   }
 
   Future<void> _pay(Loan loan) async {
+    if (_busy) return; // a second tap while the first is on its way
     final l = context.l10n;
     setState(() {
       _busy = true;
@@ -433,6 +485,10 @@ class _RepayLoanScreenState extends ConsumerState<RepayLoanScreen> {
       _amount.text = formatMoney(v, c).replaceFirst(RegExp(r'^[^\d]+'), '');
       _amountError = null;
     });
+    if (widget.overdue && !_prefilled && loan.overdue > 0) {
+      _prefilled = true;
+      _amount.text = formatMoney(loan.overdue, c).replaceFirst(RegExp(r'^[^\d]+'), '');
+    }
     return Form(
       key: _form,
       child: FormWidth(
@@ -574,7 +630,6 @@ class _RepayLoanScreenState extends ConsumerState<RepayLoanScreen> {
 
   Widget _resultView(BuildContext context, Loan? loan) {
     final l = context.l10n;
-    final theme = Theme.of(context);
     final r = _result!;
     final c = loan?.currency ?? 'TZS';
     final number = loan?.number ?? '';
@@ -593,27 +648,26 @@ class _RepayLoanScreenState extends ConsumerState<RepayLoanScreen> {
       ),
       _ => (Icons.schedule, brandGold, l.repayPostingTitle, l.repayPostingBody),
     };
-    return FormWidth(
-      child: ListView(
-        key: const Key('repay-result'),
-        padding: const EdgeInsets.all(24),
-        children: [
-          Icon(icon, size: 72, color: color),
-          const SizedBox(height: 12),
-          Text(title, textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
-          const SizedBox(height: 12),
-          Text(body, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
-          if (r.prepaid > 0 && !widget.payoff) ...[
-            const SizedBox(height: 12),
-            Text(l.prepaidNote(formatMoney(r.prepaid, c)), key: const Key('prepaid-note'), textAlign: TextAlign.center),
-          ],
-          const SizedBox(height: 24),
-          BusyButton(
-            key: const Key('back-to-loan'),
-            label: l.backToLoan,
-            onPressed: () => context.canPop() ? context.pop() : context.go('/loans/${widget.loanId}'),
-          ),
+    return KeyedSubtree(
+      key: const Key('repay-result'),
+      child: ReceiptView(
+        title: title,
+        body: body,
+        icon: icon,
+        iconColor: color,
+        amount: r.amount,
+        currency: c,
+        reference: r.id,
+        rows: [
+          if (loan != null) ValueRow(label: loan.product.name, value: number),
+          if (r.prepaid > 0 && !widget.payoff)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(l.prepaidNote(formatMoney(r.prepaid, c)), key: const Key('prepaid-note')),
+            ),
         ],
+        doneKey: const Key('back-to-loan'),
+        onDone: () => context.canPop() ? context.pop() : context.go('/loans/${widget.loanId}'),
       ),
     );
   }

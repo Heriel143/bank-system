@@ -7,6 +7,8 @@ import '../api/api_exception.dart';
 import '../api/models.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../state/providers.dart';
+import '../theme.dart';
+import '../widgets/bot/bot.dart';
 import '../widgets/common.dart';
 import 'auth_screens.dart';
 import 'profile_screen.dart';
@@ -101,6 +103,8 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final docs = ref.watch(documentsProvider);
+    final status = ref.watch(customerProvider).value?.status;
+    final pending = status == null || status == CustomerStatus.pendingKyc || status == CustomerStatus.rejected;
     return Scaffold(
       appBar: AppBar(title: Text(l.documentsTitle), actions: const [LanguageMenu(), SignOutButton()]),
       body: AsyncView(
@@ -117,8 +121,17 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           final ready = idDoc != null && latest[DocumentType.selfie] != null;
           return FormWidth(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
               children: [
+                if (pending) ...[
+                  Text(l.stepOf(3, 3), style: Theme.of(context).textTheme.labelLarge),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: const LinearProgressIndicator(value: 1, minHeight: 4),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 Text(l.documentsIntro, style: Theme.of(context).textTheme.bodyLarge),
                 const SizedBox(height: 16),
                 _DocumentCard(
@@ -172,7 +185,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                   onPressed: ready && _uploading == null ? _submit : null,
                 ),
                 const SizedBox(height: 8),
-                TextButton(onPressed: () => context.go('/profile'), child: Text(l.editProfile)),
+                TextButton(onPressed: () => context.go('/profile/details'), child: Text(l.editProfile)),
               ],
             ),
           );
@@ -208,25 +221,29 @@ class _DocumentCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final done = uploaded != null;
     final camera = ref.watch(documentPickerProvider).canUseCamera;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SolidCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(icon, color: theme.colorScheme.primary),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(BotTokens.radiusSm),
+                  ),
+                  child: Icon(icon, size: 20),
+                ),
                 const SizedBox(width: 12),
                 Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
                 if (busy)
                   const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
                 else
-                  Icon(
-                    done ? Icons.check_circle : Icons.radio_button_unchecked,
-                    color: done ? theme.colorScheme.primary : theme.colorScheme.outline,
-                  ),
+                  StatusPill(done ? l.uploaded : l.toDo, tone: done ? PillTone.sage : PillTone.peach),
               ],
             ),
             const SizedBox(height: 6),
@@ -238,9 +255,7 @@ class _DocumentCard extends ConsumerWidget {
                   : done
                   ? '${l.uploaded}: ${documentTypeName(l, uploaded!.type!)}'
                   : l.notUploaded,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: done ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
-              ),
+              style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
             if (extra != null) ...[const SizedBox(height: 8), extra!],
             const SizedBox(height: 8),
@@ -248,12 +263,12 @@ class _DocumentCard extends ConsumerWidget {
               spacing: 8,
               children: [
                 if (camera)
-                  FilledButton.tonalIcon(
+                  OutlinedButton.icon(
                     onPressed: busy ? null : () => onPick(true),
                     icon: const Icon(Icons.photo_camera_outlined),
                     label: Text(l.takePhoto),
                   ),
-                FilledButton.tonalIcon(
+                OutlinedButton.icon(
                   key: const Key('gallery'),
                   onPressed: busy ? null : () => onPick(false),
                   icon: const Icon(Icons.photo_library_outlined),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api_exception.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../theme/tokens.dart';
 import '../util/validation.dart';
 
 extension L10nContext on BuildContext {
@@ -24,6 +25,9 @@ String issueText(AppLocalizations l, Issue issue) => switch (issue.kind) {
   IssueKind.nidaRequired => l.issueNidaRequired,
   IssueKind.nida => l.issueNida,
   IssueKind.branch => l.issueBranch,
+  IssueKind.accountNumber => l.issueAccountNumber,
+  IssueKind.pinFormat => l.issuePinFormat,
+  IssueKind.weakPin => l.issueWeakPin,
 };
 
 /// Wraps a validator for a [FormField]: its issue, in words, or the
@@ -69,6 +73,8 @@ String serverFieldText(AppLocalizations l, String field, String? code, String me
   'invalid_month' => l.issueMonth,
   'out_of_range' => l.issueOutOfRange,
   'invalid' when field == 'amount' || field == 'monthly_income' => l.issueAmount,
+  'pin_format' => l.issuePinFormat,
+  'weak_pin' => l.issueWeakPin,
   'not_found' when field == 'repayment_account_id' => l.issueLoanAccount,
   _ => message,
 };
@@ -126,6 +132,31 @@ String errorText(AppLocalizations l, Object error) {
         return l.errApplicationStatus;
       case 'idempotency_key_reused':
         return l.errRepaymentKeyReused;
+      // Signing in with a PIN, and checking a phone.
+      case 'details_mismatch':
+        return l.errDetailsMismatch;
+      case 'too_many_codes':
+        return l.errTooManyCodes;
+      case 'resend_too_soon':
+        return l.errResendTooSoon(error.details['retry_after'] ?? 60);
+      case 'wrong_code':
+        return l.errWrongCode(error.details['tries_left'] ?? 0);
+      case 'code_expired':
+        return l.errCodeExpired;
+      case 'code_used':
+        return l.errCodeUsed;
+      case 'too_many_tries':
+        return l.errTooManyTries;
+      case 'wrong_pin':
+        return l.errWrongPin(error.details['tries_left'] ?? 0);
+      case 'pin_not_set':
+        return l.errPinNotSet;
+      case 'device_not_trusted':
+        return l.errDeviceNotTrusted;
+      case 'use_pin':
+        return l.errUsePin;
+      case 'too_many_attempts':
+        return l.errTooManyAttempts;
     }
     // The app's own mistake, not the customer's: sending again makes a new key.
     if (error.fields.containsKey('idempotency_key')) return l.errTransferIncomplete;
@@ -165,6 +196,7 @@ class AsyncView<T> extends StatelessWidget {
   }
 }
 
+/// Something didn't load: offline or not, what happened, and Try again.
 class ErrorPanel extends StatelessWidget {
   const ErrorPanel({super.key, required this.error, required this.onRetry});
 
@@ -173,17 +205,45 @@ class ErrorPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final offline = error is ApiException && (error as ApiException).isNetwork;
+    final pill = context.bot.overdue;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
+          key: Key(offline ? 'offline' : 'load-error'),
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.cloud_off, size: 48, color: Theme.of(context).colorScheme.error),
-            const SizedBox(height: 12),
-            Text(errorText(context.l10n, error), textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            OutlinedButton(onPressed: onRetry, child: Text(context.l10n.retry)),
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(color: pill.background, shape: BoxShape.circle),
+              child: Icon(offline ? Icons.wifi_off : Icons.cloud_off, size: 28, color: pill.foreground),
+            ),
+            const SizedBox(height: 16),
+            Semantics(
+              header: true,
+              child: Text(
+                offline ? l.offlineTitle : l.errorTitle,
+                style: theme.textTheme.titleLarge,
+                textAlign: TextAlign.center,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              errorText(l, error),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              key: const Key('retry'),
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh, size: 18),
+              label: Text(l.retry),
+            ),
           ],
         ),
       ),
@@ -205,7 +265,6 @@ class BusyButton extends StatelessWidget {
       width: double.infinity,
       child: FilledButton(
         onPressed: busy ? null : onPressed,
-        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
         child: busy
             ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
             : Text(label),

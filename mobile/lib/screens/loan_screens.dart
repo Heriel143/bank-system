@@ -10,6 +10,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../state/providers.dart';
 import '../theme.dart';
 import '../util/money.dart';
+import '../widgets/bot/bot.dart';
 import '../widgets/common.dart';
 
 /// Amber dark enough to read on a light background, for what's still waiting.
@@ -69,11 +70,11 @@ String applicationStatusBody(AppLocalizations l, LoanApplicationStatus s) => swi
   LoanApplicationStatus.unknown => '',
 };
 
-Color applicationStatusColor(BuildContext context, LoanApplicationStatus s) => switch (s) {
-  LoanApplicationStatus.submitted || LoanApplicationStatus.recommended => pendingColor,
-  LoanApplicationStatus.approved || LoanApplicationStatus.disbursed => brandGreen,
-  LoanApplicationStatus.declined || LoanApplicationStatus.rejected => Theme.of(context).colorScheme.error,
-  _ => Theme.of(context).colorScheme.outline,
+PillTone applicationStatusTone(LoanApplicationStatus s) => switch (s) {
+  LoanApplicationStatus.submitted || LoanApplicationStatus.recommended => PillTone.peach,
+  LoanApplicationStatus.approved || LoanApplicationStatus.disbursed => PillTone.sage,
+  LoanApplicationStatus.declined || LoanApplicationStatus.rejected => PillTone.overdue,
+  _ => PillTone.lilac,
 };
 
 /// A loan's status, when it isn't simply active.
@@ -84,46 +85,17 @@ String? loanStatusText(AppLocalizations l, LoanStatus s) => switch (s) {
   _ => null,
 };
 
-class StatusChip extends StatelessWidget {
-  const StatusChip({super.key, required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w600),
-      ),
-    );
-  }
-}
-
-/// The customer's loans and applications.
+/// The customer's loans and applications, and the way to a new one.
 class LoansScreen extends ConsumerWidget {
   const LoansScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
+    final theme = Theme.of(context);
     final mine = ref.watch(myLoansProvider);
     return Scaffold(
       appBar: AppBar(title: Text(l.loansTitle)),
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('borrow'),
-        heroTag: 'borrow',
-        onPressed: () => context.push('/loans/new'),
-        icon: const Icon(Icons.add),
-        label: Text(l.borrow),
-      ),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(myLoansProvider.future),
         child: AsyncView(
@@ -139,36 +111,33 @@ class LoansScreen extends ConsumerWidget {
             return FormWidth(
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                 children: [
-                  if (loans.isEmpty && apps.isEmpty) ...[
-                    const SizedBox(height: 48),
-                    Icon(Icons.savings_outlined, size: 56, color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(height: 12),
-                    Text(l.noLoans, textAlign: TextAlign.center),
-                    const SizedBox(height: 16),
-                    Center(
-                      child: OutlinedButton(
-                        key: const Key('see-offers'),
-                        onPressed: () => context.push('/loans/new'),
-                        child: Text(l.seeLoanOffers),
-                      ),
+                  if (loans.isEmpty && apps.isEmpty)
+                    EmptyState(
+                      icon: Icons.savings_outlined,
+                      title: l.loansTitle,
+                      body: l.noLoans,
+                      action: l.seeLoanOffers,
+                      actionKey: const Key('see-offers'),
+                      onAction: () => context.push('/loans/new'),
                     ),
-                  ],
-                  if (loans.isNotEmpty) ...[SectionTitle(l.yourLoans), for (final loan in loans) LoanCard(loan: loan)],
+                  for (final loan in loans) LoanCard(loan: loan),
                   if (apps.isNotEmpty) ...[
                     SectionTitle(l.loanApplications),
-                    Card(
+                    SolidCard(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       child: Column(
                         children: [
                           for (final a in apps)
-                            ListTile(
+                            BotTile(
                               key: Key('application-${a.id}'),
-                              title: Text('${a.product.name} · ${formatMoney(a.amount, a.product.currency)}'),
-                              subtitle: Text('${a.number} · ${formatDay(context, a.createdAt.toLocal())}'),
-                              trailing: StatusChip(
-                                label: applicationStatusText(l, a.status),
-                                color: applicationStatusColor(context, a.status),
+                              icon: Icons.description_outlined,
+                              title: '${a.product.name} · ${formatMoney(a.amount, a.product.currency)}',
+                              subtitle: '${a.number} · ${formatDay(context, a.createdAt.toLocal())}',
+                              trailing: StatusPill(
+                                applicationStatusText(l, a.status),
+                                tone: applicationStatusTone(a.status),
                               ),
                               onTap: () => context.push('/loans/applications/${a.id}'),
                             ),
@@ -176,6 +145,18 @@ class LoansScreen extends ConsumerWidget {
                       ),
                     ),
                   ],
+                  const SizedBox(height: 16),
+                  SolidCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: BotTile(
+                      key: const Key('borrow'),
+                      icon: Icons.calculate_outlined,
+                      title: l.whatCouldIBorrow,
+                      subtitle: l.whatCouldIBorrowBody,
+                      trailing: Icon(Icons.chevron_right, color: theme.colorScheme.onSurfaceVariant),
+                      onTap: () => context.push('/loans/new'),
+                    ),
+                  ),
                 ],
               ),
             );
@@ -199,57 +180,80 @@ class LoanCard extends StatelessWidget {
     final c = loan.currency;
     final status = loanStatusText(l, loan.status);
     final next = loan.nextDue;
-    return Card(
-      key: Key('loan-${loan.id}'),
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
+    final paid = next == null ? loan.termMonths : (next.number - 1).clamp(0, loan.termMonths);
+    final late = loan.status == LoanStatus.active && loan.daysInArrears > 0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SolidCard(
+        key: Key('loan-${loan.id}'),
         onTap: () => context.push('/loans/${loan.id}'),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: Text(loan.product.name, style: theme.textTheme.titleMedium)),
-                  if (status != null) StatusChip(label: status, color: theme.colorScheme.outline),
-                ],
-              ),
-              Text(loan.number, style: theme.textTheme.bodyMedium?.copyWith(letterSpacing: 1.2)),
-              const SizedBox(height: 12),
-              Text(l.loanOutstanding, style: theme.textTheme.labelMedium),
-              Text(
-                formatMoney(loan.outstanding, c),
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w600,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(loan.product.name, style: theme.textTheme.titleMedium),
+                      Text(loan.number, style: theme.textTheme.bodySmall),
+                    ],
+                  ),
                 ),
-              ),
-              if (next != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  '${l.nextDue}: ${formatMoney(next.owed, c)} · ${l.dueOn(formatDay(context, next.dueDate))}',
-                  key: Key('loan-next-${loan.id}'),
-                ),
+                if (status != null)
+                  StatusPill(status, tone: PillTone.lilac)
+                else if (late)
+                  StatusPill(l.instOverdue, tone: PillTone.overdue)
+                else if (loan.status == LoanStatus.active)
+                  StatusPill(l.instalmentsPaid(paid, loan.termMonths), tone: PillTone.sage),
               ],
-              if (loan.status == LoanStatus.active && loan.daysInArrears > 0) ...[
-                const SizedBox(height: 8),
-                Row(
+            ),
+            const SizedBox(height: 14),
+            Text(l.loanOutstanding, style: theme.textTheme.bodySmall),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: BigAmount(loan.outstanding, c, size: 34),
+            ),
+            if (loan.status == LoanStatus.active && loan.termMonths > 0) ...[
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(value: paid / loan.termMonths, minHeight: 6),
+              ),
+            ],
+            if (next != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                '${l.nextDue}: ${formatMoney(next.owed, c)} · ${l.dueOn(formatDay(context, next.dueDate))}',
+                key: Key('loan-next-${loan.id}'),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ],
+            if (late) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: context.bot.overdue.background,
+                  borderRadius: BorderRadius.circular(BotTokens.radiusSm),
+                ),
+                child: Row(
                   children: [
-                    Icon(Icons.warning_amber, size: 18, color: theme.colorScheme.error),
-                    const SizedBox(width: 6),
+                    Icon(Icons.warning_amber, size: 18, color: context.bot.overdue.foreground),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         l.arrearsWarning(loan.daysInArrears, formatMoney(loan.overdue, c)),
-                        style: TextStyle(color: theme.colorScheme.error),
+                        style: theme.textTheme.bodyMedium?.copyWith(color: context.bot.overdue.foreground),
                       ),
                     ),
                   ],
                 ),
-              ],
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -268,10 +272,10 @@ class QuoteSummary extends StatelessWidget {
     final l = context.l10n;
     final theme = Theme.of(context);
     final c = quote.product.currency;
-    return Card(
+    return FrostedCard(
       key: const Key('quote'),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -279,10 +283,7 @@ class QuoteSummary extends StatelessWidget {
             Text(
               formatMoney(quote.instalment, c),
               key: const Key('quote-instalment'),
-              style: theme.textTheme.headlineMedium?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.w600,
-              ),
+              style: theme.textTheme.displaySmall,
             ),
             Text(l.monthsCount(quote.termMonths), style: theme.textTheme.bodyMedium),
             const Divider(height: 24),
@@ -486,21 +487,38 @@ class _LoanCalculatorScreenState extends ConsumerState<LoanCalculatorScreen> {
                     },
                   ),
                   const SizedBox(height: 16),
-                  DropdownButtonFormField<int>(
-                    key: ValueKey('loan-term-${p.id}'),
-                    initialValue: term,
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: l.repayOver),
-                    items: [
-                      for (var m = p.minTermMonths; m <= p.maxTermMonths; m++)
-                        DropdownMenuItem(value: m, child: Text(l.monthsCount(m))),
+                  _AmountSlider(product: p, controller: _amount, onChanged: () => _changed('amount')),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(child: Text(l.repayOver, style: Theme.of(context).textTheme.bodyMedium)),
+                      Text(
+                        l.monthsCount(term),
+                        key: const Key('loan-term-value'),
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
                     ],
-                    validator: (_) => _fieldErrors['term_months'],
-                    onChanged: (m) {
-                      _term = m;
-                      _changed('term_months');
-                    },
                   ),
+                  if (p.maxTermMonths > p.minTermMonths)
+                    Slider(
+                      key: ValueKey('loan-term-${p.id}'),
+                      value: term.toDouble(),
+                      min: p.minTermMonths.toDouble(),
+                      max: p.maxTermMonths.toDouble(),
+                      divisions: p.maxTermMonths - p.minTermMonths,
+                      label: l.monthsCount(term),
+                      semanticFormatterCallback: (v) => l.monthsCount(v.round()),
+                      onChanged: (v) {
+                        _term = v.round();
+                        _changed('term_months');
+                      },
+                    ),
+                  if (_fieldErrors['term_months'] != null)
+                    Text(
+                      _fieldErrors['term_months']!,
+                      key: const Key('term-error'),
+                      style: TextStyle(color: Theme.of(context).colorScheme.error),
+                    ),
                   const SizedBox(height: 16),
                   BusyButton(
                     key: const Key('calculate'),
@@ -561,12 +579,10 @@ class _ProductTile extends StatelessWidget {
     return Card(
       key: Key('loan-product-${p.code}'),
       clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: selected ? theme.colorScheme.primary : theme.colorScheme.outlineVariant,
-          width: selected ? 2 : 1,
-        ),
+        borderRadius: BorderRadius.circular(BotTokens.radiusMd),
+        side: BorderSide(color: selected ? theme.colorScheme.onSurface : Colors.transparent, width: 1.5),
       ),
       child: InkWell(
         onTap: onTap,
@@ -576,7 +592,7 @@ class _ProductTile extends StatelessWidget {
             children: [
               Icon(
                 selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                color: selected ? theme.colorScheme.primary : theme.colorScheme.outline,
+                color: selected ? theme.colorScheme.onSurface : theme.colorScheme.outline,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -603,6 +619,49 @@ class _ProductTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Drags the amount between the product's limits, in round steps; the field
+/// above still takes any amount typed.
+class _AmountSlider extends StatelessWidget {
+  const _AmountSlider({required this.product, required this.controller, required this.onChanged});
+
+  final LoanProduct product;
+  final TextEditingController controller;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = product;
+    if (p.maxAmount <= p.minAmount) return const SizedBox.shrink();
+    final range = p.maxAmount - p.minAmount;
+    // A step of 10,000 major units, or finer when the range is small.
+    var step = 1000000;
+    while (step > 100 && range / step < 20) {
+      step ~/= 10;
+    }
+    final divisions = (range / step).ceil().clamp(1, 500);
+    return ValueListenableBuilder(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        final typed = parseMoney(value.text, p.currency) ?? p.minAmount;
+        final at = typed.clamp(p.minAmount, p.maxAmount).toDouble();
+        return Slider(
+          key: const Key('loan-amount-slider'),
+          value: at,
+          min: p.minAmount.toDouble(),
+          max: p.maxAmount.toDouble(),
+          divisions: divisions,
+          semanticFormatterCallback: (v) => formatMoney(v.round(), p.currency),
+          onChanged: (v) {
+            final minor = (p.minAmount + ((v - p.minAmount) / step).round() * step).clamp(p.minAmount, p.maxAmount);
+            controller.text = formatMoney(minor, p.currency).replaceFirst(RegExp(r'^[^\d]+'), '');
+            onChanged();
+          },
+        );
+      },
     );
   }
 }
@@ -646,6 +705,7 @@ class _LoanApplyScreenState extends ConsumerState<LoanApplyScreen> {
   }
 
   Future<void> _submit(LoanQuote q) async {
+    if (_busy) return; // a second tap while the first is on its way
     final l = context.l10n;
     setState(() {
       _fieldErrors = {};
@@ -912,10 +972,10 @@ class _LoanApplicationScreenState extends ConsumerState<LoanApplicationScreen> {
                   Row(
                     children: [
                       Expanded(child: Text(l.applicationTitle(a.number), style: theme.textTheme.titleLarge)),
-                      StatusChip(
+                      StatusPill(
+                        applicationStatusText(l, a.status),
                         key: const Key('application-status'),
-                        label: applicationStatusText(l, a.status),
-                        color: applicationStatusColor(context, a.status),
+                        tone: applicationStatusTone(a.status),
                       ),
                     ],
                   ),

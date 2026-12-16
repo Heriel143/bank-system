@@ -50,3 +50,44 @@ int _pow10(int n) {
   }
   return r;
 }
+
+/// [formatMoney]'s pieces, for a big figure that sets them apart: "TSh",
+/// "1,250,000" and ".00". [negative] is the sign, left out of [whole].
+({String symbol, String whole, String fraction, bool negative}) moneyParts(int minor, String currency) {
+  final full = formatMoney(minor.abs(), currency);
+  final space = full.indexOf(' ');
+  final amount = full.substring(space + 1);
+  final dot = amount.indexOf('.');
+  return (
+    symbol: full.substring(0, space),
+    whole: dot < 0 ? amount : amount.substring(0, dot),
+    fraction: dot < 0 ? '' : amount.substring(dot),
+    negative: minor < 0,
+  );
+}
+
+/// What a keypad does to an amount being typed: [key] is a digit, "." or
+/// "back". The text stays plain ("15000.5", no commas) for [parseMoney]; a
+/// key that would make it something else is ignored.
+String keypadInput(String current, String key, {String currency = 'TZS', int maxWhole = 12}) {
+  final decimals = _decimals[currency] ?? 2;
+  if (key == 'back') return current.isEmpty ? current : current.substring(0, current.length - 1);
+  final dot = current.indexOf('.');
+  if (key == '.') {
+    if (decimals == 0 || dot >= 0) return current;
+    return current.isEmpty ? '0.' : '$current.';
+  }
+  if (!RegExp(r'^[0-9]$').hasMatch(key)) return current;
+  if (dot >= 0) return current.length - dot - 1 >= decimals ? current : current + key;
+  if (current == '0') return key; // no leading zeros
+  return current.length >= maxWhole ? current : current + key;
+}
+
+/// [minor] units as the plain text a keypad writes: 1500000 TZS is "15000",
+/// 1500050 is "15000.5".
+String keypadText(int minor, String currency) {
+  final p = moneyParts(minor, currency);
+  final whole = p.whole.replaceAll(',', '');
+  final fraction = p.fraction.replaceAll(RegExp(r'\.?0+$'), '');
+  return '${p.negative ? '-' : ''}$whole$fraction';
+}

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../api/bank_api.dart';
 import '../api/models.dart';
 import '../api/token_store.dart';
+export '../api/token_store.dart' show TrustedDevice;
 import '../config.dart';
 import '../util/save_file.dart';
 
@@ -28,14 +29,17 @@ final apiProvider = Provider<BankApi>((ref) {
 
 enum SessionState { unknown, signedOut, signedIn }
 
-/// Whether the customer is signed in, as the router needs to know it.
+/// Whether the customer is signed in, as the router needs to know it, and
+/// whether this phone is one BOT trusts: then signing in takes only the PIN.
 class Session extends ChangeNotifier {
   SessionState _state = SessionState.unknown;
+  TrustedDevice? _device;
 
   /// Set when the server ended the session, rather than the customer.
   bool expiredByServer = false;
 
   SessionState get state => _state;
+  TrustedDevice? get device => _device;
 
   void _set(SessionState s) {
     if (s == _state) return;
@@ -43,9 +47,22 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Decides, at start-up, from what survived the last run.
+  /// Decides, at start-up, from what survived the last run. On a trusted
+  /// phone every start asks for the PIN, so whatever session survived ends.
   Future<void> restore(BankApi api) async {
+    _device = await api.trustedDevice();
+    if (_device != null) {
+      if (await api.hasSession()) await api.logout();
+      _set(SessionState.signedOut);
+      return;
+    }
     _set(await api.hasSession() ? SessionState.signedIn : SessionState.signedOut);
+  }
+
+  /// Signed in, perhaps on a phone BOT trusts from now on.
+  Future<void> signedInWith(BankApi api) async {
+    _device = await api.trustedDevice();
+    signedIn();
   }
 
   void signedIn() {
@@ -53,7 +70,14 @@ class Session extends ChangeNotifier {
     _set(SessionState.signedIn);
   }
 
+  /// Signed out: on a trusted phone, the PIN screen comes next.
   void signedOut() => _set(SessionState.signedOut);
+
+  /// This phone is no longer trusted: the phone check comes next.
+  void forgotDevice() {
+    _device = null;
+    notifyListeners();
+  }
 
   /// The refresh token was refused: sign in again.
   void expired() {
@@ -82,6 +106,26 @@ class LocaleController extends Notifier<Locale> {
   Future<void> set(Locale locale) async {
     state = locale;
     await ref.read(storeProvider).write(key, locale.languageCode);
+  }
+}
+
+/// Light, dark, or as the phone is set: kept between runs, like the language.
+final themeModeProvider = NotifierProvider<ThemeModeController, ThemeMode>(ThemeModeController.new);
+
+class ThemeModeController extends Notifier<ThemeMode> {
+  static const key = 'theme_mode';
+
+  @override
+  ThemeMode build() => ThemeMode.system;
+
+  Future<void> load() async {
+    final name = await ref.read(storeProvider).read(key);
+    state = ThemeMode.values.firstWhere((m) => m.name == name, orElse: () => ThemeMode.system);
+  }
+
+  Future<void> set(ThemeMode mode) async {
+    state = mode;
+    await ref.read(storeProvider).write(key, mode.name);
   }
 }
 
@@ -132,3 +176,25 @@ final loanProvider = FutureProvider.autoDispose.family<Loan, String>((ref, id) =
 
 /// How the app hands a downloaded file to the customer. Tests replace it.
 final fileSaverProvider = Provider<FileSaver>((ref) => const PlatformFileSaver());
+
+/// The account Home shows, and the Statement tab: the customer's choice, or
+/// their first account while they haven't made one.
+final chosenAccountProvider = NotifierProvider<ChosenAccount, String?>(ChosenAccount.new);
+
+class ChosenAccount extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void choose(String accountId) => state = accountId;
+}
+
+/// An account's latest few entries, for Home.
+final recentActivityProvider = FutureProvider.autoDispose.family<List<Entry>, String>(
+  (ref, accountId) async => (await ref.watch(apiProvider).history(accountId, limit: 4)).entries,
+);
+
+/// The account [chosen] names, or the first: what Home and the Statement tab show.
+Account? pickAccount(List<Account> accounts, String? chosen) {
+  if (accounts.isEmpty) return null;
+  return accounts.firstWhere((a) => a.id == chosen, orElse: () => accounts.first);
+}

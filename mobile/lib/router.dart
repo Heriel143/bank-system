@@ -3,22 +3,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'screens/accounts_screens.dart';
+import 'api/models.dart';
 import 'screens/auth_screens.dart';
+import 'screens/login_screens.dart';
 import 'screens/documents_screen.dart';
+import 'screens/home_screen.dart';
 import 'screens/kyc_screen.dart';
 import 'screens/loan_detail_screens.dart';
 import 'screens/loan_screens.dart';
 import 'screens/profile_screen.dart';
 import 'screens/recipients_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/shell.dart';
 import 'screens/statement_screen.dart';
 import 'screens/transfer_screens.dart';
 import 'state/providers.dart';
 
-const _public = {'/welcome', '/register', '/sign-in'};
+/// Signed out on a phone BOT doesn't trust: welcome, opening an account, and
+/// the phone check.
+const _newPhone = {'/welcome', '/register', '/register/pin', '/phone', '/phone/code', '/phone/pin'};
 
-/// The app's routes. Signed out, only the welcome screens; signed in, the
-/// gate decides where the customer belongs.
+/// Signed out on a trusted phone: the PIN, or the phone check after
+/// forgetting it.
+const _trustedPhone = {'/pin', '/phone', '/phone/code', '/phone/pin'};
+
+/// The app's routes. Signed out, the PIN on a trusted phone, or the welcome
+/// screens; signed in, the gate decides where the customer belongs.
 final routerProvider = Provider<GoRouter>((ref) {
   final session = ref.watch(sessionProvider);
   final router = GoRouter(
@@ -28,8 +38,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       final path = state.matchedLocation;
       return switch (session.state) {
         SessionState.unknown => path == '/splash' ? null : '/splash',
-        SessionState.signedOut => _public.contains(path) ? null : '/welcome',
-        SessionState.signedIn => _public.contains(path) || path == '/splash' ? '/gate' : null,
+        SessionState.signedOut when session.device != null => _trustedPhone.contains(path) ? null : '/pin',
+        SessionState.signedOut => _newPhone.contains(path) ? null : '/welcome',
+        SessionState.signedIn =>
+          _newPhone.contains(path) || _trustedPhone.contains(path) || path == '/splash' ? '/gate' : null,
       };
     },
     routes: [
@@ -38,14 +50,67 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const Scaffold(body: Center(child: CircularProgressIndicator())),
       ),
       GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
-      GoRoute(path: '/register', builder: (_, _) => const CredentialsScreen(signUp: true)),
-      GoRoute(path: '/sign-in', builder: (_, _) => const CredentialsScreen(signUp: false)),
+      GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
+      GoRoute(
+        path: '/register/pin',
+        builder: (_, state) => switch (state.extra) {
+          final String email => CreatePinScreen(email: email),
+          _ => const RegisterScreen(),
+        },
+      ),
+      GoRoute(
+        path: '/phone',
+        builder: (_, state) => PhoneCheckScreen(
+          purpose: state.uri.queryParameters['purpose'] == 'reset_pin'
+              ? PhonePurpose.resetPin
+              : PhonePurpose.trustPhone,
+          again: state.uri.queryParameters['again'] == '1',
+        ),
+      ),
+      // Carried from step to step; after a reload, start the check again.
+      GoRoute(
+        path: '/phone/code',
+        builder: (_, state) => switch (state.extra) {
+          final PhoneFlow flow => PhoneCodeScreen(flow: flow),
+          _ => const PhoneCheckScreen(),
+        },
+      ),
+      GoRoute(
+        path: '/phone/pin',
+        builder: (_, state) => switch (state.extra) {
+          final PhoneFlow flow when flow.token != null => PhonePinScreen(flow: flow),
+          _ => const PhoneCheckScreen(),
+        },
+      ),
+      GoRoute(path: '/pin', builder: (_, _) => const PinLoginScreen()),
       GoRoute(path: '/gate', builder: (_, _) => const GateScreen()),
-      GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
+      // Signed in: five tabs, each its own stack, under one bar.
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, shell) => AppShell(shell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/home', builder: (_, _) => const HomeScreen())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/pay', builder: (_, _) => const PayScreen())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/loans', builder: (_, _) => const LoansScreen())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/statement', builder: (_, _) => const StatementTab())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/profile', builder: (_, _) => const SettingsScreen())],
+          ),
+        ],
+      ),
+      // The KYC form: before there are tabs, and from Profile after.
+      GoRoute(path: '/profile/details', builder: (_, _) => const ProfileScreen()),
       GoRoute(path: '/documents', builder: (_, _) => const DocumentsScreen()),
       GoRoute(path: '/kyc', builder: (_, _) => const KycScreen()),
-      GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
-      GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+      GoRoute(path: '/settings', redirect: (_, _) => '/profile'),
+      GoRoute(path: '/accounts', builder: (_, _) => const MyAccountsScreen()),
       GoRoute(path: '/accounts/open', builder: (_, _) => const OpenAccountScreen()),
       GoRoute(
         path: '/accounts/:id',
@@ -67,7 +132,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/transfers', builder: (_, _) => const TransfersScreen()),
       GoRoute(path: '/recipients', builder: (_, _) => const RecipientsScreen()),
       GoRoute(path: '/recipients/add', builder: (_, _) => const AddRecipientScreen()),
-      GoRoute(path: '/loans', builder: (_, _) => const LoansScreen()),
       GoRoute(
         path: '/loans/new',
         builder: (_, state) => LoanCalculatorScreen(productId: state.uri.queryParameters['product']),
@@ -97,6 +161,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, state) => RepayLoanScreen(
               loanId: state.pathParameters['id']!,
               payoff: state.uri.queryParameters['payoff'] == '1',
+              overdue: state.uri.queryParameters['overdue'] == '1',
             ),
           ),
         ],

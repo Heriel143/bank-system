@@ -1,11 +1,11 @@
 {
-    "name": "Kilele Bank",
-    "short_name": "Kilele",
+    "name": "BOT",
+    "short_name": "BOT",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0B6E4F",
-    "theme_color": "#0B6E4F",
-    "description": "Kilele Bank customer app",
+    "background_color": "#F3EEE6",
+    "theme_color": "#181512",
+    "description": "BOT, the Kilele Bank customer app",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
