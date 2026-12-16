@@ -107,3 +107,18 @@ func (e *ConflictError) Error() string { return e.Message }
 
 // Is makes a ConflictError an ErrConflict.
 func (e *ConflictError) Is(target error) bool { return target == ErrConflict }
+
+// RuleDetails is a RuleError with numbers a client may show, like how many
+// tries are left. It is a RuleError, so errors.As finds it, with its code.
+type RuleDetails struct {
+	*RuleError
+	Details map[string]int
+}
+
+// With returns e with details: a new error, so the shared rule never changes.
+func (e *RuleError) With(details map[string]int) *RuleDetails {
+	return &RuleDetails{RuleError: e, Details: details}
+}
+
+// Unwrap lets errors.Is and errors.As see the rule.
+func (e *RuleDetails) Unwrap() error { return e.RuleError }

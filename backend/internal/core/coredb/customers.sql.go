@@ -189,6 +189,45 @@ func (q *Queries) GetCustomerForUpdate(ctx context.Context, id uuid.UUID) (Custo
 	return i, err
 }
 
+const identifyByAccount = `-- name: IdentifyByAccount :one
+SELECT c.user_id, c.first_name, c.middle_name, c.last_name, c.phone
+FROM accounts a
+JOIN customers c ON c.id = a.customer_id
+WHERE a.account_number = $1
+  AND c.phone = $2
+  AND a.status <> 'closed'
+  AND c.status NOT IN ('closed', 'suspended')
+`
+
+type IdentifyByAccountParams struct {
+	AccountNumber string
+	Phone         string
+}
+
+type IdentifyByAccountRow struct {
+	UserID     uuid.UUID
+	FirstName  string
+	MiddleName string
+	LastName   string
+	Phone      string
+}
+
+// Whose account this is, if the phone on their record is this one too: for
+// the auth service, before it trusts a new phone. Closed accounts and
+// customers who've left never match.
+func (q *Queries) IdentifyByAccount(ctx context.Context, arg IdentifyByAccountParams) (IdentifyByAccountRow, error) {
+	row := q.db.QueryRow(ctx, identifyByAccount, arg.AccountNumber, arg.Phone)
+	var i IdentifyByAccountRow
+	err := row.Scan(
+		&i.UserID,
+		&i.FirstName,
+		&i.MiddleName,
+		&i.LastName,
+		&i.Phone,
+	)
+	return i, err
+}
+
 const listCustomers = `-- name: ListCustomers :many
 SELECT id, seq, customer_number, user_id, first_name, middle_name, last_name, date_of_birth, gender, phone, nationality, nida_number, region, district, street, occupation, home_branch_id, status, risk_rating, kyc_submitted_at, created_at, updated_at FROM customers
 WHERE ($1::text IS NULL OR status = $1::text)

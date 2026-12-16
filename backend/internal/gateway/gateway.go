@@ -80,6 +80,12 @@ func New(cfg Config) http.Handler {
 	mux.Handle("POST /v1/auth/register", public(authTimeout, auth))
 	mux.Handle("POST /v1/auth/login", public(authTimeout, auth))
 	mux.Handle("POST /v1/auth/refresh", public(authTimeout, auth))
+	// PINs on trusted phones: before there's a token, so public.
+	mux.Handle("POST /v1/auth/signup", public(authTimeout, auth))
+	mux.Handle("POST /v1/auth/phone/start", public(authTimeout, auth))
+	mux.Handle("POST /v1/auth/phone/verify", public(authTimeout, auth))
+	mux.Handle("POST /v1/auth/phone/complete", public(authTimeout, auth))
+	mux.Handle("POST /v1/auth/pin-login", public(authTimeout, auth))
 	mux.Handle("/v1/auth/", private(authTimeout, auth))
 
 	wallet := &walletAPI{client: cfg.Wallet}

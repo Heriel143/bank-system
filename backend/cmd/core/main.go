@@ -163,14 +163,20 @@ func main() {
 	// Only in development may an admin run jobs as of another day.
 	svc.TimeTravel = cfg.Env == "development"
 	api := http.NewServeMux()
-	core.NewHandler(svc,
+	handler := core.NewHandler(svc,
 		authn.NewVerifier(pub, authn.Audience),
 		authn.NewVerifier(pub, authn.StaffAudience),
-	).Register(api)
+	)
+	handler.Register(api)
 	api.HandleFunc("/", httpx.NotFound)
 	mux.Handle("/v1/", httpx.Routes(api))
 	// Go's profiler, for our ops tools: over mTLS, on the internal port.
 	mux.Handle("/internal/debug/", mtls.Allow("ops")(debug.Handler()))
+	// Who an account belongs to, over mTLS: only the auth service may ask.
+	internal := http.NewServeMux()
+	handler.RegisterInternal(internal)
+	internal.HandleFunc("/", httpx.NotFound)
+	mux.Handle("/internal/customers/", mtls.Allow("auth")(httpx.Routes(internal)))
 	mux.HandleFunc("/", httpx.NotFound)
 
 	srv := &http.Server{

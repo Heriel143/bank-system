@@ -23,6 +23,9 @@ type Config struct {
 	RefreshTTL      time.Duration
 	TLSDir          string // our certificate and key, and our CA's: for mTLS
 	InternalAddr    string // the internal routes, over mTLS
+	CoreURL         string // the core service's internal routes, over mTLS
+	SMTPAddr        string // where texts and mail go: Mailpit, in development
+	PasswordLogin   bool   // customers' email and password, for scripts
 }
 
 // loadConfig reads the configuration. Everything has a sensible default except
@@ -41,7 +44,16 @@ func loadConfig(env *config.Env) (Config, error) {
 		RefreshTTL:      env.Duration("AUTH_REFRESH_TOKEN_TTL", 30*24*time.Hour),
 		TLSDir:          env.String("AUTH_TLS_DIR", "secrets/tls/auth"),
 		InternalAddr:    env.String("AUTH_INTERNAL_ADDR", ":9082"),
+		CoreURL:         env.String("AUTH_CORE_URL", "https://localhost:9096"),
+		SMTPAddr:        env.String("AUTH_SMTP_ADDR", "localhost:1025"),
 	}
+	// The app signs customers in with a PIN on a trusted phone. A password
+	// still works for scripts and load tests, but never in production.
+	passwordLogin := "off"
+	if c.Env == "development" {
+		passwordLogin = "on"
+	}
+	c.PasswordLogin = env.OneOf("AUTH_CUSTOMER_PASSWORD_LOGIN", passwordLogin, "on", "off") == "on"
 
 	// Text logs for humans in development, JSON for log collectors in production.
 	format := "text"

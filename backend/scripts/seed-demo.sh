@@ -22,6 +22,24 @@ if [[ -z "$DEMO_PASSWORD" ]]; then
   printf '\n# Every demo staff member signs in with this, from make seed-demo.\nDEMO_STAFF_PASSWORD=%s\n' "$DEMO_PASSWORD" >> .env
   echo "added DEMO_STAFF_PASSWORD to .env"
 fi
+# Every demo customer signs in to the app with DEMO_CUSTOMER_PIN, made up the
+# same way: four digits, never a run like 1234 or 1111, which the API refuses.
+DEMO_PIN=$(env_get DEMO_CUSTOMER_PIN || true)
+if [[ -z "$DEMO_PIN" ]]; then
+  while :; do
+    DEMO_PIN=$(printf '%04d' $(( $(od -An -N2 -tu2 /dev/urandom) % 10000 )))
+    d=(${DEMO_PIN:0:1} ${DEMO_PIN:1:1} ${DEMO_PIN:2:1} ${DEMO_PIN:3:1})
+    same=1 up=1 down=1
+    for i in 1 2 3; do
+      (( d[i] == d[i-1] )) || same=0
+      (( d[i] == d[i-1] + 1 )) || up=0
+      (( d[i] == d[i-1] - 1 )) || down=0
+    done
+    (( same || up || down )) || break
+  done
+  printf '\n# Every demo customer signs in to the app with this PIN, from make seed-demo.\nDEMO_CUSTOMER_PIN=%s\n' "$DEMO_PIN" >> .env
+  echo "added DEMO_CUSTOMER_PIN to .env"
+fi
 
 HQ=b7a2c3d4-0001-4a00-8000-000000000001
 BR2=b7a2c3d4-0002-4a00-8000-000000000002
@@ -109,6 +127,9 @@ customer() {
     || fail "register $email"
   [[ $(call POST /v1/auth/login "" "{\"email\":\"$email\",\"password\":\"$password\"}") == 200 ]] || fail "sign in as $email"
   local token; token=$(field .access_token)
+  # Their PIN, for the app: set the first time, and the same one after that.
+  [[ $(call PUT /v1/auth/pin "$token" "{\"current_pin\":\"$DEMO_PIN\",\"pin\":\"$DEMO_PIN\"}") == 204 ]] \
+    || fail "set $email's PIN"
 
   if [[ $(call GET /v1/customers/me "$token") == 404 ]]; then
     [[ $(call POST /v1/customers/me "$token" "{\"first_name\":\"$first\",\"last_name\":\"$last\",
@@ -213,3 +234,4 @@ loan baraka@example.com hq  LN-SALARY    2000000 12 1500000 disbursed "Stock for
 loan grace@example.com  br2 LN-EMERGENCY 500000  6  600000  submitted "Hospital bill"
 
 echo "done: sign in to the staff API as manager.hq@bank.test, teller.br2@bank.test, ... with DEMO_STAFF_PASSWORD"
+echo "      and to the app on a new phone with a customer's name, account number and phone, then DEMO_CUSTOMER_PIN"

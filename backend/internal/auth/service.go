@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -56,6 +57,13 @@ type Service struct {
 	signer     *Signer
 	refreshTTL time.Duration
 	dummyHash  string
+
+	// For PINs on trusted phones: see phones.go.
+	ids           Identifier
+	msg           Messenger
+	now           func() time.Time
+	misses        misses
+	passwordLogin bool // customers' email and password: scripts, in development
 }
 
 // NewService returns a Service that keeps users and refresh tokens in pool's
@@ -70,11 +78,18 @@ func NewService(pool *pgxpool.Pool, signer *Signer, refreshTTL time.Duration) *S
 		signer:     signer,
 		refreshTTL: refreshTTL,
 		dummyHash:  dummy,
+		now:        time.Now,
+		// On until main says otherwise: the tests and scripts sign customers
+		// in with a password.
+		passwordLogin: true,
 	}
 }
 
 // Register creates a user. Emails are unique without regard to case.
 func (s *Service) Register(ctx context.Context, email, password string) (User, error) {
+	if !s.passwordLogin {
+		return User{}, ErrPasswordLogin
+	}
 	email = strings.TrimSpace(email)
 	var v apperr.ValidationError
 	if addr, err := mail.ParseAddress(email); err != nil || addr.Address != email || len(email) > 254 {
@@ -92,7 +107,7 @@ func (s *Service) Register(ctx context.Context, email, password string) (User, e
 	if err != nil {
 		return User{}, err
 	}
-	u, err := s.q.CreateUser(ctx, authdb.CreateUserParams{Email: email, PasswordHash: hash})
+	u, err := s.q.CreateUser(ctx, authdb.CreateUserParams{Email: email, PasswordHash: pgText(hash)})
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
 		return User{}, ErrEmailTaken // unique_violation
 	}
@@ -115,7 +130,13 @@ func (s *Service) Login(ctx context.Context, email, password string) (Tokens, er
 	if err != nil {
 		return Tokens{}, fmt.Errorf("get user: %w", err)
 	}
-	ok, err := VerifyPassword(ctx, password, u.PasswordHash)
+	if !s.passwordLogin || !u.PasswordHash.Valid {
+		// A customer with a PIN and no password, or a production server: the
+		// same answer, after the same wait, as a wrong password.
+		VerifyPassword(ctx, password, s.dummyHash)
+		return Tokens{}, ErrInvalidCredentials
+	}
+	ok, err := VerifyPassword(ctx, password, u.PasswordHash.String)
 	if err != nil {
 		return Tokens{}, err
 	}
@@ -223,3 +244,6 @@ func (s *Service) User(ctx context.Context, id uuid.UUID) (User, error) {
 	}
 	return toUser(u), nil
 }
+
+// pgText is a non-null text column's value.
+func pgText(s string) pgtype.Text { return pgtype.Text{String: s, Valid: true} }

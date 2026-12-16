@@ -53,3 +53,15 @@ WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
   AND seq > sqlc.arg(after)::bigint
 ORDER BY seq
 LIMIT sqlc.arg(page_size)::int;
+
+-- name: IdentifyByAccount :one
+-- Whose account this is, if the phone on their record is this one too: for
+-- the auth service, before it trusts a new phone. Closed accounts and
+-- customers who've left never match.
+SELECT c.user_id, c.first_name, c.middle_name, c.last_name, c.phone
+FROM accounts a
+JOIN customers c ON c.id = a.customer_id
+WHERE a.account_number = $1
+  AND c.phone = $2
+  AND a.status <> 'closed'
+  AND c.status NOT IN ('closed', 'suspended');

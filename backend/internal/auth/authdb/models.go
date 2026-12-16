@@ -23,6 +23,37 @@ type AuditLog struct {
 	TraceID   string
 }
 
+type CustomerPin struct {
+	UserID    uuid.UUID
+	PinHash   string
+	UpdatedAt time.Time
+}
+
+type Device struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	SecretHash   []byte
+	Name         string
+	FailedPins   int32
+	CreatedAt    time.Time
+	LastUsedAt   time.Time
+	RevokedAt    pgtype.Timestamptz
+	RevokeReason pgtype.Text
+}
+
+type PhoneChallenge struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	Purpose    string
+	CodeHash   []byte
+	Tries      int32
+	ExpiresAt  time.Time
+	TokenHash  []byte
+	VerifiedAt pgtype.Timestamptz
+	UsedAt     pgtype.Timestamptz
+	CreatedAt  time.Time
+}
+
 type RefreshToken struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID
@@ -63,6 +94,6 @@ type StaffRefreshToken struct {
 type User struct {
 	ID           uuid.UUID
 	Email        string
-	PasswordHash string
+	PasswordHash pgtype.Text
 	CreatedAt    time.Time
 }

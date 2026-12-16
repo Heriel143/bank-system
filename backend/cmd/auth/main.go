@@ -24,6 +24,7 @@ import (
 	"github.com/Heriel143/bank-system/backend/internal/platform/postgres"
 	"github.com/Heriel143/bank-system/backend/internal/platform/telemetry"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
 // version is stamped at build time: go build -ldflags "-X main.version=v1.2.3".
@@ -129,6 +130,18 @@ func main() {
 		authn.NewVerifier(signer.PublicKey(), authn.Audience),
 		authn.NewVerifier(signer.PublicKey(), authn.StaffAudience))
 	handler.Register(mux)
+	// PINs on trusted phones: core says who an account belongs to, over mTLS,
+	// and codes go out by SMS, which in this bank lands in Mailpit.
+	svc.UsePhones(
+		auth.CoreIdentifier{BaseURL: cfg.CoreURL, Client: &http.Client{
+			Timeout:   5 * time.Second,
+			Transport: otelhttp.NewTransport(&http.Transport{TLSClientConfig: certs.Client("core")}),
+		}},
+		auth.MailpitMessenger{Addr: cfg.SMTPAddr, From: "BOT <no-reply@kilele.test>"},
+	)
+	svc.AllowPasswordLogin(cfg.PasswordLogin)
+	logger.Info("customer password login", "on", cfg.PasswordLogin)
+
 	// Users' email addresses, over mTLS: only the notification service may ask.
 	internal := http.NewServeMux()
 	handler.RegisterInternal(internal)

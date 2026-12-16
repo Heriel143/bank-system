@@ -155,6 +155,8 @@ services:
       AUTH_DATABASE_URL: postgres://auth_app:auth_app@postgres:5432/auth?sslmode=disable
       AUTH_PRIVATE_KEY_FILE: /run/secrets/auth_private_key
       AUTH_TLS_DIR: /run/secrets/auth_tls
+      AUTH_CORE_URL: https://core:9096 # who an account belongs to, over mTLS
+      AUTH_SMTP_ADDR: mailpit:1025 # simulated SMS, and mail
     secrets: [auth_private_key, auth_tls]
     ports: ["8082:8082"]
     depends_on:
