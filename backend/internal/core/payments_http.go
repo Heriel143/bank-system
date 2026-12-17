@@ -24,6 +24,7 @@ func (h *Handler) registerPayments(mux *http.ServeMux) {
 	mux.Handle("PUT /v1/accounts/{id}/limits", mine(h.setLimit))
 	h.registerCardless(mux)
 	h.registerStandingOrders(mux)
+	h.registerRequests(mux)
 }
 
 func (h *Handler) institutions(w http.ResponseWriter, r *http.Request) error {

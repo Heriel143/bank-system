@@ -163,6 +163,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/withdraw', builder: (_, _) => const WithdrawScreen()),
       GoRoute(path: '/agents', builder: (_, _) => const AgentsScreen()),
       GoRoute(path: '/scan', builder: (_, _) => const ScanScreen()),
+      GoRoute(path: '/requests', builder: (_, _) => const RequestsScreen()),
+      GoRoute(path: '/requests/new', builder: (_, _) => const NewRequestScreen()),
+      GoRoute(
+        path: '/requests/:id',
+        builder: (_, state) => RequestScreen(id: state.pathParameters['id']!),
+      ),
       GoRoute(path: '/standing-orders', builder: (_, _) => const StandingOrdersScreen()),
       GoRoute(path: '/standing-orders/new', builder: (_, _) => const NewStandingOrderScreen()),
       GoRoute(

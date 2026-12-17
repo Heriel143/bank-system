@@ -89,6 +89,11 @@ func TestNotesInBothLanguages(t *testing.T) {
 		coreevents.LoanPenalty, coreevents.LoanPaidOff} {
 		data[typ] = loan
 	}
+	for _, typ := range []string{coreevents.RequestMade, coreevents.RequestPaid, coreevents.RequestDeclined} {
+		data[typ] = coreevents.MoneyRequest{ID: uuid.New(), Amount: 2000000, Currency: "TZS", Status: "pending",
+			Requester: coreevents.Person{UserID: user, MaskedName: "Grace M."},
+			Payer:     coreevents.Person{UserID: user, MaskedName: "Baraka K."}}
+	}
 	for _, typ := range []string{authevents.PhoneTrusted, authevents.PhoneUntrusted, authevents.PINReset,
 		authevents.PINChanged, authevents.BiometricOn} {
 		data[typ] = phone
@@ -174,5 +179,20 @@ func TestOrderNotes(t *testing.T) {
 	o.Result, o.Status = "paid", "ended"
 	if n := orderNote(coreevents.StandingOrderRan, o); n.Body != "TSh 50,000 to Grace M. That was the last one." {
 		t.Errorf("last: %+v", n)
+	}
+}
+
+func TestRequestNotes(t *testing.T) {
+	m := coreevents.MoneyRequest{ID: uuid.New(), Amount: 2000000, Currency: "TZS", Note: "Lunch",
+		Requester: coreevents.Person{MaskedName: "Grace M."}, Payer: coreevents.Person{MaskedName: "Baraka K."}}
+	if n := requestNote(coreevents.RequestMade, m); n.Body != "Grace M. asks you for TSh 20,000: Lunch." ||
+		n.BodySw != "Grace M. anakuomba TSh 20,000: Lunch." || n.Link != "request:"+m.ID.String() {
+		t.Errorf("made: %+v", n)
+	}
+	if n := requestNote(coreevents.RequestPaid, m); n.Body != "Baraka K. paid your request for TSh 20,000." {
+		t.Errorf("paid: %+v", n)
+	}
+	if n := requestNote(coreevents.RequestDeclined, m); n.Title != "Request declined" {
+		t.Errorf("declined: %+v", n)
 	}
 }

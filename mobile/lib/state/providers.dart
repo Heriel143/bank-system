@@ -253,6 +253,15 @@ final standingOrderProvider = FutureProvider.autoDispose.family<StandingOrder, S
   (ref, id) => ref.watch(apiProvider).standingOrder(id),
 );
 
+/// Money asked for, by the customer and of them.
+final moneyRequestsProvider = FutureProvider.autoDispose<List<MoneyRequest>>(
+  (ref) => ref.watch(apiProvider).moneyRequests(),
+);
+
+final moneyRequestProvider = FutureProvider.autoDispose.family<MoneyRequest, String>(
+  (ref, id) => ref.watch(apiProvider).moneyRequest(id),
+);
+
 /// A payment's receipt.
 final paymentProvider = FutureProvider.autoDispose.family<Payment, String>(
   (ref, id) => ref.watch(apiProvider).payment(id),

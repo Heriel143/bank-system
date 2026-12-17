@@ -56,12 +56,16 @@ void main() {
     await tap(tester, tile);
   }
 
-  testWidgets('the Pay hub: three groups; tiles still to come say so', (tester) async {
-    await openPay(tester, aminaBank(), 'pay-tile-request');
-    expect(find.text('Coming soon to BOT.'), findsOneWidget);
+  testWidgets('the Pay hub: three groups, every tile live', (tester) async {
+    await tester.pumpWidget(testApp(aminaBank()));
+    await tester.pumpAndSettle();
+    await tap(tester, 'tab-pay');
     expect(find.text('Government (GePG)'), findsOneWidget);
     expect(find.text('Phone wallet'), findsOneWidget);
     expect(find.text('Limits'), findsOneWidget);
+    await tap(tester, 'pay-tile-request');
+    expect(find.text('Coming soon to BOT.'), findsNothing);
+    expect(find.byKey(const Key('request-new')), findsOneWidget);
   });
 
   testWidgets('to an M-Pesa number: the name from TIPS, the charge, then sent', (tester) async {

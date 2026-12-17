@@ -193,6 +193,19 @@ abstract class BankApi {
   Future<StandingOrder> setStandingOrderStatus(String id, OrderStatus status);
   Future<StandingOrder> cancelStandingOrder(String id);
 
+  /// Asking another BOT customer for money, and answering their asks. None
+  /// takes the PIN: paying one is a transfer with its request id.
+  Future<MoneyRequest> requestMoney({
+    required String accountId,
+    required String payerAccountNumber,
+    required int amount,
+    String note,
+  });
+  Future<List<MoneyRequest>> moneyRequests();
+  Future<MoneyRequest> moneyRequest(String id);
+  Future<MoneyRequest> declineRequest(String id);
+  Future<MoneyRequest> cancelRequest(String id);
+
   Future<List<DailyLimit>> limits(String accountId);
   Future<List<DailyLimit>> setLimit(String accountId, LimitChannel channel, int limit, {String? confirmToken});
 
@@ -669,6 +682,42 @@ class HttpBankApi implements BankApi {
   Future<StandingOrder> cancelStandingOrder(String id) => _call(
     () => dio.delete<dynamic>('/v1/standing-orders/${Uri.encodeComponent(id)}'),
     (d) => StandingOrder.fromJson(_map(d)),
+  );
+
+  @override
+  Future<MoneyRequest> requestMoney({
+    required String accountId,
+    required String payerAccountNumber,
+    required int amount,
+    String note = '',
+  }) => _call(
+    () => dio.post<dynamic>(
+      '/v1/requests',
+      data: {'account_id': accountId, 'payer_account_number': payerAccountNumber, 'amount': amount, 'note': note},
+    ),
+    (d) => MoneyRequest.fromJson(_map(d)),
+  );
+
+  @override
+  Future<List<MoneyRequest>> moneyRequests() => _call(
+    () => dio.get<dynamic>('/v1/requests'),
+    (d) => [for (final r in (_map(d)['requests'] as List? ?? const [])) MoneyRequest.fromJson(_map(r))],
+  );
+
+  @override
+  Future<MoneyRequest> moneyRequest(String id) =>
+      _call(() => dio.get<dynamic>('/v1/requests/${Uri.encodeComponent(id)}'), (d) => MoneyRequest.fromJson(_map(d)));
+
+  @override
+  Future<MoneyRequest> declineRequest(String id) => _call(
+    () => dio.post<dynamic>('/v1/requests/${Uri.encodeComponent(id)}/decline'),
+    (d) => MoneyRequest.fromJson(_map(d)),
+  );
+
+  @override
+  Future<MoneyRequest> cancelRequest(String id) => _call(
+    () => dio.delete<dynamic>('/v1/requests/${Uri.encodeComponent(id)}'),
+    (d) => MoneyRequest.fromJson(_map(d)),
   );
 
   @override

@@ -90,6 +90,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         context.push('/payments/${parts[1]}');
       case 'standing-order':
         context.push('/standing-orders/${parts[1]}');
+      case 'request':
+        context.push('/requests/${parts[1]}');
     }
   }
 

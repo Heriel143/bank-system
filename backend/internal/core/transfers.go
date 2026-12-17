@@ -104,7 +104,8 @@ type TransferRequest struct {
 	ToAccountNumber string
 	Amount          int64
 	Note            string
-	ClientKey       string // the Idempotency-Key header: one per transfer the customer means
+	ClientKey       string     // the Idempotency-Key header: one per transfer the customer means
+	RequestID       *uuid.UUID // a money request this pays, if any
 }
 
 // SendTransfer sends money from one of the user's accounts. The same client
@@ -182,6 +183,11 @@ func (s *Service) SendTransfer(ctx context.Context, userID uuid.UUID, r Transfer
 		case to.Status != AccountActive && to.Status != AccountDormant: // a dormant account may still receive
 			return ErrRecipientClosed
 		}
+		if r.RequestID != nil {
+			if err := s.checkRequest(ctx, *r.RequestID, me.ID, to.ID, r.Amount); err != nil {
+				return err
+			}
+		}
 		product, err := q.GetProduct(ctx, from.ProductID)
 		if err != nil {
 			return fmt.Errorf("get product: %w", err)
@@ -236,6 +242,18 @@ func (s *Service) SendTransfer(ctx context.Context, userID uuid.UUID, r Transfer
 		}
 		if err != nil {
 			return fmt.Errorf("insert transfer: %w", err)
+		}
+		if r.RequestID != nil {
+			// Claimed here, so two transfers can't both pay it.
+			_, err := q.ClaimMoneyRequest(ctx, coredb.ClaimMoneyRequestParams{
+				TransferID: &t.ID, ID: *r.RequestID, PayerCustomerID: me.ID, ToAccountID: to.ID, Amount: r.Amount,
+			})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrRequestNotPending
+			}
+			if err != nil {
+				return fmt.Errorf("claim request: %w", err)
+			}
 		}
 		if err := q.TouchAccount(ctx, from.ID); err != nil {
 			return fmt.Errorf("touch account: %w", err)
@@ -392,7 +410,13 @@ func (s *Service) postTransfer(ctx context.Context, t coredb.Transfer) (coredb.T
 			done, err = q.GetTransfer(ctx, t.ID) // a retry finished it first
 			return err
 		}
-		if err != nil || postErr != nil {
+		if err != nil {
+			return err
+		}
+		if postErr != nil {
+			return reopenRequest(ctx, q, t.ID)
+		}
+		if err := s.settleRequest(ctx, q, done.ID); err != nil {
 			return err
 		}
 		evt := s.transferEvent(ctx, q, done)
@@ -650,6 +674,9 @@ func (s *Service) decideTransfer(
 		}
 		if to == TransferRejected {
 			if err := enqueue(ctx, q, coreevents.TransferRejected, t.ID, s.transferEvent(ctx, q, t)); err != nil {
+				return err
+			}
+			if err := reopenRequest(ctx, q, t.ID); err != nil {
 				return err
 			}
 		}

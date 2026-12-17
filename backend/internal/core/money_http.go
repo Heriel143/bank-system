@@ -49,16 +49,17 @@ func (h *Handler) sendTransfer(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var req struct {
-		ToAccountNumber string `json:"to_account_number"`
-		Amount          int64  `json:"amount"` // minor units
-		Note            string `json:"note"`
+		ToAccountNumber string     `json:"to_account_number"`
+		Amount          int64      `json:"amount"` // minor units
+		Note            string     `json:"note"`
+		RequestID       *uuid.UUID `json:"request_id"` // paying a money request
 	}
 	if err := httpx.DecodeJSON(w, r, &req); err != nil {
 		return err
 	}
 	t, err := h.svc.SendTransfer(r.Context(), caller(r).ID, TransferRequest{
 		FromAccountID: from, ToAccountNumber: req.ToAccountNumber, Amount: req.Amount, Note: req.Note,
-		ClientKey: r.Header.Get("Idempotency-Key"),
+		ClientKey: r.Header.Get("Idempotency-Key"), RequestID: req.RequestID,
 	})
 	if err != nil {
 		return err

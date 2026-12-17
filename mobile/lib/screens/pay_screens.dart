@@ -23,6 +23,7 @@ import '../widgets/confirm_pin.dart';
 
 part 'cash_screens.dart';
 part 'order_screens.dart';
+part 'request_screens.dart';
 part 'scan_screen.dart';
 
 // The Pay tab, and paying out of the bank: to another bank or a phone
@@ -60,7 +61,7 @@ class PayScreen extends StatelessWidget {
           _Tile('bot', l.payTileBot, Icons.north_east, _Tone.ink, route: '/send'),
           _Tile('banks', l.payTileBanks, Icons.account_balance_outlined, _Tone.lilac, route: '/pay/tips?to=bank'),
           _Tile('wallet', l.payTileWallet, Icons.smartphone, _Tone.lilac, route: '/pay/tips?to=wallet'),
-          _Tile('request', l.payTileRequest, Icons.south_west, _Tone.lilac),
+          _Tile('request', l.payTileRequest, Icons.south_west, _Tone.lilac, route: '/requests'),
         ],
       ),
       (

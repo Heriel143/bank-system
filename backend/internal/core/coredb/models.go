@@ -317,6 +317,22 @@ type LoanProvision struct {
 	CreatedAt      time.Time
 }
 
+type MoneyRequest struct {
+	ID                  uuid.UUID
+	Seq                 int64
+	RequesterCustomerID uuid.UUID
+	ToAccountID         uuid.UUID
+	PayerCustomerID     uuid.UUID
+	Amount              int64
+	Currency            string
+	Note                string
+	Status              string
+	TransferID          *uuid.UUID
+	ExpiresAt           time.Time
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
 type Outbox struct {
 	Seq          int64
 	EventID      uuid.UUID

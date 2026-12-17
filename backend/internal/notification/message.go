@@ -137,6 +137,16 @@ func compose(evt events.Event) (Message, bool, error) {
 			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
 		}
 		m.UserID = o.UserID // the inbox only: the payment itself has its own email
+	case coreevents.RequestMade, coreevents.RequestPaid, coreevents.RequestDeclined:
+		var r coreevents.MoneyRequest
+		if err := json.Unmarshal(evt.Data, &r); err != nil {
+			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
+		}
+		// The inbox only: asked of the payer, answered to the requester.
+		m.UserID = r.Requester.UserID
+		if evt.Type == coreevents.RequestMade {
+			m.UserID = r.Payer.UserID
+		}
 	case coreevents.WithdrawalCodesLocked:
 		var c coreevents.CodesLocked
 		if err := json.Unmarshal(evt.Data, &c); err != nil {

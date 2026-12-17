@@ -132,6 +132,12 @@ func note(evt events.Event) (*Note, error) {
 			return nil, err
 		}
 		return orderNote(evt.Type, o), nil
+	case coreevents.RequestMade, coreevents.RequestPaid, coreevents.RequestDeclined:
+		var m coreevents.MoneyRequest
+		if err := decode(&m); err != nil {
+			return nil, err
+		}
+		return requestNote(evt.Type, m), nil
 	case coreevents.WithdrawalCodesLocked:
 		var c coreevents.CodesLocked
 		if err := decode(&c); err != nil {
@@ -174,6 +180,33 @@ func orderNote(typ string, o coreevents.StandingOrder) *Note {
 		n.Title, n.TitleSw = "Standing order paused", "Agizo la kudumu limesimamishwa"
 		n.Body = amount + " to " + o.PayeeName + " failed 3 times: " + why + ". Resume it when it can go."
 		n.BodySw = amount + " kwa " + o.PayeeName + " limeshindwa mara 3: " + whySw + ". Lirudishe likiweza kwenda."
+	}
+	return n
+}
+
+// requestNote is a money request: asked of the customer, or their own
+// paid or declined. Tapping it opens the request.
+func requestNote(typ string, m coreevents.MoneyRequest) *Note {
+	amount := tsh(m.Amount, m.Currency)
+	n := &Note{Kind: KindMoney, Link: "request:" + m.ID.String()}
+	switch typ {
+	case coreevents.RequestMade:
+		n.Title, n.TitleSw = "Money request", "Ombi la pesa"
+		n.Body = m.Requester.MaskedName + " asks you for " + amount
+		n.BodySw = m.Requester.MaskedName + " anakuomba " + amount
+		if m.Note != "" {
+			n.Body += ": " + m.Note
+			n.BodySw += ": " + m.Note
+		}
+		n.Body, n.BodySw = stop(n.Body), stop(n.BodySw)
+	case coreevents.RequestPaid:
+		n.Title, n.TitleSw = "Request paid", "Ombi limelipwa"
+		n.Body = m.Payer.MaskedName + " paid your request for " + amount + "."
+		n.BodySw = m.Payer.MaskedName + " amelipa ombi lako la " + amount + "."
+	default:
+		n.Title, n.TitleSw = "Request declined", "Ombi limekataliwa"
+		n.Body = m.Payer.MaskedName + " declined your request for " + amount + "."
+		n.BodySw = m.Payer.MaskedName + " amekataa ombi lako la " + amount + "."
 	}
 	return n
 }

@@ -520,7 +520,70 @@ class FakeBankApi implements BankApi {
       createdAt: DateTime.utc(2026, 12, 4, 9, transferList.length),
     );
     transferList.insert(0, t);
+    final r = request.requestId;
+    if (r != null) {
+      final i = requestList.indexWhere((m) => m.id == r);
+      requestList[i] = requestList[i].withStatus(RequestStatus.paid, transferId: t.id);
+    }
     return t;
+  }
+
+  // Money requests.
+
+  final requestList = <MoneyRequest>[];
+  ApiException? nextRequestError;
+
+  @override
+  Future<MoneyRequest> requestMoney({
+    required String accountId,
+    required String payerAccountNumber,
+    required int amount,
+    String note = '',
+  }) async {
+    calls.add('requestMoney:$accountId:$payerAccountNumber:$amount:$note');
+    final e = nextRequestError;
+    if (e != null) {
+      nextRequestError = null;
+      throw e;
+    }
+    final m = MoneyRequest(
+      id: 'rq${requestList.length + 1}',
+      incoming: false,
+      status: RequestStatus.pending,
+      amount: amount,
+      currency: 'TZS',
+      note: note,
+      name: recipients[payerAccountNumber]?.name ?? 'Grace M.',
+      toAccountNumber: accountsList.firstWhere((a) => a.id == accountId).accountNumber,
+      accountId: accountId,
+      expiresAt: DateTime.now().add(const Duration(days: 7)),
+      createdAt: DateTime.now(),
+    );
+    requestList.insert(0, m);
+    return m;
+  }
+
+  @override
+  Future<List<MoneyRequest>> moneyRequests() async => List.of(requestList);
+
+  @override
+  Future<MoneyRequest> moneyRequest(String id) async => requestList.firstWhere((m) => m.id == id);
+
+  MoneyRequest _requestTo(String id, RequestStatus s) {
+    final i = requestList.indexWhere((m) => m.id == id);
+    return requestList[i] = requestList[i].withStatus(s);
+  }
+
+  @override
+  Future<MoneyRequest> declineRequest(String id) async {
+    calls.add('declineRequest:$id');
+    return _requestTo(id, RequestStatus.declined);
+  }
+
+  @override
+  Future<MoneyRequest> cancelRequest(String id) async {
+    calls.add('cancelRequest:$id');
+    return _requestTo(id, RequestStatus.cancelled);
   }
 
   @override

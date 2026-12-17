@@ -52,6 +52,10 @@ const (
 	StandingOrderRan    = "core.standing_order.ran.v1"    // a standing order paid
 	StandingOrderFailed = "core.standing_order.failed.v1" // a standing order couldn't pay this time
 	StandingOrderPaused = "core.standing_order.paused.v1" // failed three times in a row: paused
+
+	RequestMade     = "core.request.made.v1"     // someone asks a customer for money
+	RequestPaid     = "core.request.paid.v1"     // the payer paid it
+	RequestDeclined = "core.request.declined.v1" // the payer said no
 )
 
 // Subject is the subject events of type t are published on, like
@@ -209,4 +213,22 @@ type StandingOrder struct {
 	Reason        string    `json:"reason,omitempty"` // why it failed: insufficient_funds, own_limit
 	NextRun       string    `json:"next_run"`
 	Status        string    `json:"status"` // active, paused or ended, after this run
+}
+
+// Person is someone in an event, to write to.
+type Person struct {
+	UserID     uuid.UUID `json:"user_id"`
+	FirstName  string    `json:"first_name"`
+	MaskedName string    `json:"masked_name"` // Amina J.
+}
+
+// MoneyRequest is the data of a request event.
+type MoneyRequest struct {
+	ID        uuid.UUID `json:"id"`
+	Requester Person    `json:"requester"`
+	Payer     Person    `json:"payer"`
+	Amount    int64     `json:"amount"`
+	Currency  string    `json:"currency"`
+	Note      string    `json:"note,omitempty"`
+	Status    string    `json:"status"`
 }

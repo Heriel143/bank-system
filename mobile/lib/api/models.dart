@@ -476,13 +476,21 @@ class TransferPage {
 
 /// What a customer asks to send: the body of POST /v1/accounts/{id}/transfers.
 class TransferRequest {
-  const TransferRequest({required this.toAccountNumber, required this.amount, this.note = ''});
+  const TransferRequest({required this.toAccountNumber, required this.amount, this.note = '', this.requestId});
 
   final String toAccountNumber;
   final int amount; // minor units
   final String note;
 
-  Map<String, dynamic> toJson() => {'to_account_number': toAccountNumber, 'amount': amount, 'note': note};
+  /// The money request this pays, if any.
+  final String? requestId;
+
+  Map<String, dynamic> toJson() => {
+    'to_account_number': toAccountNumber,
+    'amount': amount,
+    'note': note,
+    'request_id': ?requestId,
+  };
 }
 
 /// What GET /v1/accounts/lookup tells a sender about an account.
@@ -1807,4 +1815,82 @@ class NewStandingOrder {
     'start_date': _wireDate(startDate),
     if (endDate != null) 'end_date': _wireDate(endDate!),
   };
+}
+
+enum RequestStatus {
+  pending,
+  paying,
+  paid,
+  declined,
+  cancelled,
+  expired;
+
+  static RequestStatus parse(String s) => values.firstWhere((v) => v.name == s, orElse: () => expired);
+}
+
+/// Money asked for, by the customer or of them.
+class MoneyRequest {
+  const MoneyRequest({
+    required this.id,
+    required this.incoming,
+    required this.status,
+    required this.amount,
+    required this.currency,
+    this.note = '',
+    required this.name,
+    required this.toAccountNumber,
+    this.accountId,
+    this.transferId,
+    required this.expiresAt,
+    required this.createdAt,
+  });
+
+  factory MoneyRequest.fromJson(Map<String, dynamic> json) => MoneyRequest(
+    id: json['id'] as String,
+    incoming: json['direction'] == 'incoming',
+    status: RequestStatus.parse(json['status'] as String),
+    amount: json['amount'] as int,
+    currency: json['currency'] as String,
+    note: json['note'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    toAccountNumber: json['to_account_number'] as String,
+    accountId: json['account_id'] as String?,
+    transferId: json['transfer_id'] as String?,
+    expiresAt: DateTime.parse(json['expires_at'] as String),
+    createdAt: DateTime.parse(json['created_at'] as String),
+  );
+
+  final String id;
+
+  /// Asked of the customer; otherwise they asked.
+  final bool incoming;
+  final RequestStatus status;
+  final int amount;
+  final String currency;
+  final String note;
+
+  /// The other side, masked: Grace M.
+  final String name;
+
+  /// Where it is paid into: the requester's account.
+  final String toAccountNumber;
+  final String? accountId;
+  final String? transferId;
+  final DateTime expiresAt;
+  final DateTime createdAt;
+
+  MoneyRequest withStatus(RequestStatus s, {String? transferId}) => MoneyRequest(
+    id: id,
+    incoming: incoming,
+    status: s,
+    amount: amount,
+    currency: currency,
+    note: note,
+    name: name,
+    toAccountNumber: toAccountNumber,
+    accountId: accountId,
+    transferId: transferId ?? this.transferId,
+    expiresAt: expiresAt,
+    createdAt: createdAt,
+  );
 }

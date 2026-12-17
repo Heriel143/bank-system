@@ -26,6 +26,31 @@ void main() {
 
   FakeBankApi richBank() => aminaBank()
     ..loanList.add(aminaLoan())
+    ..requestList.addAll([
+      MoneyRequest(
+        id: 'rq1',
+        incoming: true,
+        status: RequestStatus.pending,
+        amount: 12500000,
+        currency: 'TZS',
+        note: 'Your share of the wedding contribution for Neema',
+        name: 'Grace M.',
+        toAccountNumber: grace,
+        expiresAt: DateTime(2026, 12, 24),
+        createdAt: DateTime(2026, 12, 17),
+      ),
+      MoneyRequest(
+        id: 'rq2',
+        incoming: false,
+        status: RequestStatus.declined,
+        amount: 500000,
+        currency: 'TZS',
+        name: 'Baraka K.',
+        toAccountNumber: '0010000000017',
+        expiresAt: DateTime(2026, 12, 24),
+        createdAt: DateTime(2026, 12, 17),
+      ),
+    ])
     ..orderList.add(
       StandingOrder(
         id: 'so1',
@@ -154,6 +179,12 @@ void main() {
           await visit(tester, tile, where);
           await back(tester);
         }
+        await visit(tester, 'pay-tile-request', 'Requests');
+        await visit(tester, 'request-rq1', 'A request asked of you');
+        await back(tester);
+        await visit(tester, 'request-new', 'Ask for money');
+        await back(tester);
+        await back(tester);
         await visit(tester, 'pay-tile-standing', 'Standing orders');
         await visit(tester, 'order-so1', 'A standing order');
         await back(tester);

@@ -114,6 +114,13 @@ class SettingsScreen extends ConsumerWidget {
                 trailing: chevron(),
                 onTap: () => context.push('/standing-orders'),
               ),
+              BotTile(
+                key: const Key('profile-requests'),
+                icon: Icons.south_west,
+                title: l.requestsTitle,
+                trailing: chevron(),
+                onTap: () => context.push('/requests'),
+              ),
             ]),
             group(l.profileYou, [
               BotTile(
