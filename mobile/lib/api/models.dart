@@ -233,6 +233,8 @@ class Product {
     required this.dailyWithdrawalLimit,
     required this.interestRateBps,
     this.transferFee,
+    this.tipsFee,
+    this.billFee,
   });
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
@@ -245,6 +247,8 @@ class Product {
     dailyWithdrawalLimit: (json['daily_withdrawal_limit'] as num?)?.toInt() ?? 0,
     interestRateBps: (json['interest_rate_bps'] as num?)?.toInt() ?? 0,
     transferFee: (json['transfer_fee'] as num?)?.toInt(),
+    tipsFee: (json['tips_fee'] as num?)?.toInt(),
+    billFee: (json['bill_fee'] as num?)?.toInt(),
   );
 
   final String id;
@@ -259,6 +263,11 @@ class Product {
   /// The fee for sending to someone else, in minor units, if the server
   /// said. It doesn't yet: see `transferFee` in util/fees.dart.
   final int? transferFee;
+
+  /// The fee to send to another bank or a phone wallet over TIPS, and to pay
+  /// a bill; null when this account can't (US dollar accounts).
+  final int? tipsFee;
+  final int? billFee;
 }
 
 class Account {
@@ -1255,4 +1264,275 @@ class NoticePage {
 
   final List<Notice> notices;
   final String? nextCursor;
+}
+
+/// A bank or a phone wallet on TIPS.
+class Institution {
+  const Institution({required this.code, required this.kind, required this.name});
+
+  factory Institution.fromJson(Map<String, dynamic> json) =>
+      Institution(code: json['code'] as String, kind: json['kind'] as String? ?? 'bank', name: json['name'] as String);
+
+  final String code;
+  final String kind; // bank or wallet
+  final String name;
+
+  bool get isWallet => kind == 'wallet';
+}
+
+/// Who an account at another bank or wallet belongs to: TIPS's name check.
+class TipsPayee {
+  const TipsPayee({
+    required this.institution,
+    required this.institutionName,
+    required this.account,
+    required this.name,
+  });
+
+  factory TipsPayee.fromJson(Map<String, dynamic> json) => TipsPayee(
+    institution: json['institution'] as String,
+    institutionName: json['institution_name'] as String? ?? '',
+    account: json['account'] as String,
+    name: json['name'] as String,
+  );
+
+  final String institution;
+  final String institutionName;
+  final String account; // a phone as 255…
+  final String name;
+}
+
+/// A government bill on GePG, by its control number.
+class GepgBill {
+  const GepgBill({
+    required this.controlNumber,
+    required this.institution,
+    required this.description,
+    required this.payer,
+    required this.amount,
+    required this.due,
+    required this.currency,
+    required this.exact,
+    required this.payBy,
+    required this.status,
+  });
+
+  factory GepgBill.fromJson(Map<String, dynamic> json) => GepgBill(
+    controlNumber: json['control_number'] as String,
+    institution: json['institution'] as String? ?? '',
+    description: json['description'] as String? ?? '',
+    payer: json['payer'] as String? ?? '',
+    amount: (json['amount'] as num).toInt(),
+    due: (json['due'] as num?)?.toInt() ?? 0,
+    currency: json['currency'] as String? ?? 'TZS',
+    exact: json['pay_type'] != 'partial',
+    payBy: DateTime.parse(json['pay_by'] as String),
+    status: json['status'] as String? ?? 'open',
+  );
+
+  final String controlNumber;
+  final String institution;
+  final String description;
+  final String payer;
+  final int amount; // minor units
+  final int due; // what it still asks for
+  final String currency;
+  final bool exact; // only its amount due; otherwise parts may be paid
+  final DateTime payBy;
+  final String status; // open, paid or expired
+
+  bool get open => status == 'open';
+}
+
+/// A company customers pay by reference: power, water, TV, airtime.
+class Biller {
+  const Biller({
+    required this.code,
+    required this.category,
+    required this.name,
+    required this.refLabel,
+    required this.refLabelSw,
+    required this.refPattern,
+    required this.minAmount,
+    required this.maxAmount,
+    this.givesToken = false,
+  });
+
+  factory Biller.fromJson(Map<String, dynamic> json) => Biller(
+    code: json['code'] as String,
+    category: json['category'] as String? ?? '',
+    name: json['name'] as String,
+    refLabel: json['ref_label'] as String? ?? '',
+    refLabelSw: json['ref_label_sw'] as String? ?? '',
+    refPattern: json['ref_pattern'] as String? ?? '',
+    minAmount: (json['min_amount'] as num?)?.toInt() ?? 0,
+    maxAmount: (json['max_amount'] as num?)?.toInt() ?? 0,
+    givesToken: json['gives_token'] as bool? ?? false,
+  );
+
+  final String code;
+  final String category; // electricity, water, tv, airtime, school, insurance, merchant
+  final String name;
+  final String refLabel, refLabelSw; // Meter number; Namba ya mita
+  final String refPattern;
+  final int minAmount, maxAmount;
+  final bool givesToken; // LUKU: a token for the meter
+
+  String refLabelIn(String language) => language == 'sw' && refLabelSw.isNotEmpty ? refLabelSw : refLabel;
+}
+
+/// Who a reference belongs to, at a biller.
+class BillPayee {
+  const BillPayee({required this.biller, required this.reference, required this.name});
+
+  factory BillPayee.fromJson(Map<String, dynamic> json) =>
+      BillPayee(biller: json['biller'] as String, reference: json['reference'] as String, name: json['name'] as String);
+
+  final String biller;
+  final String reference;
+  final String name;
+}
+
+enum PaymentKind {
+  tips('tips'),
+  gepg('gepg'),
+  biller('biller');
+
+  const PaymentKind(this.wire);
+  final String wire;
+
+  static PaymentKind parse(String? s) => values.firstWhere((v) => v.wire == s, orElse: () => biller);
+}
+
+enum PaymentStatus {
+  posting('posting'),
+  sending('sending'),
+  sent('sent'),
+  refunding('refunding'),
+  refunded('refunded'),
+  failed('failed'),
+  unknown('');
+
+  const PaymentStatus(this.wire);
+  final String wire;
+
+  static PaymentStatus parse(String? s) => values.firstWhere((v) => v.wire == s, orElse: () => unknown);
+
+  /// Still on its way: out, back, or not yet answered.
+  bool get pending => this == posting || this == sending || this == refunding;
+}
+
+/// A payment out of the bank: over TIPS, or a bill.
+class Payment {
+  const Payment({
+    required this.id,
+    required this.kind,
+    required this.fromAccountId,
+    this.fromAccountNumber = '',
+    required this.amount,
+    required this.fee,
+    required this.currency,
+    required this.target,
+    required this.targetName,
+    this.reference = '',
+    this.payeeName = '',
+    this.description = '',
+    required this.status,
+    this.receipt = '',
+    this.token = '',
+    this.failureReason = '',
+    required this.createdAt,
+  });
+
+  factory Payment.fromJson(Map<String, dynamic> json) => Payment(
+    id: json['id'] as String,
+    kind: PaymentKind.parse(json['kind'] as String?),
+    fromAccountId: json['from_account_id'] as String? ?? '',
+    fromAccountNumber: json['from_account_number'] as String? ?? '',
+    amount: (json['amount'] as num).toInt(),
+    fee: (json['fee'] as num?)?.toInt() ?? 0,
+    currency: json['currency'] as String,
+    target: json['target'] as String? ?? '',
+    targetName: json['target_name'] as String? ?? '',
+    reference: json['reference'] as String? ?? '',
+    payeeName: json['payee_name'] as String? ?? '',
+    description: json['description'] as String? ?? '',
+    status: PaymentStatus.parse(json['status'] as String?),
+    receipt: json['receipt'] as String? ?? '',
+    token: json['token'] as String? ?? '',
+    failureReason: json['failure_reason'] as String? ?? '',
+    createdAt: DateTime.parse(json['created_at'] as String),
+  );
+
+  final String id;
+  final PaymentKind kind;
+  final String fromAccountId;
+  final String fromAccountNumber;
+  final int amount, fee; // minor units
+  final String currency;
+  final String target; // institution code, control number, or biller code
+  final String targetName; // M-Pesa; TRA; TANESCO LUKU
+  final String reference; // the account, phone, or meter
+  final String payeeName;
+  final String description;
+  final PaymentStatus status;
+  final String receipt;
+  final String token; // LUKU's, for the meter
+  final String failureReason;
+  final DateTime createdAt;
+
+  int get total => amount + fee;
+
+  /// Who was paid, in a line: Neema Lyimo, or TANESCO LUKU.
+  String get payee => kind == PaymentKind.tips && payeeName.isNotEmpty ? payeeName : targetName;
+}
+
+/// A page of payments, newest first. [nextCursor] is null on the last page.
+class PaymentPage {
+  const PaymentPage({required this.payments, this.nextCursor});
+
+  factory PaymentPage.fromJson(Map<String, dynamic> json) => PaymentPage(
+    payments: [
+      for (final p in json['payments'] as List<dynamic>? ?? const []) Payment.fromJson(p as Map<String, dynamic>),
+    ],
+    nextCursor: json['next_cursor'] as String?,
+  );
+
+  final List<Payment> payments;
+  final String? nextCursor;
+}
+
+/// The ways money leaves an account, each with its own daily limit.
+enum LimitChannel {
+  transfer('transfer'),
+  tips('tips'),
+  bill('bill');
+
+  const LimitChannel(this.wire);
+  final String wire;
+
+  static LimitChannel? parse(String? s) => values.where((v) => v.wire == s).firstOrNull;
+}
+
+/// One channel's daily limit on an account.
+class DailyLimit {
+  const DailyLimit({
+    required this.channel,
+    required this.limit,
+    required this.max,
+    required this.used,
+    this.own = false,
+  });
+
+  factory DailyLimit.fromJson(Map<String, dynamic> json) => DailyLimit(
+    channel: LimitChannel.parse(json['channel'] as String?) ?? LimitChannel.transfer,
+    limit: (json['limit'] as num).toInt(),
+    max: (json['max'] as num).toInt(),
+    used: (json['used'] as num?)?.toInt() ?? 0,
+    own: json['own'] as bool? ?? false,
+  );
+
+  final LimitChannel channel;
+  final int limit, max, used; // minor units
+  final bool own; // the customer set it
 }

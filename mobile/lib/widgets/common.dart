@@ -76,6 +76,16 @@ String serverFieldText(AppLocalizations l, String field, String? code, String me
   'pin_format' => l.issuePinFormat,
   'weak_pin' => l.issueWeakPin,
   'not_found' when field == 'repayment_account_id' => l.issueLoanAccount,
+  'payee_not_found' => l.issuePayeeNotFound,
+  'invalid_account' => l.issuePayeeAccount,
+  'invalid_reference' => l.issueReference,
+  'unknown_institution' => l.issueInstitution,
+  'bill_not_found' => l.issueBillNotFound,
+  'invalid_control_number' => l.issueControlNumber,
+  'bill_amount' => l.issueBillExact,
+  'more_than_due' => l.issueMoreThanDue,
+  'biller_amount' => l.issueBillerAmount,
+  'above_max' => l.issueAboveMax,
   _ => message,
 };
 
@@ -108,6 +118,18 @@ String errorText(AppLocalizations l, Object error) {
         return l.errMinBalance;
       case 'transfer_limit':
         return l.errTransferLimit;
+      case 'own_limit':
+        return l.errOwnLimit;
+      case 'not_offered':
+        return l.errNotOffered;
+      case 'payment_review':
+        return l.errPaymentReview;
+      case 'rails_unavailable':
+        return l.errRailsUnavailable;
+      case 'bill_paid':
+        return l.errBillPaid;
+      case 'bill_expired':
+        return l.errBillExpired;
       case 'risk_denied':
         return l.errRiskDenied;
       case 'account_dormant':

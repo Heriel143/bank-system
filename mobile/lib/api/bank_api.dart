@@ -122,6 +122,46 @@ abstract class BankApi {
 
   Future<TransferPage> transfers({String? cursor, int limit});
 
+  /// Payments out of the bank. The banks and wallets on TIPS, and TIPS's
+  /// name check for an account at one of them.
+  Future<List<Institution>> institutions();
+  Future<TipsPayee> lookupTips(String institution, String account);
+
+  /// Sends over TIPS. Like [sendTransfer], one idempotency key per payment.
+  Future<Payment> payTips(
+    String fromAccountId, {
+    required String institution,
+    required String account,
+    required int amount,
+    required String idempotencyKey,
+    required String confirmToken,
+  });
+
+  /// A GePG bill, by its control number.
+  Future<GepgBill> gepgBill(String controlNumber);
+  Future<List<Biller>> billers();
+  Future<BillPayee> lookupBiller(String code, String reference);
+
+  /// Pays a GePG bill ([controlNumber], and [amount] 0 for all of it), or a
+  /// biller ([biller] and [reference]).
+  Future<Payment> payBill(
+    String fromAccountId, {
+    String? controlNumber,
+    String? biller,
+    String? reference,
+    required int amount,
+    required String idempotencyKey,
+    required String confirmToken,
+  });
+
+  Future<PaymentPage> payments({String? cursor, int limit});
+  Future<Payment> payment(String id);
+
+  /// An account's daily limits, and changing one. Raising one needs a
+  /// [confirmToken]; lowering never does.
+  Future<List<DailyLimit>> limits(String accountId);
+  Future<List<DailyLimit>> setLimit(String accountId, LimitChannel channel, int limit, {String? confirmToken});
+
   Future<List<Beneficiary>> beneficiaries();
   Future<Beneficiary> addBeneficiary(String accountNumber, String nickname);
   Future<void> deleteBeneficiary(String id);
@@ -456,6 +496,91 @@ class HttpBankApi implements BankApi {
   Future<TransferPage> transfers({String? cursor, int limit = 20}) => _call(
     () => dio.get<dynamic>('/v1/transfers', queryParameters: {'limit': limit, 'cursor': ?cursor}),
     (d) => TransferPage.fromJson(_map(d)),
+  );
+
+  @override
+  Future<List<Institution>> institutions() =>
+      _call(() => dio.get<dynamic>('/v1/tips/institutions'), (d) => _list(d, 'institutions', Institution.fromJson));
+
+  @override
+  Future<TipsPayee> lookupTips(String institution, String account) => _call(
+    () => dio.post<dynamic>('/v1/tips/lookup', data: {'institution': institution, 'account': account}),
+    (d) => TipsPayee.fromJson(_map(d)),
+  );
+
+  @override
+  Future<Payment> payTips(
+    String fromAccountId, {
+    required String institution,
+    required String account,
+    required int amount,
+    required String idempotencyKey,
+    required String confirmToken,
+  }) => _call(
+    () => dio.post<dynamic>(
+      '${_account(fromAccountId)}/tips',
+      data: {'institution': institution, 'account': account, 'amount': amount},
+      options: Options(headers: {'Idempotency-Key': idempotencyKey, confirmHeader: confirmToken}),
+    ),
+    (d) => Payment.fromJson(_map(d)),
+  );
+
+  @override
+  Future<GepgBill> gepgBill(String controlNumber) => _call(
+    () => dio.get<dynamic>('/v1/gepg/${Uri.encodeComponent(controlNumber)}'),
+    (d) => GepgBill.fromJson(_map(d)),
+  );
+
+  @override
+  Future<List<Biller>> billers() =>
+      _call(() => dio.get<dynamic>('/v1/billers'), (d) => _list(d, 'billers', Biller.fromJson));
+
+  @override
+  Future<BillPayee> lookupBiller(String code, String reference) => _call(
+    () => dio.post<dynamic>('/v1/billers/${Uri.encodeComponent(code)}/lookup', data: {'reference': reference}),
+    (d) => BillPayee.fromJson(_map(d)),
+  );
+
+  @override
+  Future<Payment> payBill(
+    String fromAccountId, {
+    String? controlNumber,
+    String? biller,
+    String? reference,
+    required int amount,
+    required String idempotencyKey,
+    required String confirmToken,
+  }) => _call(
+    () => dio.post<dynamic>(
+      '${_account(fromAccountId)}/bills',
+      data: {'control_number': ?controlNumber, 'biller': ?biller, 'reference': ?reference, 'amount': amount},
+      options: Options(headers: {'Idempotency-Key': idempotencyKey, confirmHeader: confirmToken}),
+    ),
+    (d) => Payment.fromJson(_map(d)),
+  );
+
+  @override
+  Future<PaymentPage> payments({String? cursor, int limit = 20}) => _call(
+    () => dio.get<dynamic>('/v1/payments', queryParameters: {'limit': limit, 'cursor': ?cursor}),
+    (d) => PaymentPage.fromJson(_map(d)),
+  );
+
+  @override
+  Future<Payment> payment(String id) =>
+      _call(() => dio.get<dynamic>('/v1/payments/${Uri.encodeComponent(id)}'), (d) => Payment.fromJson(_map(d)));
+
+  @override
+  Future<List<DailyLimit>> limits(String accountId) =>
+      _call(() => dio.get<dynamic>('${_account(accountId)}/limits'), (d) => _list(d, 'limits', DailyLimit.fromJson));
+
+  @override
+  Future<List<DailyLimit>> setLimit(String accountId, LimitChannel channel, int limit, {String? confirmToken}) => _call(
+    () => dio.put<dynamic>(
+      '${_account(accountId)}/limits',
+      data: {'channel': channel.wire, 'limit': limit},
+      options: Options(headers: {confirmHeader: ?confirmToken}),
+    ),
+    (d) => _list(d, 'limits', DailyLimit.fromJson),
   );
 
   @override

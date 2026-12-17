@@ -39,6 +39,8 @@ class FakeBankApi implements BankApi {
       minBalance: 1000000,
       dailyWithdrawalLimit: 200000000,
       interestRateBps: 350,
+      tipsFee: 150000,
+      billFee: 50000,
     ),
   ];
 
@@ -522,6 +524,269 @@ class FakeBankApi implements BankApi {
   @override
   Future<TransferPage> transfers({String? cursor, int limit = 20}) async =>
       TransferPage(transfers: List.of(transferList));
+
+  // Payments out of the bank.
+
+  final institutionList = const [
+    Institution(code: 'MPESA', kind: 'wallet', name: 'M-Pesa'),
+    Institution(code: 'AIRTEL', kind: 'wallet', name: 'Airtel Money'),
+    Institution(code: 'CRDB', kind: 'bank', name: 'CRDB Bank'),
+    Institution(code: 'NMB', kind: 'bank', name: 'NMB Bank'),
+  ];
+
+  /// Who TIPS says has each account, by institution:account.
+  final tipsPayees = <String, String>{'MPESA:255712345678': 'Neema Lyimo', 'CRDB:0150123456789': 'Juma Mussa'};
+
+  /// GePG bills, by control number.
+  final bills = <String, GepgBill>{};
+
+  final billerList = const [
+    Biller(
+      code: 'LUKU',
+      category: 'electricity',
+      name: 'TANESCO LUKU',
+      refLabel: 'Meter number',
+      refLabelSw: 'Namba ya mita',
+      refPattern: r'^\d{11}$',
+      minAmount: 500000,
+      maxAmount: 100000000,
+      givesToken: true,
+    ),
+    Biller(
+      code: 'DAWASA',
+      category: 'water',
+      name: 'DAWASA',
+      refLabel: 'Customer number',
+      refLabelSw: 'Namba ya mteja',
+      refPattern: r'^\d{6,10}$',
+      minAmount: 100000,
+      maxAmount: 100000000,
+    ),
+  ];
+
+  /// What the next payments do: a [PaymentStatus], or an [ApiException] to
+  /// throw. When empty, a payment is sent.
+  final payOutcomes = <Object>[];
+  final pays = <({String from, String kind, String target, String reference, int amount, String key})>[];
+  final paymentList = <Payment>[];
+
+  /// Daily limits, by account id.
+  final limitsByAccount = <String, List<DailyLimit>>{};
+
+  @override
+  Future<List<Institution>> institutions() async => institutionList;
+
+  @override
+  Future<TipsPayee> lookupTips(String institution, String account) async {
+    calls.add('lookupTips:$institution:$account');
+    final digits = account.replaceAll(RegExp(r'\D'), '');
+    final name = tipsPayees['$institution:$digits'];
+    if (name == null) {
+      throw const ApiException(
+        code: 'invalid_input',
+        message: 'invalid input',
+        status: 422,
+        fields: {'account': 'no one has this number'},
+        fieldCodes: {'account': 'payee_not_found'},
+      );
+    }
+    final inst = institutionList.firstWhere((i) => i.code == institution);
+    return TipsPayee(institution: institution, institutionName: inst.name, account: digits, name: name);
+  }
+
+  Payment _paid(
+    String fromAccountId, {
+    required String key,
+    required PaymentKind kind,
+    required String target,
+    required String targetName,
+    String reference = '',
+    String payeeName = '',
+    String description = '',
+    required int amount,
+    required int fee,
+  }) {
+    final outcome = payOutcomes.isEmpty ? PaymentStatus.sent : payOutcomes.removeAt(0);
+    if (outcome is ApiException) throw outcome;
+    final status = outcome as PaymentStatus;
+    final from = accountsList.firstWhere((a) => a.id == fromAccountId);
+    final p = Payment(
+      id: 'p${paymentList.length + 1}',
+      kind: kind,
+      fromAccountId: from.id,
+      fromAccountNumber: from.accountNumber,
+      amount: amount,
+      fee: fee,
+      currency: from.currency,
+      target: target,
+      targetName: targetName,
+      reference: reference,
+      payeeName: payeeName,
+      description: description,
+      status: status,
+      receipt: status == PaymentStatus.sent ? 'RCPT${paymentList.length + 1}' : '',
+      token: status == PaymentStatus.sent && target == 'LUKU' ? '12345678901234567890' : '',
+      createdAt: DateTime.utc(2026, 12, 4, 10, paymentList.length),
+    );
+    paymentList.insert(0, p);
+    return p;
+  }
+
+  @override
+  Future<Payment> payTips(
+    String fromAccountId, {
+    required String institution,
+    required String account,
+    required int amount,
+    required String idempotencyKey,
+    required String confirmToken,
+  }) async {
+    _useConfirm(confirmToken, idempotencyKey);
+    pays.add((
+      from: fromAccountId,
+      kind: 'tips',
+      target: institution,
+      reference: account,
+      amount: amount,
+      key: idempotencyKey,
+    ));
+    final from = accountsList.firstWhere((a) => a.id == fromAccountId);
+    return _paid(
+      fromAccountId,
+      key: idempotencyKey,
+      kind: PaymentKind.tips,
+      target: institution,
+      targetName: institutionList.firstWhere((i) => i.code == institution).name,
+      reference: account,
+      payeeName: tipsPayees['$institution:$account'] ?? '',
+      amount: amount,
+      fee: from.product.tipsFee ?? 0,
+    );
+  }
+
+  @override
+  Future<GepgBill> gepgBill(String controlNumber) async {
+    calls.add('gepg:$controlNumber');
+    final b = bills[controlNumber];
+    if (b == null) {
+      throw const ApiException(
+        code: 'invalid_input',
+        message: 'invalid input',
+        status: 422,
+        fields: {'control_number': 'no bill has this control number'},
+        fieldCodes: {'control_number': 'bill_not_found'},
+      );
+    }
+    return b;
+  }
+
+  @override
+  Future<List<Biller>> billers() async => billerList;
+
+  @override
+  Future<BillPayee> lookupBiller(String code, String reference) async {
+    calls.add('lookupBiller:$code:$reference');
+    if (reference.endsWith('000')) {
+      throw const ApiException(
+        code: 'invalid_input',
+        message: 'invalid input',
+        status: 422,
+        fields: {'reference': 'not found'},
+        fieldCodes: {'reference': 'payee_not_found'},
+      );
+    }
+    return BillPayee(biller: code, reference: reference, name: 'Amina Juma');
+  }
+
+  @override
+  Future<Payment> payBill(
+    String fromAccountId, {
+    String? controlNumber,
+    String? biller,
+    String? reference,
+    required int amount,
+    required String idempotencyKey,
+    required String confirmToken,
+  }) async {
+    _useConfirm(confirmToken, idempotencyKey);
+    final from = accountsList.firstWhere((a) => a.id == fromAccountId);
+    final fee = from.product.billFee ?? 0;
+    if (controlNumber != null) {
+      final b = bills[controlNumber]!;
+      final paid = amount == 0 ? b.due : amount;
+      pays.add((
+        from: fromAccountId,
+        kind: 'gepg',
+        target: controlNumber,
+        reference: '',
+        amount: paid,
+        key: idempotencyKey,
+      ));
+      return _paid(
+        fromAccountId,
+        key: idempotencyKey,
+        kind: PaymentKind.gepg,
+        target: controlNumber,
+        targetName: b.institution,
+        description: b.description,
+        amount: paid,
+        fee: fee,
+      );
+    }
+    pays.add((
+      from: fromAccountId,
+      kind: 'biller',
+      target: biller!,
+      reference: reference!,
+      amount: amount,
+      key: idempotencyKey,
+    ));
+    return _paid(
+      fromAccountId,
+      key: idempotencyKey,
+      kind: PaymentKind.biller,
+      target: biller,
+      targetName: billerList.firstWhere((b) => b.code == biller).name,
+      reference: reference,
+      payeeName: 'Amina Juma',
+      amount: amount,
+      fee: fee,
+    );
+  }
+
+  @override
+  Future<PaymentPage> payments({String? cursor, int limit = 20}) async => PaymentPage(payments: List.of(paymentList));
+
+  @override
+  Future<Payment> payment(String id) async => paymentList.firstWhere((p) => p.id == id);
+
+  @override
+  Future<List<DailyLimit>> limits(String accountId) async =>
+      limitsByAccount[accountId] ??
+      const [
+        DailyLimit(channel: LimitChannel.transfer, limit: 500000000, max: 500000000, used: 0),
+        DailyLimit(channel: LimitChannel.tips, limit: 500000000, max: 500000000, used: 0),
+        DailyLimit(channel: LimitChannel.bill, limit: 500000000, max: 500000000, used: 0),
+      ];
+
+  @override
+  Future<List<DailyLimit>> setLimit(String accountId, LimitChannel channel, int limit, {String? confirmToken}) async {
+    final now = await limits(accountId);
+    final current = now.firstWhere((d) => d.channel == channel);
+    if (limit > current.limit) {
+      if (confirmToken == null) {
+        throw const ApiException(code: 'confirm_required', message: 'confirm with your PIN', status: 422);
+      }
+      _useConfirm(confirmToken, '');
+    }
+    calls.add('setLimit:$accountId:${channel.wire}:$limit');
+    final next = [
+      for (final d in now)
+        d.channel == channel ? DailyLimit(channel: channel, limit: limit, max: d.max, used: d.used, own: true) : d,
+    ];
+    limitsByAccount[accountId] = next;
+    return next;
+  }
 
   @override
   Future<List<Beneficiary>> beneficiaries() async => List.of(beneficiaryList);

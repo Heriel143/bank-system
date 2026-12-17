@@ -221,3 +221,20 @@ final phonesProvider = FutureProvider.autoDispose<List<TrustedPhone>>((ref) => r
 
 /// What's unread behind the bell.
 final unreadNoticesProvider = FutureProvider.autoDispose<int>((ref) => ref.watch(apiProvider).unreadNotices());
+
+/// The banks and wallets on TIPS, and the billers: the outside world.
+final institutionsProvider = FutureProvider.autoDispose<List<Institution>>(
+  (ref) => ref.watch(apiProvider).institutions(),
+);
+
+final billersProvider = FutureProvider.autoDispose<List<Biller>>((ref) => ref.watch(apiProvider).billers());
+
+/// An account's daily limits, by channel.
+final limitsProvider = FutureProvider.autoDispose.family<List<DailyLimit>, String>(
+  (ref, accountId) => ref.watch(apiProvider).limits(accountId),
+);
+
+/// A payment's receipt.
+final paymentProvider = FutureProvider.autoDispose.family<Payment, String>(
+  (ref, id) => ref.watch(apiProvider).payment(id),
+);

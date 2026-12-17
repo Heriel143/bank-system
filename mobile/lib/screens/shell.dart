@@ -48,64 +48,6 @@ class AppShell extends StatelessWidget {
   }
 }
 
-/// Every way to pay that works today. Bills, GePG and other banks come
-/// later, and aren't shown until they do.
-class PayScreen extends StatelessWidget {
-  const PayScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final theme = Theme.of(context);
-    return Scaffold(
-      body: SafeArea(
-        child: FormWidth(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-            children: [
-              Semantics(header: true, child: Text(l.payTitle, style: theme.textTheme.headlineMedium)),
-              const SizedBox(height: 20),
-              SolidCard(
-                padding: const EdgeInsets.all(8),
-                child: Column(
-                  children: [
-                    BotTile(
-                      key: const Key('pay-send'),
-                      icon: Icons.north_east,
-                      title: l.payBotAccount,
-                      subtitle: l.payBotAccountBody,
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push('/send'),
-                    ),
-                    BotTile(
-                      key: const Key('pay-recipients'),
-                      icon: Icons.people_outline,
-                      title: l.recipientsTitle,
-                      subtitle: l.payRecipientsBody,
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push('/recipients'),
-                    ),
-                    BotTile(
-                      key: const Key('pay-transfers'),
-                      icon: Icons.swap_horiz,
-                      title: l.transfersTitle,
-                      subtitle: l.payHistoryBody,
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push('/transfers'),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              NoticeCard(text: l.payLater, icon: Icons.schedule, error: false),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// The Statement tab: the chosen account's statement.
 class StatementTab extends ConsumerWidget {
   const StatementTab({super.key});

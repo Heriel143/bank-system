@@ -866,11 +866,6 @@
   "tabStatement": "Statement",
   "tabProfile": "Profile",
   "payTitle": "Pay",
-  "payBotAccount": "To a BOT account",
-  "payBotAccountBody": "Instant, to anyone who banks with BOT",
-  "payRecipientsBody": "People you send to often",
-  "payHistoryBody": "What you've sent, and where it is",
-  "payLater": "Bills, GePG control numbers and other banks are coming to BOT soon.",
   "statementNoAccount": "Open an account to see its statement here.",
   "recentActivity": "Recent activity",
   "seeAll": "See all",
@@ -1036,5 +1031,219 @@
   "forget": "Forget",
   "signInWithFingerprint": "Sign in with fingerprint",
   "fingerprintTurnOnBody": "Enter your PIN to turn it on.",
-  "changePinBody": "First, the PIN you use now."
+  "changePinBody": "First, the PIN you use now.",
+  "issuePayeeNotFound": "No one has this number. Check it, and the wallet or bank.",
+  "issuePayeeAccount": "This isn't a valid number for this bank or wallet",
+  "issueReference": "This isn't a valid number for this biller",
+  "issueInstitution": "Choose a bank or wallet",
+  "issueBillNotFound": "No bill has this control number",
+  "issueControlNumber": "12 digits, starting with 99",
+  "issueBillExact": "This bill takes only its exact amount",
+  "issueMoreThanDue": "That's more than the bill still asks for",
+  "issueBillerAmount": "This biller doesn't take this amount",
+  "issueAboveMax": "Can't be more than the account's own daily limit",
+  "errOwnLimit": "This is over the daily limit you set for this account. You can change it in Limits.",
+  "errNotOffered": "This account can't make this kind of payment. Choose a shilling account.",
+  "errPaymentReview": "The bank needs to check this payment first. Please visit your branch, or send less.",
+  "errRailsUnavailable": "The payment network can't be reached just now. Try again in a minute.",
+  "errBillPaid": "This bill is already paid.",
+  "errBillExpired": "This bill's pay-by date has passed. Ask for a new one.",
+  "payScanQr": "Scan QR",
+  "paySectionSend": "Send",
+  "paySectionBills": "Pay bills",
+  "paySectionCash": "Cash",
+  "payTileBot": "BOT account",
+  "payTileBanks": "Other banks",
+  "payTileWallet": "Phone wallet",
+  "payTileRequest": "Request",
+  "payTileGepg": "Government (GePG)",
+  "payTileLuku": "Electricity (LUKU)",
+  "payTileWater": "Water",
+  "payTileTv": "TV and internet",
+  "payTileAirtime": "Airtime",
+  "payTileSchool": "School fees",
+  "payTileInsurance": "Insurance",
+  "payTileMerchant": "Merchant",
+  "payTileWithdraw": "Withdraw",
+  "payTileAgents": "Agents and ATMs",
+  "payTileStanding": "Standing orders",
+  "payTileLimits": "Limits",
+  "payTilePayments": "Payments",
+  "payTileRecipients": "Recipients",
+  "comingSoon": "Coming soon to BOT.",
+  "tipsTitle": "Send outside BOT",
+  "tipsWallet": "Phone wallet",
+  "tipsBank": "Another bank",
+  "tipsWalletLabel": "Wallet",
+  "tipsBankLabel": "Bank",
+  "phoneNumber": "Phone number",
+  "accountNumberLabel": "Account number",
+  "checkName": "Check name",
+  "nameConfirmed": "{name} · name confirmed through TIPS",
+  "@nameConfirmed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "charge": "Charge {fee}",
+  "@charge": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "arrivesInSeconds": "Arrives in seconds, any time",
+  "sendToName": "Send {amount} to {name}",
+  "@sendToName": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "payFrom": "Pay from",
+  "noPayAccount": "You need a shilling account to pay from.",
+  "gepgTitle": "Government payment",
+  "controlNumber": "GePG control number",
+  "controlNumberHelp": "12 digits, starting with 99, from the bill you were given",
+  "findBill": "Find bill",
+  "billFound": "Bill found",
+  "amountDue": "Amount due",
+  "payer": "Payer",
+  "payBy": "Pay by",
+  "paymentType": "Payment",
+  "exactOnly": "Exact amount only",
+  "partsAllowed": "Part payments allowed",
+  "bankCharge": "Bank charge",
+  "amountToPay": "Amount to pay",
+  "gepgReceiptNote": "You get a GePG receipt as soon as it's paid",
+  "payAmount": "Pay {amount}",
+  "@payAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "billStatusPaid": "Paid",
+  "billStatusExpired": "Expired",
+  "billsTitle": "Pay bills",
+  "chooseBiller": "Choose who to pay",
+  "billAmountRange": "From {min} to {max}",
+  "@billAmountRange": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "payeeConfirmed": "{name} · confirmed by {biller}",
+  "@payeeConfirmed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "biller": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentSentTitle": "Paid",
+  "paymentSentBody": "{amount} to {name}.",
+  "@paymentSentBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentPendingTitle": "On its way",
+  "paymentPendingBody": "The money has left your account. We'll tell you when {name} has it.",
+  "@paymentPendingBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentRefundedTitle": "Didn't go through",
+  "paymentRefundedBody": "{name} didn't take it. The money and the fee are back in your account.",
+  "@paymentRefundedBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentFailedTitle": "Not paid",
+  "paymentFailedBody": "Nothing left your account.",
+  "receiptNumber": "Receipt",
+  "tipsReference": "TIPS reference",
+  "lukuToken": "Token for your meter",
+  "copyToken": "Copy token",
+  "tokenCopied": "Token copied",
+  "payeeLabel": "To",
+  "viewPayments": "See all payments",
+  "sharePaymentText": "BOT payment {amount} to {name}. {status}. Receipt {receipt}.",
+  "@sharePaymentText": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      },
+      "receipt": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentsTitle": "Payments",
+  "noPayments": "No payments yet. Pay a bill, or send to another bank, from Pay.",
+  "statusSent": "Sent",
+  "statusOnItsWay": "On its way",
+  "statusRefunded": "Returned",
+  "limitsTitle": "Daily limits",
+  "limitsIntro": "How much may leave this account each day, by each way of paying. Lowering a limit is instant; raising one asks for your PIN.",
+  "limitTransfer": "Transfers to BOT accounts",
+  "limitTips": "Other banks and wallets",
+  "limitBill": "Bills and GePG",
+  "limitUsedToday": "{used} used today, of {limit}",
+  "@limitUsedToday": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "limitMax": "Up to {max}",
+  "@limitMax": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "saveLimit": "Save",
+  "limitSaved": "Limit saved",
+  "limitAccount": "Account",
+  "raiseLimitTitle": "Confirm the higher limit"
 }

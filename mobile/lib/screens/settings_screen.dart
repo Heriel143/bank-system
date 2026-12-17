@@ -93,6 +93,20 @@ class SettingsScreen extends ConsumerWidget {
                 trailing: chevron(),
                 onTap: () => context.push('/transfers'),
               ),
+              BotTile(
+                key: const Key('profile-payments'),
+                icon: Icons.receipt_long_outlined,
+                title: l.paymentsTitle,
+                trailing: chevron(),
+                onTap: () => context.push('/payments'),
+              ),
+              BotTile(
+                key: const Key('profile-limits'),
+                icon: Icons.tune,
+                title: l.limitsTitle,
+                trailing: chevron(),
+                onTap: () => context.push('/limits'),
+              ),
             ]),
             group(l.profileYou, [
               BotTile(

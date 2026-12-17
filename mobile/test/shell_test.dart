@@ -31,7 +31,7 @@ void main() {
     expect(find.text('Hello, Amina'), findsOneWidget);
 
     await tap(tester, 'tab-pay');
-    expect(find.byKey(const Key('pay-send')), findsOneWidget);
+    expect(find.byKey(const Key('pay-tile-bot')), findsOneWidget);
     await tap(tester, 'tab-loans');
     expect(find.text('Loans'), findsWidgets);
     await tap(tester, 'tab-statement');
@@ -45,12 +45,14 @@ void main() {
     await tester.pumpWidget(testApp(aminaBank()));
     await tester.pumpAndSettle();
     await tap(tester, 'tab-pay');
+    await tester.scrollUntilVisible(find.byKey(const Key('pay-recipients')), 200);
+    await tester.pumpAndSettle();
     await tap(tester, 'pay-recipients');
     expect(find.byType(BotTabBar), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byType(BotTabBar), findsOneWidget);
-    expect(find.byKey(const Key('pay-send')), findsOneWidget);
+    expect(find.byKey(const Key('pay-tile-bot')), findsOneWidget);
   });
 
   testWidgets('a tab keeps its place while another is open', (tester) async {

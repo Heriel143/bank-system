@@ -7,6 +7,7 @@ import 'api/models.dart';
 import 'screens/auth_screens.dart';
 import 'screens/login_screens.dart';
 import 'screens/notifications_screen.dart';
+import 'screens/pay_screens.dart';
 import 'screens/security_screen.dart';
 import 'screens/documents_screen.dart';
 import 'screens/home_screen.dart';
@@ -134,6 +135,31 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(path: '/transfers', builder: (_, _) => const TransfersScreen()),
+      GoRoute(
+        path: '/pay/tips',
+        builder: (_, state) => TipsScreen(toBank: state.uri.queryParameters['to'] == 'bank'),
+      ),
+      GoRoute(
+        path: '/pay/gepg',
+        builder: (_, state) => GepgScreen(controlNumber: state.uri.queryParameters['control']),
+      ),
+      GoRoute(
+        path: '/pay/bills/:category',
+        builder: (_, state) => BillersScreen(category: state.pathParameters['category']!),
+      ),
+      GoRoute(
+        path: '/pay/bill/:code',
+        builder: (_, state) => BillPayScreen(code: state.pathParameters['code']!),
+      ),
+      GoRoute(path: '/payments', builder: (_, _) => const PaymentsScreen()),
+      GoRoute(
+        path: '/payments/:id',
+        builder: (_, state) => PaymentReceiptScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/limits',
+        builder: (_, state) => LimitsScreen(accountId: state.uri.queryParameters['account']),
+      ),
       GoRoute(path: '/recipients', builder: (_, _) => const RecipientsScreen()),
       GoRoute(path: '/recipients/add', builder: (_, _) => const AddRecipientScreen()),
       GoRoute(

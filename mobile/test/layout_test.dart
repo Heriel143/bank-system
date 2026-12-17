@@ -116,6 +116,18 @@ void main() {
         await back(tester);
 
         await visit(tester, 'tab-pay', 'Pay');
+        for (final (tile, where) in [
+          ('pay-tile-wallet', 'Pay: phone wallet'),
+          ('pay-tile-banks', 'Pay: another bank'),
+          ('pay-tile-gepg', 'Pay: GePG'),
+          ('pay-tile-luku', 'Pay: LUKU'),
+          ('pay-tile-water', 'Pay: water billers'),
+          ('pay-tile-limits', 'Limits'),
+          ('pay-payments', 'Payments'),
+        ]) {
+          await visit(tester, tile, where);
+          await back(tester);
+        }
         await visit(tester, 'tab-loans', 'Loans');
         await visit(tester, 'borrow', 'Calculator');
         await back(tester);

@@ -17,3 +17,15 @@ int? transferFee(Account from, {required bool own}) {
   if (own) return 0;
   return from.product.transferFee ?? transferTariff[from.product.code];
 }
+
+/// What each product charges to pay over TIPS and to pay a bill, as the
+/// tariff sets it, for when the server doesn't say. US dollar accounts
+/// don't offer either.
+const tipsTariff = {'SAV-TZS': 150000, 'CUR-TZS': 100000};
+const billTariff = {'SAV-TZS': 50000, 'CUR-TZS': 30000};
+
+/// The fee to pay over TIPS from [from], or null if it can't.
+int? tipsFee(Account from) => from.product.tipsFee ?? tipsTariff[from.product.code];
+
+/// The fee to pay a bill from [from], or null if it can't.
+int? billFee(Account from) => from.product.billFee ?? billTariff[from.product.code];

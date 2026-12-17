@@ -82,6 +82,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         context.push('/loans/${parts[1]}');
       case 'account':
         context.push('/accounts/${parts[1]}');
+      case 'payment':
+        context.push('/payments/${parts[1]}');
     }
   }
 
