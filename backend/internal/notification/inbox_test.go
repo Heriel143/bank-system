@@ -64,7 +64,12 @@ func TestNotesInBothLanguages(t *testing.T) {
 		coreevents.InterestPaid:  coreevents.Charge{Account: acc, Period: "2026-11", Gross: 250000, Tax: 25000, Net: 225000},
 		coreevents.FeeCharged:    coreevents.Charge{Account: acc, Period: "2026-11", Gross: 200000, Unpaid: true},
 		coreevents.AccountOpened: acc,
-		coreevents.KYCSubmitted:  coreevents.Customer{UserID: user}, coreevents.KYCApproved: coreevents.Customer{UserID: user},
+		coreevents.PaymentSent: coreevents.Payment{ID: uuid.New(), Account: acc, Kind: "tips", Target: "MPESA",
+			TargetName: "M-Pesa", Reference: "255754123456", PayeeName: "Neema Lyimo", Amount: 5000000, Fee: 100000,
+			Currency: "TZS", Receipt: "TIPS123456789012"},
+		coreevents.PaymentRefunded: coreevents.Payment{ID: uuid.New(), Account: acc, Kind: "biller", Target: "DAWASA",
+			TargetName: "DAWASA", Reference: "12345678", Amount: 3000000, Currency: "TZS", Reason: "declined"},
+		coreevents.KYCSubmitted: coreevents.Customer{UserID: user}, coreevents.KYCApproved: coreevents.Customer{UserID: user},
 		coreevents.KYCMoreInfo: coreevents.Customer{UserID: user, Reason: "A clearer photo"},
 		coreevents.KYCRejected: coreevents.Customer{UserID: user, Reason: "Not readable"},
 	}
@@ -108,5 +113,21 @@ func TestNotesInBothLanguages(t *testing.T) {
 		if m, _, _ := compose(evt); (m.Subject != "") != email {
 			t.Errorf("%s: subject %q", typ, m.Subject)
 		}
+	}
+}
+
+// LUKU's note carries its token, in fours; GePG's its control number.
+func TestPaymentNotes(t *testing.T) {
+	acc := coreevents.Account{ID: uuid.New(), Number: "0010000000025", UserID: uuid.New(), Currency: "TZS"}
+	n := paymentNote(coreevents.PaymentSent, coreevents.Payment{ID: uuid.New(), Account: acc, Kind: "biller",
+		Target: "LUKU", TargetName: "TANESCO LUKU", Reference: "04123456789", Amount: 2000000, Currency: "TZS",
+		Token: "12345678901234567890"})
+	if n.Body != "TSh 20,000 for meter 04123456789. Token 1234 5678 9012 3456 7890." || n.Link[:8] != "payment:" {
+		t.Errorf("LUKU: %+v", n)
+	}
+	n = paymentNote(coreevents.PaymentSent, coreevents.Payment{Account: acc, Kind: "gepg", Target: "991234567890",
+		TargetName: "TRA", Amount: 15000000, Currency: "TZS", Receipt: "EC1234567890"})
+	if n.Title != "Government bill paid" || n.BodySw != "TSh 150,000 kwa TRA, namba ya malipo 991234567890. Risiti EC1234567890." {
+		t.Errorf("GePG: %+v", n)
 	}
 }

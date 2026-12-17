@@ -114,8 +114,64 @@ func note(evt events.Event) (*Note, error) {
 			return nil, err
 		}
 		return phoneNote(evt.Type, p), nil
+	case coreevents.PaymentSent, coreevents.PaymentRefunded:
+		var p coreevents.Payment
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return paymentNote(evt.Type, p), nil
 	}
 	return nil, nil
+}
+
+// paymentNote is a payment out of the bank: over TIPS, or a bill. Tapping
+// it opens the receipt; LUKU's token is in the note itself, for the meter.
+func paymentNote(typ string, p coreevents.Payment) *Note {
+	amount := tsh(p.Amount, p.Currency)
+	n := &Note{Kind: KindMoney, Link: "payment:" + p.ID.String()}
+	if typ == coreevents.PaymentRefunded {
+		n.Title, n.TitleSw = "Payment returned", "Malipo yamerudishwa"
+		n.Body = amount + " to " + p.TargetName + " didn't go through. The money and the fee are back in " +
+			masked(p.Account.Number) + "."
+		n.BodySw = amount + " kwenda " + p.TargetName + " hayakufanikiwa. Pesa na ada zimerudi kwenye " +
+			masked(p.Account.Number) + "."
+		return n
+	}
+	switch {
+	case p.Kind == "tips":
+		who := p.PayeeName
+		if who == "" {
+			who = p.Reference
+		}
+		n.Title, n.TitleSw = "Sent to "+who, "Umetuma kwa "+who
+		n.Body = amount + " to " + p.TargetName + ". TIPS reference " + p.Receipt + "."
+		n.BodySw = amount + " kwenda " + p.TargetName + ". Kumbukumbu ya TIPS " + p.Receipt + "."
+	case p.Kind == "gepg":
+		n.Title, n.TitleSw = "Government bill paid", "Bili ya serikali imelipwa"
+		n.Body = amount + " to " + p.TargetName + ", control number " + p.Target + ". Receipt " + p.Receipt + "."
+		n.BodySw = amount + " kwa " + p.TargetName + ", namba ya malipo " + p.Target + ". Risiti " + p.Receipt + "."
+	case p.Token != "":
+		n.Title, n.TitleSw = "Paid "+p.TargetName, "Umelipa "+p.TargetName
+		n.Body = amount + " for meter " + p.Reference + ". Token " + groups(p.Token) + "."
+		n.BodySw = amount + " kwa mita " + p.Reference + ". Tokeni " + groups(p.Token) + "."
+	default:
+		n.Title, n.TitleSw = "Paid "+p.TargetName, "Umelipa "+p.TargetName
+		n.Body = amount + " for " + p.Reference + ". Receipt " + p.Receipt + "."
+		n.BodySw = amount + " kwa " + p.Reference + ". Risiti " + p.Receipt + "."
+	}
+	return n
+}
+
+// groups writes a token in fours, as meters show it: 1234 5678 9012 3456 7890.
+func groups(s string) string {
+	var b strings.Builder
+	for i, r := range s {
+		if i > 0 && i%4 == 0 {
+			b.WriteByte(' ')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
 }
 
 func transferNote(typ string, t coreevents.Transfer) *Note {

@@ -98,6 +98,25 @@ func compose(evt events.Event) (Message, bool, error) {
 		m.Subject = "Your new " + a.ProductName + " is open"
 		m.Body = "Hello " + a.FirstName + ",\n\nYour " + a.ProductName + " in " + a.Currency +
 			" is ready. Its number is " + a.Number + ": give it to anyone paying you, and quote it at the branch."
+	case coreevents.PaymentSent, coreevents.PaymentRefunded:
+		var p coreevents.Payment
+		if err := json.Unmarshal(evt.Data, &p); err != nil {
+			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
+		}
+		m.UserID = p.Account.UserID
+		amount := money(p.Amount, p.Currency)
+		if evt.Type == coreevents.PaymentSent {
+			m.Subject = "You paid " + amount + " to " + p.TargetName
+			m.Body = "Hello " + p.Account.FirstName + ",\n\n" + amount + " left account " + masked(p.Account.Number) +
+				" for " + p.TargetName + ". Receipt: " + p.Receipt + "."
+			if p.Token != "" {
+				m.Body += "\n\nYour token for the meter: " + groups(p.Token)
+			}
+		} else {
+			m.Subject = "Your payment of " + amount + " didn't go through"
+			m.Body = "Hello " + p.Account.FirstName + ",\n\n" + p.TargetName + " didn't take your payment. The " +
+				amount + ", and its fee, are back in account " + masked(p.Account.Number) + "."
+		}
 	case coreevents.CashDeposited, coreevents.CashWithdrawn:
 		var c coreevents.Cash
 		if err := json.Unmarshal(evt.Data, &c); err != nil {
