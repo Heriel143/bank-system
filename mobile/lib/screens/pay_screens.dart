@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../api/api_exception.dart';
@@ -15,12 +16,14 @@ import '../theme.dart';
 import '../util/fees.dart';
 import '../util/idempotency.dart';
 import '../util/money.dart';
+import '../util/tanqr.dart';
 import '../widgets/bot/bot.dart';
 import '../widgets/common.dart';
 import '../widgets/confirm_pin.dart';
 
 part 'cash_screens.dart';
 part 'order_screens.dart';
+part 'scan_screen.dart';
 
 // The Pay tab, and paying out of the bank: to another bank or a phone
 // wallet over TIPS, a government bill by its GePG control number, and the
@@ -97,7 +100,7 @@ class PayScreen extends StatelessWidget {
                     ),
                     FilledButton.icon(
                       key: const Key('scan-qr'),
-                      onPressed: () => _soon(context),
+                      onPressed: () => context.push('/scan'),
                       icon: const Icon(Icons.qr_code_scanner, size: 18),
                       label: Text(l.payScanQr),
                     ),
@@ -1071,9 +1074,14 @@ class BillersScreen extends ConsumerWidget {
 
 /// Paying a biller: its reference, the name behind it, and the amount.
 class BillPayScreen extends ConsumerStatefulWidget {
-  const BillPayScreen({super.key, required this.code});
+  const BillPayScreen({super.key, required this.code, this.reference, this.amount});
 
   final String code;
+
+  /// From a merchant's QR code: who, looked up at once, and a set amount
+  /// in minor units the customer can't change.
+  final String? reference;
+  final int? amount;
 
   @override
   ConsumerState<BillPayScreen> createState() => _BillPayScreenState();
@@ -1093,13 +1101,25 @@ class _BillPayScreenState extends ConsumerState<BillPayScreen> {
   Payment? _result;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.amount != null) _amount.text = '${widget.amount! ~/ 100}';
+    if (widget.reference != null) {
+      _reference.text = widget.reference!;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _lookup(widget.code);
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _reference.dispose();
     _amount.dispose();
     super.dispose();
   }
 
-  Future<void> _lookup(Biller b) async {
+  Future<void> _lookup(String code) async {
     if (_reference.text.trim().isEmpty) {
       setState(() => _fieldErrors = {'reference': context.l10n.issueRequired});
       _form.currentState!.validate();
@@ -1110,7 +1130,7 @@ class _BillPayScreenState extends ConsumerState<BillPayScreen> {
       _error = null;
     });
     try {
-      final p = await ref.read(apiProvider).lookupBiller(b.code, _reference.text.trim());
+      final p = await ref.read(apiProvider).lookupBiller(code, _reference.text.trim());
       if (mounted) setState(() => _payee = p);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -1128,7 +1148,7 @@ class _BillPayScreenState extends ConsumerState<BillPayScreen> {
   Future<void> _payIt(Biller b, Account from) async {
     final l = context.l10n;
     if (_busy) return;
-    if (_payee == null) return _lookup(b);
+    if (_payee == null) return _lookup(b.code);
     if (!_form.currentState!.validate()) return;
     final amount = parseMoney(_amount.text, 'TZS')!;
     final fee = billFee(from) ?? 0;
@@ -1226,7 +1246,7 @@ class _BillPayScreenState extends ConsumerState<BillPayScreen> {
                               suffixIcon: _payee == null
                                   ? TextButton(
                                       key: const Key('check-name'),
-                                      onPressed: _busy ? null : () => _lookup(b),
+                                      onPressed: _busy ? null : () => _lookup(b.code),
                                       child: Text(l.checkName),
                                     )
                                   : null,
@@ -1241,7 +1261,7 @@ class _BillPayScreenState extends ConsumerState<BillPayScreen> {
                               _error = null;
                               _fieldErrors = {..._fieldErrors}..remove('reference');
                             }),
-                            onFieldSubmitted: (_) => _lookup(b),
+                            onFieldSubmitted: (_) => _lookup(b.code),
                             validator: (_) => _fieldErrors['reference'],
                           ),
                           if (_payee != null) ...[
@@ -1260,18 +1280,29 @@ class _BillPayScreenState extends ConsumerState<BillPayScreen> {
                                   }),
                           ),
                           const SizedBox(height: 16),
-                          _AmountField(
-                            controller: _amount,
-                            error: _fieldErrors['amount'],
-                            helper: l.billAmountRange(formatMoney(b.minAmount, 'TZS'), formatMoney(b.maxAmount, 'TZS')),
-                            quick: b.category == 'airtime'
-                                ? const [100000, 200000, 500000, 1000000]
-                                : const [1000000, 2000000, 5000000, 10000000],
-                            onChanged: () => setState(() {
-                              _attempt.reset();
-                              _fieldErrors = {..._fieldErrors}..remove('amount');
-                            }),
-                          ),
+                          if (widget.amount != null)
+                            BotTile(
+                              key: const Key('bill-amount-fixed'),
+                              icon: Icons.lock_outline,
+                              title: formatMoney(widget.amount!, 'TZS'),
+                              subtitle: l.billAmountFixed,
+                            )
+                          else
+                            _AmountField(
+                              controller: _amount,
+                              error: _fieldErrors['amount'],
+                              helper: l.billAmountRange(
+                                formatMoney(b.minAmount, 'TZS'),
+                                formatMoney(b.maxAmount, 'TZS'),
+                              ),
+                              quick: b.category == 'airtime'
+                                  ? const [100000, 200000, 500000, 1000000]
+                                  : const [1000000, 2000000, 5000000, 10000000],
+                              onChanged: () => setState(() {
+                                _attempt.reset();
+                                _fieldErrors = {..._fieldErrors}..remove('amount');
+                              }),
+                            ),
                           const SizedBox(height: 10),
                           Text(
                             l.charge(formatMoney(fee, 'TZS')),

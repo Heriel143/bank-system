@@ -3,6 +3,7 @@ package rails
 import (
 	_ "embed"
 	"errors"
+	"fmt"
 	"html/template"
 	"net/http"
 	"strconv"
@@ -12,6 +13,7 @@ import (
 	"github.com/Heriel143/bank-system/backend/internal/platform/apperr"
 	"github.com/Heriel143/bank-system/backend/internal/platform/httpx"
 	"github.com/Heriel143/bank-system/backend/internal/platform/mtls"
+	"rsc.io/qr"
 )
 
 // Handler serves the rails: to core, over mTLS, and a page for people
@@ -79,6 +81,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("POST /dev/cash", httpx.HandlerFunc(h.devPayOutForm))
 	mux.Handle("POST /dev/payouts", httpx.HandlerFunc(h.devPayOut))
 	mux.Handle("GET /dev/agents", httpx.HandlerFunc(h.agents))
+	// Merchant QR codes: a PNG to scan, or the payload as text.
+	mux.Handle("GET /dev/qr/{file}", httpx.HandlerFunc(h.devQR))
 }
 
 func (h *Handler) institutions(w http.ResponseWriter, r *http.Request) error {
@@ -234,6 +238,39 @@ func (h *Handler) devPayOutForm(w http.ResponseWriter, r *http.Request) error {
 	return h.render(w, r, form, result)
 }
 
+// devQR draws a merchant's QR code: /dev/qr/123456.png, with ?amount= in
+// shillings for a set amount; .txt is its payload.
+func (h *Handler) devQR(w http.ResponseWriter, r *http.Request) error {
+	file := r.PathValue("file")
+	merchant, ext, _ := strings.Cut(file, ".")
+	tsh, _ := strconv.ParseInt(strings.ReplaceAll(r.URL.Query().Get("amount"), ",", ""), 10, 64)
+	if tsh < 0 || tsh > 5_000_000 {
+		return httpx.NewError(http.StatusUnprocessableEntity, "invalid_input", "amount: shillings, up to 5,000,000")
+	}
+	name, ref, err := h.s.LookupBiller(r.Context(), "MERCHANT", merchant)
+	if err != nil {
+		return err
+	}
+	payload := MerchantQR(ref, name, "Dar es Salaam", tsh*100)
+	w.Header().Set("Cache-Control", "no-store")
+	switch ext {
+	case "txt":
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, err = w.Write([]byte(payload))
+		return err
+	case "png":
+		code, err := qr.Encode(payload, qr.M)
+		if err != nil {
+			return fmt.Errorf("qr: %w", err)
+		}
+		code.Scale = 8
+		w.Header().Set("Content-Type", "image/png")
+		_, err = w.Write(code.PNG())
+		return err
+	}
+	return httpx.NewError(http.StatusNotFound, "not_found", "ask for .png or .txt")
+}
+
 func (h *Handler) totals(w http.ResponseWriter, r *http.Request) error {
 	t, err := h.s.Totals(r.Context())
 	if err != nil {
@@ -306,7 +343,9 @@ var devTemplate = template.Must(template.New("dev").Funcs(template.FuncMap{
 }).Parse(devHTML))
 
 func (h *Handler) devPage(w http.ResponseWriter, r *http.Request) error {
-	return h.render(w, r, map[string]string{"agent": "AG-001"}, nil)
+	form := map[string]string{"agent": "AG-001",
+		"qr_merchant": r.URL.Query().Get("qr_merchant"), "qr_amount": r.URL.Query().Get("qr_amount")}
+	return h.render(w, r, form, nil)
 }
 
 // render draws the dev page, with the cash form as it was sent and the

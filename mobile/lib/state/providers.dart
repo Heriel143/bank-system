@@ -234,6 +234,9 @@ final limitsProvider = FutureProvider.autoDispose.family<List<DailyLimit>, Strin
   (ref, accountId) => ref.watch(apiProvider).limits(accountId),
 );
 
+/// Whether Scan QR may use the camera: tests have none.
+final cameraScannerProvider = Provider<bool>((_) => true);
+
 /// The customer's cash codes.
 final withdrawalsProvider = FutureProvider.autoDispose<List<Withdrawal>>((ref) => ref.watch(apiProvider).withdrawals());
 

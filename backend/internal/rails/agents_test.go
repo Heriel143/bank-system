@@ -6,9 +6,11 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/Heriel143/bank-system/backend/internal/platform/apperr"
+	"github.com/Heriel143/bank-system/backend/internal/platform/httpx"
 	"github.com/Heriel143/bank-system/backend/internal/rails"
 	"github.com/google/uuid"
 )
@@ -104,5 +106,28 @@ func TestCoreClient(t *testing.T) {
 	core.Close()
 	if _, err := c.Redeem(ctx, rails.Redeem{Code: "111111"}); !errors.Is(err, rails.ErrNoBank) {
 		t.Errorf("core down: %v", err)
+	}
+}
+
+func TestDevQR(t *testing.T) {
+	t.Parallel()
+	mux := http.NewServeMux()
+	rails.NewHandler(newService(t, 0)).Register(mux)
+	h := httpx.Routes(mux)
+	get := func(path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		return rec
+	}
+	if rec := get("/dev/qr/123456.png?amount=35000"); rec.Code != 200 || rec.Header().Get("Content-Type") != "image/png" ||
+		!strings.HasPrefix(rec.Body.String(), "\x89PNG") {
+		t.Errorf("png: %d %s", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	if rec := get("/dev/qr/123456.txt?amount=35000"); rec.Code != 200 ||
+		!strings.Contains(rec.Body.String(), "5919Mama Ntilie Kitchen") || !strings.Contains(rec.Body.String(), "540535000") {
+		t.Errorf("txt: %d %s", rec.Code, rec.Body)
+	}
+	if rec := get("/dev/qr/123000.png"); rec.Code < 400 {
+		t.Errorf("no such merchant: %d", rec.Code)
 	}
 }

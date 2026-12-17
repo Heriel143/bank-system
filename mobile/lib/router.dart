@@ -149,7 +149,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/pay/bill/:code',
-        builder: (_, state) => BillPayScreen(code: state.pathParameters['code']!),
+        builder: (_, state) => BillPayScreen(
+          code: state.pathParameters['code']!,
+          reference: state.uri.queryParameters['ref'],
+          amount: int.tryParse(state.uri.queryParameters['amount'] ?? ''),
+        ),
       ),
       GoRoute(path: '/payments', builder: (_, _) => const PaymentsScreen()),
       GoRoute(
@@ -158,6 +162,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/withdraw', builder: (_, _) => const WithdrawScreen()),
       GoRoute(path: '/agents', builder: (_, _) => const AgentsScreen()),
+      GoRoute(path: '/scan', builder: (_, _) => const ScanScreen()),
       GoRoute(path: '/standing-orders', builder: (_, _) => const StandingOrdersScreen()),
       GoRoute(path: '/standing-orders/new', builder: (_, _) => const NewStandingOrderScreen()),
       GoRoute(

@@ -81,6 +81,21 @@
     {{end}}
   </section>
 
+  <section aria-labelledby="qr">
+    <h2 id="qr">Merchant QR codes</h2>
+    <p class="note">Scan one with Scan QR in BOT. A code with an amount is for one payment; without, the customer types it.</p>
+    <div style="display:flex; gap:24px; flex-wrap:wrap; margin-bottom:16px">
+      <figure style="margin:0; text-align:center"><img src="/dev/qr/123456.png" width="200" height="200" alt="QR code for Mama Ntilie Kitchen, merchant 123456"><figcaption>Mama Ntilie Kitchen · 123456</figcaption></figure>
+      <figure style="margin:0; text-align:center"><img src="/dev/qr/654321.png?amount=35000" width="200" height="200" alt="QR code for Kariakoo Electronics, merchant 654321, TSh 35,000"><figcaption>Kariakoo Electronics · TSh 35,000</figcaption></figure>
+      {{with index .Form "qr_merchant"}}<figure style="margin:0; text-align:center"><img src="/dev/qr/{{.}}.png?amount={{index $.Form "qr_amount"}}" width="200" height="200" alt="QR code for merchant {{.}}"><figcaption>{{.}}{{with index $.Form "qr_amount"}} · TSh {{.}}{{end}}</figcaption></figure>{{end}}
+    </div>
+    <form method="get" action="/dev/gepg">
+      <label>Merchant number <input name="qr_merchant" required inputmode="numeric" pattern="[0-9]{6,8}" value="{{index .Form "qr_merchant"}}"></label>
+      <label>Amount, TSh (optional) <input name="qr_amount" inputmode="numeric" value="{{index .Form "qr_amount"}}"></label>
+      <button type="submit">Make a code</button>
+    </form>
+  </section>
+
   <section aria-labelledby="totals">
     <h2 id="totals">Paid in, by rail</h2>
     <p>TIPS {{tsh (index .Totals "tips")}} · GePG {{tsh (index .Totals "gepg")}} · Billers {{tsh (index .Totals "biller")}}</p>

@@ -692,5 +692,14 @@
   "issueStartInPast": "Haiwezi kuwa kabla ya leo",
   "issueEndBeforeStart": "Lazima iwe siku ya malipo ya kwanza au baadaye",
   "issueNeverDue": "Inaisha kabla ya malipo ya kwanza",
-  "botNameConfirmed": "{name} · mwenye akaunti BOT"
+  "botNameConfirmed": "{name} · mwenye akaunti BOT",
+  "scanTitle": "Changanua ulipe",
+  "scanHint": "Elekeza kamera kwenye QR ya mfanyabiashara wa BOT.",
+  "scanNotBot": "Hii si QR ya mfanyabiashara wa BOT.",
+  "scanNoCamera": "BOT haiwezi kutumia kamera. Iruhusu kwenye mipangilio ya simu, au bandika msimbo hapa chini.",
+  "scanPasteLabel": "Au bandika msimbo",
+  "scanPaste": "Bandika",
+  "scanUse": "Tumia msimbo huu",
+  "scanTorch": "Tochi",
+  "billAmountFixed": "Kimewekwa na mfanyabiashara"
 }

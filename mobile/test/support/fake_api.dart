@@ -564,6 +564,16 @@ class FakeBankApi implements BankApi {
       minAmount: 100000,
       maxAmount: 100000000,
     ),
+    Biller(
+      code: 'MERCHANT',
+      category: 'merchant',
+      name: 'Lipa kwa simu merchants',
+      refLabel: 'Merchant number',
+      refLabelSw: 'Namba ya mfanyabiashara',
+      refPattern: r'^\d{6,8}$',
+      minAmount: 10000,
+      maxAmount: 500000000,
+    ),
   ];
 
   /// What the next payments do: a [PaymentStatus], or an [ApiException] to
@@ -1269,6 +1279,7 @@ Widget testApp(FakeBankApi api, {DocumentPicker? picker, MemoryStore? store, Fil
       documentPickerProvider.overrideWithValue(picker ?? FakePicker()),
       fileSaverProvider.overrideWithValue(saver ?? FakeFileSaver()),
       biometricsProvider.overrideWithValue(api.finger),
+      cameraScannerProvider.overrideWithValue(false),
     ],
     child: const KileleApp(),
   );

@@ -139,6 +139,8 @@ void main() {
         await back(tester);
 
         await visit(tester, 'tab-pay', 'Pay');
+        await visit(tester, 'scan-qr', 'Scan QR');
+        await back(tester);
         for (final (tile, where) in [
           ('pay-tile-wallet', 'Pay: phone wallet'),
           ('pay-tile-banks', 'Pay: another bank'),

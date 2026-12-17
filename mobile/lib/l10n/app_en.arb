@@ -1337,5 +1337,14 @@
   "issueEndBeforeStart": "Must be on or after the first payment",
   "issueNeverDue": "Ends before the first payment",
   "botNameConfirmed": "{name} · account holder at BOT",
-  "@botNameConfirmed": {"placeholders": {"name": {"type": "String"}}}
+  "@botNameConfirmed": {"placeholders": {"name": {"type": "String"}}},
+  "scanTitle": "Scan to pay",
+  "scanHint": "Point the camera at a BOT merchant's QR code.",
+  "scanNotBot": "This isn't a BOT merchant code.",
+  "scanNoCamera": "BOT can't use the camera. Allow it in your phone's settings, or paste a code below.",
+  "scanPasteLabel": "Or paste a code",
+  "scanPaste": "Paste",
+  "scanUse": "Use this code",
+  "scanTorch": "Torch",
+  "billAmountFixed": "Set by the merchant"
 }
