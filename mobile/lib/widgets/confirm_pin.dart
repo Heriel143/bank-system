@@ -15,6 +15,7 @@ Future<String?> askToConfirm(BuildContext context, {required String title}) => s
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
+  useRootNavigator: true, // above the tab bar
   builder: (context) => _ConfirmPin(
     title: title,
     body: context.l10n.payConfirmBody,
@@ -35,6 +36,7 @@ Future<bool> askPinFor(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    useRootNavigator: true, // above the tab bar
     builder: (_) => _ConfirmPin(
       title: title,
       body: body,
@@ -80,7 +82,7 @@ class _ConfirmPinState extends ConsumerState<_ConfirmPin> {
   /// With fingerprint sign-in on, the fingerprint first.
   Future<void> _start() async {
     if (!widget.fingerprint) return;
-    final state = await ref.read(biometricStateProvider.future);
+    final state = await fingerprintState(ref.read(biometricsProvider), ref.read(apiProvider));
     if (!mounted || !state.on) return;
     setState(() => _fingerprint = true);
     await _useFingerprint();

@@ -205,11 +205,16 @@ final biometricsProvider = Provider<Biometrics>((ref) => DeviceBiometrics());
 
 /// Whether this phone can use a fingerprint, and whether BOT's fingerprint
 /// sign-in is on here.
-final biometricStateProvider = FutureProvider.autoDispose<({bool available, bool on})>((ref) async {
-  final available = await ref.watch(biometricsProvider).available();
-  final on = await ref.watch(apiProvider).biometricOn();
-  return (available: available, on: available && on);
-});
+final biometricStateProvider = FutureProvider.autoDispose<({bool available, bool on})>(
+  (ref) => fingerprintState(ref.watch(biometricsProvider), ref.watch(apiProvider)),
+);
+
+/// The same, asked once: for a screen that only needs it when it opens.
+Future<({bool available, bool on})> fingerprintState(Biometrics biometrics, BankApi api) async {
+  final available = await biometrics.available();
+  final on = available && await api.biometricOn();
+  return (available: available, on: on);
+}
 
 /// The customer's trusted phones.
 final phonesProvider = FutureProvider.autoDispose<List<TrustedPhone>>((ref) => ref.watch(apiProvider).phones());

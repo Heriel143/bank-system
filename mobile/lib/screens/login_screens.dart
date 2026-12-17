@@ -699,7 +699,7 @@ class _PinLoginScreenState extends ConsumerState<PinLoginScreen> {
 
   /// With fingerprint sign-in on, the fingerprint first; the PIN pad stays.
   Future<void> _offerFingerprint() async {
-    final state = await ref.read(biometricStateProvider.future);
+    final state = await fingerprintState(ref.read(biometricsProvider), ref.read(apiProvider));
     if (!mounted || !state.on) return;
     setState(() => _fingerprint = true);
     await _useFingerprint();
