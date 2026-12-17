@@ -2,7 +2,8 @@
 # Demo data for the bank, through the gateway, the way people would make it:
 # staff at both branches, cash in the vaults, and a few customers who passed
 # KYC, with accounts and money in them, and loans: one paid out, one waiting
-# for review. Safe to run again: what exists stays.
+# for review; and a GePG bill for each of them to pay in the app. Safe to run
+# again: what exists stays.
 #
 #   make seed-demo        (the stack must be up, and make admin done)
 #
@@ -238,6 +239,26 @@ loan() {
 echo "loans"
 loan baraka@example.com hq  LN-SALARY    2000000 12 1500000 disbursed "Stock for the shop"
 loan grace@example.com  br2 LN-EMERGENCY 500000  6  600000  submitted "Hospital bill"
+
+# GePG bills for the customers to pay in the app, from the simulated outside
+# world (rails). Each once: a bill already issued for that payer stays.
+RAILS=${RAILS:-http://localhost:8087}
+bill() { # PAYER INSTITUTION DESCRIPTION SHILLINGS PAY_TYPE
+  local control
+  curl -sf "$RAILS/dev/gepg/bills" -o "$BODY" || fail "list GePG bills (is rails up?)"
+  control=$(jq -r --arg p "$1" --arg d "$3" '[.bills[] | select(.payer==$p and .description==$d)][0].control_number // empty' "$BODY")
+  if [[ -z $control ]]; then
+    curl -sf -X POST "$RAILS/dev/gepg/bills" -H 'Content-Type: application/json' -o "$BODY" \
+      -d "{\"institution\":\"$2\",\"description\":\"$3\",\"payer\":\"$1\",\"amount\":$(($4 * 100)),\"pay_type\":\"$5\"}" \
+      || fail "issue a GePG bill for $1"
+    control=$(field .control_number)
+  fi
+  echo "  GePG bill: $1, $3, TSh $4 ($5): $control"
+}
+echo "GePG bills"
+bill "Amina Juma"   "Tanzania Revenue Authority" "Motor vehicle licence 2027" 150000 exact
+bill "Baraka Kweka" "Dar es Salaam City Council" "Business licence 2027"      200000 exact
+bill "Grace Mrema"  "University of Dar es Salaam" "Tuition, semester 1"       850000 partial
 
 echo "done: sign in to the staff API as manager.hq@bank.test, teller.br2@bank.test, ... with DEMO_STAFF_PASSWORD"
 echo "      and to the app on a new phone with a customer's name, account number and phone, then DEMO_CUSTOMER_PIN"

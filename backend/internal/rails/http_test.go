@@ -2,9 +2,11 @@ package rails_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -90,5 +92,35 @@ func TestAPI(t *testing.T) {
 	rc, err = c["core"].PayBiller(ctx, ref(), "LUKU", "04123456789", 1000000)
 	if err != nil || len(rc.Token) != 20 {
 		t.Fatalf("LUKU = %+v, %v", rc, err)
+	}
+}
+
+// The dev routes are for people and scripts: no client certificate needed.
+func TestDevBills(t *testing.T) {
+	t.Parallel()
+	srv, c := server(t, "ops") // any caller: the dev routes check none
+	hc := c["ops"].HTTP
+	resp, err := hc.Post(srv.URL+"/dev/gepg/bills", "application/json",
+		strings.NewReader(`{"institution":"TRA","description":"Road licence","payer":"Upendo Massawe","amount":5000000}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var issued rails.Bill
+	if err := json.NewDecoder(resp.Body).Decode(&issued); err != nil || resp.StatusCode != http.StatusCreated {
+		t.Fatalf("issue = %d, %v", resp.StatusCode, err)
+	}
+	resp.Body.Close()
+
+	resp, err = hc.Get(srv.URL + "/dev/gepg/bills")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var list struct{ Bills []rails.Bill }
+	if err := json.NewDecoder(resp.Body).Decode(&list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Bills) == 0 || list.Bills[0].ControlNumber != issued.ControlNumber || list.Bills[0].Payer != "Upendo Massawe" {
+		t.Fatalf("the newest bill first: %+v", list.Bills)
 	}
 }

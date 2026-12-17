@@ -2,7 +2,7 @@
 
 A core banking system for a two-branch bank in Tanzania, built as a portfolio project: a Go backend of services around a double-entry ledger, a Flutter app for customers, and a React portal for bank staff.
 
-> **Status:** Phases 1–4 are done: staff identity, branches and KYC; accounts, tellers and cash; transfers, interest, fees, month-end and statements; and loans, with the Flutter app and the React staff portal. Phase 5 is in progress: 5a gave the customer app its new look as **BOT**, with sign-in by a 4-digit PIN on a trusted phone; 5b added confirming payments with the PIN or a fingerprint, and the notification inbox.
+> **Status:** Phases 1–4 are done: staff identity, branches and KYC; accounts, tellers and cash; transfers, interest, fees, month-end and statements; and loans, with the Flutter app and the React staff portal. Phase 5 is in progress: 5a gave the customer app its new look as **BOT**, with sign-in by a 4-digit PIN on a trusted phone; 5b added confirming payments with the PIN or a fingerprint, and the notification inbox; 5c-1 added paying out of the bank: other banks and phone wallets over TIPS, government bills by GePG control number, billers like LUKU, and the customer's own daily limits.
 
 ## Repository layout
 
@@ -24,7 +24,8 @@ Go services in one module, each with its own PostgreSQL database, talking over H
 | transfer | 8083 | Transfers as sagas, risk rules and manual review |
 | notification | 8084 | Emails and the in-app inbox (English and Swahili) from events, idempotent consumers, a dead-letter queue |
 | webhook | 8085 | Signed webhook deliveries with retries and replay |
-| core | 8086 | Branches, customers and KYC; accounts, tills and cash; transfers, interest, fees and statements; loans; with an audit trail |
+| core | 8086 | Branches, customers and KYC; accounts, tills and cash; transfers, interest, fees and statements; loans; payments out and daily limits; with an audit trail |
+| rails | 8087 | The outside world, simulated: other banks and wallets on TIPS, GePG government bills and billers such as LUKU. Core calls it over mTLS; a dev page at http://localhost:8087/dev/gepg issues bills |
 
 Rules the code never breaks:
 - Money is an `int64` count of minor units, never a float.
@@ -51,11 +52,12 @@ cp .env.example .env
 make admin
 ```
 
-Then send the requests in [`backend/api/`](backend/api) with the VS Code REST Client extension: `staff.http` (the admin creates staff), then `customers.http` (a customer onboards and a KYC officer approves them). `make seed-demo` adds staff, customers, money and loans; `teller.http`, `transfers-bank.http`, `month-end.http` and `loans.http` walk through the rest. The original payments walkthroughs start with `gateway.http`.
+Then send the requests in [`backend/api/`](backend/api) with the VS Code REST Client extension: `staff.http` (the admin creates staff), then `customers.http` (a customer onboards and a KYC officer approves them). `make seed-demo` adds staff, customers, money and loans, and a GePG bill for each customer to pay; `teller.http`, `transfers-bank.http`, `payments.http`, `month-end.http` and `loans.http` walk through the rest. The original payments walkthroughs start with `gateway.http`.
 
 | UI | URL |
 |---|---|
 | Mailpit (emails) | http://localhost:8025 |
+| GePG bills (simulated) | http://localhost:8087/dev/gepg |
 | Jaeger (traces) | http://localhost:16686 |
 | Prometheus | http://localhost:9090 |
 | Grafana | http://localhost:3000 |
@@ -84,6 +86,7 @@ Built in this project, on top of it:
 - Loans: applications, maker-checker approval, disbursement, collections, penalties, classification, provisioning and write-off (Phase 4)
 - The customer app as BOT: a new look, five tabs, light and dark, and sign-in with a PIN on a phone the bank trusts after an SMS code (Phase 5a; the SMS is simulated and lands in Mailpit)
 - Payments confirmed with the PIN or a fingerprint, the notification inbox behind the bell, and PIN and trusted-phone settings (Phase 5b; there are no push notifications: the app checks for news)
+- Paying out of the bank from the app's Pay hub: other banks and phone wallets over TIPS with the payee's name confirmed first, government bills by GePG control number, LUKU and other billers, a payments history with receipts, and daily limits per channel that the customer sets (Phase 5c-1; TIPS, GePG and the billers are simulated by the rails service, and a refused payment is refunded with its fee)
 
 ## License
 

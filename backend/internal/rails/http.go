@@ -69,6 +69,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	// For people: issue a bill, see what was paid. Simulated data only.
 	mux.Handle("GET /dev/gepg", httpx.HandlerFunc(h.devPage))
 	mux.Handle("POST /dev/gepg", httpx.HandlerFunc(h.devIssueForm))
+	mux.Handle("GET /dev/gepg/bills", httpx.HandlerFunc(h.devBills))
 	mux.Handle("POST /dev/gepg/bills", httpx.HandlerFunc(h.devIssue))
 	mux.Handle("GET /dev/totals", httpx.HandlerFunc(h.totals))
 }
@@ -201,6 +202,16 @@ func (h *Handler) devIssue(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	httpx.WriteJSON(w, r, http.StatusCreated, b)
+	return nil
+}
+
+// devBills lists the bills issued most recently, for scripts.
+func (h *Handler) devBills(w http.ResponseWriter, r *http.Request) error {
+	bills, err := h.s.RecentBills(r.Context())
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, map[string][]Bill{"bills": bills})
 	return nil
 }
 

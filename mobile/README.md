@@ -4,9 +4,18 @@ The Flutter app customers use to join the bank and see their money: sign up,
 fill in their details, photograph their ID and a selfie, follow their
 application, and once approved, open accounts, read their history, send
 money, keep saved recipients, see the interest they earn and the fees they
-pay, and download monthly statements; and borrow: compare loans and what they
-cost, apply, follow the application, and repay or pay off. In English and
-Kiswahili, light and dark.
+pay, and download monthly statements; borrow: compare loans and what they
+cost, apply, follow the application, and repay or pay off; and pay out of the
+bank from the Pay tab: other banks and phone wallets over TIPS, government
+bills by GePG control number, LUKU, water, TV, airtime and other billers, with
+receipts and a payments history, and daily limits they set themselves. In
+English and Kiswahili, light and dark.
+
+TIPS, GePG and the billers are simulated by the backend's `rails` service.
+`make seed-demo` gives each demo customer a GePG bill; issue more at
+<http://localhost:8087/dev/gepg>. Phone wallet numbers ending `000` belong to
+no one, and bank accounts ending `999` are closed, to see a payment refused
+and refunded.
 
 The app is called **BOT**; the bank behind it is still Kilele Bank. Its look
 follows the BOT design canvas: a sand ground, a peach and lilac glow behind the
