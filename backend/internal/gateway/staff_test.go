@@ -38,6 +38,7 @@ func TestStaffAndCoreRoutes(t *testing.T) {
 	gw := gateway.New(gateway.Config{
 		AuthURL:       upstream(t, "auth"),
 		CoreURL:       upstream(t, "core"),
+		Notifications: upstream(t, "notification"),
 		Verifier:      authn.NewVerifier(pub, authn.Audience),
 		StaffVerifier: authn.NewVerifier(pub, authn.StaffAudience),
 		Redis:         testRedis(t),
@@ -103,6 +104,15 @@ func TestStaffAndCoreRoutes(t *testing.T) {
 		{"staff", "POST", "/v1/staff/loan-applications/" + uuid.NewString() + "/approve", "core"},
 		{"staff", "POST", "/v1/staff/customers/" + uuid.NewString() + "/loans/applications", "core"},
 		{"customer", "GET", "/v1/staff/loans/portfolio", "401"},
+		// The inbox, and the PIN and fingerprint routes.
+		{"customer", "GET", "/v1/notifications", "notification"},
+		{"customer", "GET", "/v1/notifications/unread-count", "notification"},
+		{"customer", "POST", "/v1/notifications/read", "notification"},
+		{"none", "GET", "/v1/notifications", "401"},
+		{"staff", "GET", "/v1/notifications", "401"},
+		{"none", "POST", "/v1/auth/biometric-login", "auth"},
+		{"customer", "POST", "/v1/auth/confirm", "auth"},
+		{"none", "POST", "/v1/auth/confirm", "401"},
 		// No self-service deposits, unless a load test turns them on.
 		{"customer", "POST", "/v1/wallets/" + uuid.NewString() + "/deposits", "Not Found"},
 		{"customer", "POST", "/v1/wallets", "Not Found"},

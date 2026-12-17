@@ -26,6 +26,7 @@ services:
     env:
       GATEWAY_WALLET_ADDR: dns:///wallet-grpc:9081
       GATEWAY_WALLET_URL: http://wallet:8081
+      GATEWAY_NOTIFICATION_URL: http://notification:8084
       GATEWAY_AUTH_URL: http://auth:8082
       GATEWAY_CORE_URL: http://core:8086
       GATEWAY_TRANSFER_URL: http://transfer:8083
@@ -86,8 +87,9 @@ services:
     replicas: 2
     ports: {http: 8084}
     database: notification-db
-    files: {tls: notification-tls}
+    files: {tls: notification-tls, auth: auth-public-key}
     env:
+      NOTIFICATION_AUTH_PUBLIC_KEY_FILE: /run/secrets/auth/public.pem
       NOTIFICATION_NATS_URL: nats://nats:4222
       NOTIFICATION_AUTH_URL: https://auth:9082
       NOTIFICATION_SMTP_ADDR: mailpit:1025

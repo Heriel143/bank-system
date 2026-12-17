@@ -3,9 +3,11 @@ package notification
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/Heriel143/bank-system/backend/internal/notification/notificationdb"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -26,12 +28,21 @@ func NewStore(pool *pgxpool.Pool) *Store {
 func (s *Store) Deliver(ctx context.Context, m Message, send func() error) (bool, error) {
 	sent := false
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		n, err := s.q.WithTx(tx).InsertNotification(ctx, notificationdb.InsertNotificationParams{
+		p := notificationdb.InsertNotificationParams{
 			EventID:   m.EventID,
 			UserID:    m.UserID,
 			Recipient: m.To,
 			Subject:   m.Subject,
-		})
+			SentAt:    m.At,
+		}
+		if p.SentAt.IsZero() {
+			p.SentAt = time.Now()
+		}
+		if n := m.Note; n != nil {
+			p.Kind = pgtype.Text{String: n.Kind, Valid: true}
+			p.Title, p.Body, p.TitleSw, p.BodySw, p.Link = n.Title, n.Body, n.TitleSw, n.BodySw, n.Link
+		}
+		n, err := s.q.WithTx(tx).InsertNotification(ctx, p)
 		if err != nil || n == 0 {
 			return err
 		}

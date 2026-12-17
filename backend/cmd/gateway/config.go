@@ -31,6 +31,7 @@ type Config struct {
 	TransferURL     *url.URL
 	WebhookURL      *url.URL
 	WalletURL       *url.URL // the wallet's REST API, next to its gRPC one
+	NotificationURL *url.URL // the inbox in the app
 	TLSDir          string   // our certificate and key, and our CA's: for mTLS
 	InternalAddr    string   // the profiler, over mTLS
 }
@@ -62,6 +63,8 @@ func loadConfig(env *config.Env) (Config, error) {
 			&url.URL{Scheme: "http", Host: "localhost:8085"}, url.Parse),
 		WalletURL: config.Parse(env, "GATEWAY_WALLET_URL",
 			&url.URL{Scheme: "http", Host: "localhost:8081"}, url.Parse),
+		NotificationURL: config.Parse(env, "GATEWAY_NOTIFICATION_URL",
+			&url.URL{Scheme: "http", Host: "localhost:8084"}, url.Parse),
 		TLSDir:       env.String("GATEWAY_TLS_DIR", "secrets/tls/gateway"),
 		InternalAddr: env.String("GATEWAY_INTERNAL_ADDR", ":9088"),
 	}

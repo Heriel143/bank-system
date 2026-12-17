@@ -7,9 +7,23 @@ package notificationdb
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const countUnread = `-- name: CountUnread :one
+SELECT count(*) FROM notifications
+WHERE user_id = $1 AND kind IS NOT NULL AND read_at IS NULL
+`
+
+func (q *Queries) CountUnread(ctx context.Context, userID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countUnread, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
 
 const insertDeadLetter = `-- name: InsertDeadLetter :exec
 INSERT INTO dead_letters (stream, seq, subject, payload, error, deliveries)
@@ -39,8 +53,11 @@ func (q *Queries) InsertDeadLetter(ctx context.Context, arg InsertDeadLetterPara
 }
 
 const insertNotification = `-- name: InsertNotification :execrows
-INSERT INTO notifications (event_id, user_id, recipient, subject)
-VALUES ($1, $2, $3, $4)
+INSERT INTO notifications (event_id, user_id, recipient, subject, kind, title, body, title_sw, body_sw, link, sent_at)
+VALUES (
+    $1, $2, $3, $4, $5,
+    $6, $7, $8, $9, $10, $11
+)
 ON CONFLICT (event_id) DO NOTHING
 `
 
@@ -49,6 +66,13 @@ type InsertNotificationParams struct {
 	UserID    uuid.UUID
 	Recipient string
 	Subject   string
+	Kind      pgtype.Text
+	Title     string
+	Body      string
+	TitleSw   string
+	BodySw    string
+	Link      string
+	SentAt    time.Time
 }
 
 // Inserts nothing, and returns 0, when the event was handled before.
@@ -58,6 +82,13 @@ func (q *Queries) InsertNotification(ctx context.Context, arg InsertNotification
 		arg.UserID,
 		arg.Recipient,
 		arg.Subject,
+		arg.Kind,
+		arg.Title,
+		arg.Body,
+		arg.TitleSw,
+		arg.BodySw,
+		arg.Link,
+		arg.SentAt,
 	)
 	if err != nil {
 		return 0, err
@@ -98,6 +129,96 @@ func (q *Queries) ListDeadLetters(ctx context.Context) ([]DeadLetter, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const listInbox = `-- name: ListInbox :many
+SELECT event_id, kind, title, body, title_sw, body_sw, link, sent_at, read_at
+FROM notifications
+WHERE user_id = $1
+  AND kind IS NOT NULL
+  AND ($2::text IS NULL OR kind = $2::text)
+  AND ($3::timestamptz IS NULL
+       OR (sent_at, event_id) < ($3::timestamptz, $4::uuid))
+ORDER BY sent_at DESC, event_id DESC
+LIMIT $5
+`
+
+type ListInboxParams struct {
+	UserID   uuid.UUID
+	Kind     pgtype.Text
+	AfterAt  pgtype.Timestamptz
+	AfterID  *uuid.UUID
+	PageSize int32
+}
+
+type ListInboxRow struct {
+	EventID uuid.UUID
+	Kind    pgtype.Text
+	Title   string
+	Body    string
+	TitleSw string
+	BodySw  string
+	Link    string
+	SentAt  time.Time
+	ReadAt  pgtype.Timestamptz
+}
+
+// A page of a customer's inbox, newest first, after the cursor's row. kind
+// NULL is every kind.
+func (q *Queries) ListInbox(ctx context.Context, arg ListInboxParams) ([]ListInboxRow, error) {
+	rows, err := q.db.Query(ctx, listInbox,
+		arg.UserID,
+		arg.Kind,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListInboxRow
+	for rows.Next() {
+		var i ListInboxRow
+		if err := rows.Scan(
+			&i.EventID,
+			&i.Kind,
+			&i.Title,
+			&i.Body,
+			&i.TitleSw,
+			&i.BodySw,
+			&i.Link,
+			&i.SentAt,
+			&i.ReadAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markRead = `-- name: MarkRead :execrows
+UPDATE notifications SET read_at = now()
+WHERE user_id = $1 AND kind IS NOT NULL AND read_at IS NULL
+  AND ($2::uuid[] IS NULL OR event_id = ANY ($2::uuid[]))
+`
+
+type MarkReadParams struct {
+	UserID uuid.UUID
+	Ids    []uuid.UUID
+}
+
+// Some of a customer's notifications, or every one when ids is NULL.
+func (q *Queries) MarkRead(ctx context.Context, arg MarkReadParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markRead, arg.UserID, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const markReplayed = `-- name: MarkReplayed :exec

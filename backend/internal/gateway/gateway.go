@@ -23,6 +23,7 @@ type Config struct {
 	Transfers     *url.URL             // the transfer service, over HTTP
 	Webhooks      *url.URL             // the webhook service, over HTTP
 	WalletAPI     *url.URL             // the wallet's REST API, for conversions
+	Notifications *url.URL             // the notification service: the inbox in the app
 	Wallet        *walletclient.Client // the wallet service, over gRPC
 	Verifier      *authn.Verifier      // customers' access tokens
 	StaffVerifier *authn.Verifier      // staff access tokens
@@ -100,6 +101,11 @@ func New(cfg Config) http.Handler {
 	mux.Handle("GET /v1/wallets/{id}/statement.csv", private(reportTimeout, newProxy(cfg.WalletAPI)))
 	// Quotes and conversions: only our users call them, so they stay REST.
 	mux.Handle("/v1/fx/", private(walletTimeout, newProxy(cfg.WalletAPI)))
+
+	// The inbox behind the bell, at the notification service.
+	notifications := newProxy(cfg.Notifications)
+	mux.Handle("/v1/notifications", private(coreTimeout, notifications))
+	mux.Handle("/v1/notifications/", private(coreTimeout, notifications))
 
 	// Transfers are sagas now: the transfer service runs them.
 	transfers := newProxy(cfg.Transfers)

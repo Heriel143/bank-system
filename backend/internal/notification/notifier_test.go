@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Heriel143/bank-system/backend/internal/auth/authevents"
+	"github.com/Heriel143/bank-system/backend/internal/core/coreevents"
 	"github.com/Heriel143/bank-system/backend/internal/notification"
 	"github.com/Heriel143/bank-system/backend/internal/platform/events"
 	"github.com/Heriel143/bank-system/backend/internal/platform/postgres"
@@ -195,5 +197,76 @@ func TestConsume(t *testing.T) {
 				t.Errorf("Replay = %d, %v, and %d sent; want 1, nil, and 1 sent", r, err, sender.count())
 			}
 		})
+	}
+}
+
+// The inbox: a customer sees only their own notes, newest first, by kind,
+// and can mark them read.
+func TestInbox(t *testing.T) {
+	t.Parallel()
+	sender := &fakeSender{}
+	n, store := newNotifier(t, sender)
+	me, other := uuid.New(), uuid.New()
+	at := time.Now().Add(-time.Hour)
+	notify := func(typ string, data any) {
+		t.Helper()
+		evt, err := events.New(typ, uuid.New(), data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		at = at.Add(time.Minute)
+		evt.OccurredAt = at
+		if err := n.Notify(t.Context(), evt); err != nil {
+			t.Fatalf("notify %s: %v", typ, err)
+		}
+	}
+	phone := authevents.Phone{UserID: me, DeviceID: uuid.New(), DeviceName: "Pixel 7"}
+	notify(authevents.PhoneTrusted, phone)
+	notify(authevents.BiometricOn, phone)
+	notify(coreevents.LoanRepaid, coreevents.Loan{ID: uuid.New(), Number: "LN1", UserID: me, Currency: "TZS", Amount: 100})
+	notify(authevents.PINChanged, authevents.Phone{UserID: other})
+	notify(transferevents.Completed, transferevents.Transfer{ID: uuid.New(), UserID: me, Amount: 1500, Currency: "USD"})
+
+	// Three for me: the wallet product's transfer was only emailed.
+	p, err := store.Inbox(t.Context(), me, "", "", 2)
+	if err != nil {
+		t.Fatalf("inbox: %v", err)
+	}
+	if len(p.Items) != 2 || p.Items[0].Note.Kind != notification.KindLoans || p.NextCursor == "" {
+		t.Fatalf("first page = %+v", p)
+	}
+	p2, err := store.Inbox(t.Context(), me, "", p.NextCursor, 2)
+	if err != nil || len(p2.Items) != 1 || p2.Items[0].Note.Title != "New sign-in" || p2.NextCursor != "" {
+		t.Fatalf("second page = %+v, %v", p2, err)
+	}
+	if sec, _ := store.Inbox(t.Context(), me, notification.KindSecurity, "", 0); len(sec.Items) != 2 {
+		t.Errorf("security = %d", len(sec.Items))
+	}
+	if _, err := store.Inbox(t.Context(), me, "spam", "", 0); err == nil {
+		t.Error("unknown kind: no error")
+	}
+	// Three emails: the new phone, the repayment and the wallet transfer.
+	// Fingerprint on, and a PIN changed, are in the inbox only.
+	if sender.count() != 3 {
+		t.Errorf("emails = %d", sender.count())
+	}
+
+	if u, _ := store.Unread(t.Context(), me); u != 3 {
+		t.Errorf("unread = %d", u)
+	}
+	if k, _ := store.MarkRead(t.Context(), other, []uuid.UUID{p.Items[0].ID}); k != 0 {
+		t.Errorf("someone else marked mine: %d", k)
+	}
+	if k, _ := store.MarkRead(t.Context(), me, []uuid.UUID{p.Items[0].ID}); k != 1 {
+		t.Errorf("marked = %d", k)
+	}
+	if u, _ := store.Unread(t.Context(), me); u != 2 {
+		t.Errorf("unread after one = %d", u)
+	}
+	if k, _ := store.MarkRead(t.Context(), me, nil); k != 2 {
+		t.Errorf("marked all = %d", k)
+	}
+	if u, _ := store.Unread(t.Context(), other); u != 1 {
+		t.Errorf("the other's unread = %d", u)
 	}
 }

@@ -1,0 +1,327 @@
+package notification
+
+import (
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Heriel143/bank-system/backend/internal/auth/authevents"
+	"github.com/Heriel143/bank-system/backend/internal/core/coreevents"
+	"github.com/Heriel143/bank-system/backend/internal/platform/events"
+)
+
+// Kinds of note: the filters in the app's inbox.
+const (
+	KindMoney    = "money"
+	KindLoans    = "loans"
+	KindSecurity = "security"
+)
+
+// A Note is what the app's inbox shows about an event: short, in English and
+// Swahili, where an email would say it at length.
+type Note struct {
+	Kind    string
+	Title   string
+	Body    string
+	TitleSw string
+	BodySw  string
+	Link    string // loan:<id> or account:<id>: where tapping it goes
+}
+
+// note writes the inbox note an event deserves, or nil for events the app's
+// inbox doesn't show, like the wallet product's.
+func note(evt events.Event) (*Note, error) {
+	decode := func(v any) error {
+		if err := json.Unmarshal(evt.Data, v); err != nil {
+			return Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
+		}
+		return nil
+	}
+	switch evt.Type {
+	case coreevents.TransferSent, coreevents.TransferReceived, coreevents.TransferHeld, coreevents.TransferRejected:
+		var t coreevents.Transfer
+		if err := decode(&t); err != nil {
+			return nil, err
+		}
+		return transferNote(evt.Type, t), nil
+	case coreevents.CashDeposited, coreevents.CashWithdrawn:
+		var c coreevents.Cash
+		if err := decode(&c); err != nil {
+			return nil, err
+		}
+		amount, acc := tsh(c.Amount, c.Account.Currency), masked(c.Account.Number)
+		n := &Note{Kind: KindMoney, Link: "account:" + c.Account.ID.String()}
+		if evt.Type == coreevents.CashDeposited {
+			n.Title, n.TitleSw = "Cash in", "Pesa taslimu imeingia"
+			n.Body = amount + " to " + acc + " at " + c.BranchName + "."
+			n.BodySw = amount + " kwenye " + acc + ", tawi la " + c.BranchName + "."
+		} else {
+			n.Title, n.TitleSw = "Cash out", "Pesa taslimu imetolewa"
+			n.Body = amount + " from " + acc + " at " + c.BranchName + ". Not you? Call your branch."
+			n.BodySw = amount + " kutoka " + acc + ", tawi la " + c.BranchName + ". Si wewe? Piga simu tawi lako."
+		}
+		return n, nil
+	case coreevents.InterestPaid, coreevents.FeeCharged:
+		var c coreevents.Charge
+		if err := decode(&c); err != nil {
+			return nil, err
+		}
+		acc, ccy := masked(c.Account.Number), c.Account.Currency
+		n := &Note{Kind: KindMoney, Link: "account:" + c.Account.ID.String()}
+		switch {
+		case evt.Type == coreevents.InterestPaid:
+			n.Title, n.TitleSw = "Interest paid", "Riba imelipwa"
+			n.Body = tsh(c.Net, ccy) + " added to " + acc + ", after tax."
+			n.BodySw = tsh(c.Net, ccy) + " imeongezwa kwenye " + acc + ", baada ya kodi."
+		case c.Unpaid:
+			n.Title, n.TitleSw = "Monthly fee not paid", "Ada ya mwezi haikulipwa"
+			n.Body = acc + " didn't have " + tsh(c.Gross, ccy) + ". Nothing was taken."
+			n.BodySw = acc + " haikuwa na " + tsh(c.Gross, ccy) + ". Hakuna kilichotolewa."
+		default:
+			n.Title, n.TitleSw = "Monthly fee", "Ada ya mwezi"
+			n.Body = tsh(c.Gross, ccy) + " taken from " + acc + "."
+			n.BodySw = tsh(c.Gross, ccy) + " imetolewa kwenye " + acc + "."
+		}
+		return n, nil
+	case coreevents.AccountOpened:
+		var a coreevents.Account
+		if err := decode(&a); err != nil {
+			return nil, err
+		}
+		return &Note{Kind: KindMoney, Link: "account:" + a.ID.String(),
+			Title: "New account open", TitleSw: "Akaunti mpya imefunguliwa",
+			Body:   a.ProductName + " in " + a.Currency + ", number " + a.Number + ".",
+			BodySw: a.ProductName + " kwa " + a.Currency + ", namba " + a.Number + ".",
+		}, nil
+	case coreevents.KYCSubmitted, coreevents.KYCApproved, coreevents.KYCRejected, coreevents.KYCMoreInfo:
+		var c coreevents.Customer
+		if err := decode(&c); err != nil {
+			return nil, err
+		}
+		return kycNote(evt.Type, c), nil
+	case coreevents.LoanApplied, coreevents.LoanApproved, coreevents.LoanDeclined, coreevents.LoanDisbursed,
+		coreevents.LoanDueSoon, coreevents.LoanRepaid, coreevents.LoanOverdue, coreevents.LoanPenalty, coreevents.LoanPaidOff:
+		var l coreevents.Loan
+		if err := decode(&l); err != nil {
+			return nil, err
+		}
+		return loanNote(evt.Type, l, evt.OccurredAt), nil
+	case authevents.PhoneTrusted, authevents.PhoneUntrusted, authevents.PINReset, authevents.PINChanged, authevents.BiometricOn:
+		var p authevents.Phone
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return phoneNote(evt.Type, p), nil
+	}
+	return nil, nil
+}
+
+func transferNote(typ string, t coreevents.Transfer) *Note {
+	amount := tsh(t.Amount, t.Currency)
+	own := t.From.UserID == t.To.UserID
+	n := &Note{Kind: KindMoney, Link: "account:" + t.From.AccountID.String()}
+	switch typ {
+	case coreevents.TransferSent:
+		if own {
+			n.Title, n.TitleSw = "Moved between your accounts", "Umehamisha kati ya akaunti zako"
+			n.Body = amount + " from " + masked(t.From.AccountNumber) + " to " + masked(t.To.AccountNumber) + "."
+			n.BodySw = amount + " kutoka " + masked(t.From.AccountNumber) + " kwenda " + masked(t.To.AccountNumber) + "."
+		} else {
+			n.Title, n.TitleSw = "Sent to "+t.To.MaskedName, "Umetuma kwa "+t.To.MaskedName
+			n.Body = amount + " from " + masked(t.From.AccountNumber) + "."
+			n.BodySw = amount + " kutoka " + masked(t.From.AccountNumber) + "."
+		}
+		if t.Fee > 0 {
+			n.Body += " Fee " + tsh(t.Fee, t.Currency) + "."
+			n.BodySw += " Ada " + tsh(t.Fee, t.Currency) + "."
+		}
+	case coreevents.TransferReceived:
+		if own {
+			return nil // the sent note says it all
+		}
+		n.Link = "account:" + t.To.AccountID.String()
+		n.Title, n.TitleSw = "Money in from "+t.From.MaskedName, "Pesa kutoka kwa "+t.From.MaskedName
+		n.Body = amount + " to " + masked(t.To.AccountNumber) + "."
+		n.BodySw = amount + " kwenye " + masked(t.To.AccountNumber) + "."
+	case coreevents.TransferHeld:
+		n.Title, n.TitleSw = "Transfer being checked", "Uhamisho unakaguliwa"
+		n.Body = amount + " to " + t.To.MaskedName + " waits for a check. Nothing has left yet."
+		n.BodySw = amount + " kwa " + t.To.MaskedName + " inasubiri ukaguzi. Hakuna kilichotoka bado."
+	default: // rejected
+		n.Title, n.TitleSw = "Transfer didn't go", "Uhamisho haukufanyika"
+		n.Body = amount + " to " + t.To.MaskedName + ". Nothing left your account."
+		n.BodySw = amount + " kwa " + t.To.MaskedName + ". Hakuna kilichotoka kwenye akaunti yako."
+	}
+	return n
+}
+
+func kycNote(typ string, c coreevents.Customer) *Note {
+	n := &Note{Kind: KindSecurity}
+	switch typ {
+	case coreevents.KYCSubmitted:
+		n.Title, n.TitleSw = "Documents received", "Nyaraka zimepokelewa"
+		n.Body, n.BodySw = "We're checking your details.", "Tunakagua taarifa zako."
+	case coreevents.KYCApproved:
+		n.Title, n.TitleSw = "You're verified", "Umethibitishwa"
+		n.Body, n.BodySw = "You can open accounts now.", "Sasa unaweza kufungua akaunti."
+	case coreevents.KYCMoreInfo:
+		n.Title, n.TitleSw = "We need a little more", "Tunahitaji zaidi kidogo"
+		n.Body, n.BodySw = c.Reason, c.Reason
+	default:
+		n.Title, n.TitleSw = "Identity not confirmed", "Utambulisho haujathibitishwa"
+		n.Body, n.BodySw = c.Reason, c.Reason
+	}
+	return n
+}
+
+func loanNote(typ string, l coreevents.Loan, at time.Time) *Note {
+	amount := tsh(l.Amount, l.Currency)
+	n := &Note{Kind: KindLoans, Link: "loan:" + l.ID.String()}
+	owe, oweSw := "", ""
+	if l.Outstanding > 0 {
+		owe, oweSw = " You owe "+tsh(l.Outstanding, l.Currency)+".", " Unadaiwa "+tsh(l.Outstanding, l.Currency)+"."
+	}
+	due, dueSw := dayMonth(l.DueDate, false), dayMonth(l.DueDate, true)
+	switch typ {
+	case coreevents.LoanApplied:
+		n.Link = "" // an application isn't a loan yet
+		n.Title, n.TitleSw = "Application received", "Ombi limepokelewa"
+		n.Body = l.ProductName + " of " + amount + ". A loan officer will review it."
+		n.BodySw = l.ProductName + " ya " + amount + ". Afisa wa mikopo atalikagua."
+	case coreevents.LoanApproved:
+		n.Link = ""
+		n.Title, n.TitleSw = "Loan approved", "Mkopo umeidhinishwa"
+		n.Body = l.ProductName + " of " + amount + ". The money comes shortly."
+		n.BodySw = l.ProductName + " ya " + amount + ". Pesa zitaingia hivi karibuni."
+	case coreevents.LoanDeclined:
+		n.Link = ""
+		n.Title, n.TitleSw = "Application not approved", "Ombi halikuidhinishwa"
+		n.Body, n.BodySw = l.Reason, l.Reason
+	case coreevents.LoanDisbursed:
+		n.Title, n.TitleSw = "Loan paid out", "Mkopo umetolewa"
+		n.Body = amount + " is in your account. Instalment " + tsh(l.Instalment, l.Currency) + " a month."
+		n.BodySw = amount + " iko kwenye akaunti yako. Rejesho " + tsh(l.Instalment, l.Currency) + " kwa mwezi."
+	case coreevents.LoanDueSoon:
+		days := daysUntil(l.DueDate, at)
+		n.Title, n.TitleSw = "Instalment in "+strconv.Itoa(days)+" days", "Rejesho baada ya siku "+strconv.Itoa(days)
+		if days == 1 {
+			n.Title = "Instalment tomorrow"
+			n.TitleSw = "Rejesho kesho"
+		}
+		n.Body = amount + " for your " + l.ProductName + " on " + due + ". Keep it in your account."
+		n.BodySw = amount + " kwa " + l.ProductName + " tarehe " + dueSw + ". Iweke kwenye akaunti yako."
+	case coreevents.LoanRepaid:
+		n.Title, n.TitleSw = "Instalment collected", "Rejesho limepokelewa"
+		n.Body = amount + " toward " + l.Number + "." + owe
+		n.BodySw = amount + " kwa " + l.Number + "." + oweSw
+	case coreevents.LoanOverdue:
+		n.Title, n.TitleSw = "Instalment overdue", "Rejesho limechelewa"
+		n.Body = amount + " due on " + due + " is unpaid. Pay it soon to avoid a penalty."
+		n.BodySw = amount + " iliyotakiwa tarehe " + dueSw + " haijalipwa. Ilipe mapema kuepuka adhabu."
+	case coreevents.LoanPenalty:
+		n.Title, n.TitleSw = "Late penalty", "Adhabu ya kuchelewa"
+		n.Body = amount + " added to " + l.Number + "." + owe
+		n.BodySw = amount + " imeongezwa kwenye " + l.Number + "." + oweSw
+	default: // paid off
+		n.Title, n.TitleSw = "Loan paid off", "Mkopo umelipwa wote"
+		n.Body = l.Number + " is fully repaid. Thank you."
+		n.BodySw = l.Number + " umelipwa wote. Asante."
+	}
+	return n
+}
+
+func phoneNote(typ string, p authevents.Phone) *Note {
+	name, nameSw := p.DeviceName, p.DeviceName
+	if name == "" {
+		name, nameSw = "A phone", "Simu"
+	}
+	n := &Note{Kind: KindSecurity}
+	switch typ {
+	case authevents.PhoneTrusted:
+		n.Title, n.TitleSw = "New sign-in", "Kuingia kupya"
+		n.Body = name + " can now sign in with your PIN. Not you? Forget it in Profile."
+		n.BodySw = nameSw + " sasa inaweza kuingia kwa PIN yako. Si wewe? Iondoe kwenye Wasifu."
+	case authevents.PhoneUntrusted:
+		n.Title, n.TitleSw = "Phone signed out", "Simu imetolewa"
+		n.Body = name + ": five wrong PINs. Check the phone again to sign in."
+		n.BodySw = nameSw + ": PIN isiyo sahihi mara tano. Thibitisha simu tena ili kuingia."
+	case authevents.PINReset:
+		n.Title, n.TitleSw = "PIN reset", "PIN imewekwa upya"
+		n.Body = "On " + name + ". Your other phones were signed out."
+		n.BodySw = "Kwenye " + nameSw + ". Simu zako nyingine zimetolewa."
+	case authevents.PINChanged:
+		n.Title, n.TitleSw = "PIN changed", "PIN imebadilishwa"
+		n.Body = "Not you? Call your branch at once."
+		n.BodySw = "Si wewe? Piga simu tawi lako mara moja."
+	default: // biometric on
+		n.Title, n.TitleSw = "Fingerprint sign-in on", "Alama ya kidole imewashwa"
+		n.Body = "On " + name + ". Turn it off in Profile."
+		n.BodySw = "Kwenye " + nameSw + ". Izime kwenye Wasifu."
+	}
+	return n
+}
+
+// tsh formats minor units as the app does: TSh 25,000 or TSh 2,140.55, the
+// cents only when there are some. Other currencies go after the figure.
+func tsh(amount int64, currency string) string {
+	neg := amount < 0
+	if neg {
+		amount = -amount
+	}
+	whole, cents := amount/100, amount%100
+	if currency == "JPY" {
+		whole, cents = amount, 0
+	}
+	digits := strconv.FormatInt(whole, 10)
+	var b strings.Builder
+	for i, d := range digits {
+		if i > 0 && (len(digits)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(d)
+	}
+	figure := b.String()
+	if cents != 0 {
+		figure += fmt.Sprintf(".%02d", cents)
+	}
+	if neg {
+		figure = "−" + figure
+	}
+	if currency == "TZS" {
+		return "TSh " + figure
+	}
+	return figure + " " + currency
+}
+
+var monthsSw = [...]string{"Januari", "Februari", "Machi", "Aprili", "Mei", "Juni", "Julai", "Agosti",
+	"Septemba", "Oktoba", "Novemba", "Desemba"}
+
+// dayMonth shows a YYYY-MM-DD date like 4 Jan, or 4 Januari in Swahili.
+func dayMonth(date string, sw bool) string {
+	d, err := time.Parse(time.DateOnly, date)
+	if err != nil {
+		return date
+	}
+	if sw {
+		return strconv.Itoa(d.Day()) + " " + monthsSw[d.Month()-1]
+	}
+	return d.Format("2 Jan")
+}
+
+// daysUntil counts days from at to a YYYY-MM-DD date, at least one, in Dar es
+// Salaam's calendar.
+func daysUntil(date string, at time.Time) int {
+	eat := time.FixedZone("EAT", 3*60*60)
+	d, err := time.ParseInLocation(time.DateOnly, date, eat)
+	if err != nil {
+		return 1
+	}
+	y, m, day := at.In(eat).Date()
+	today := time.Date(y, m, day, 0, 0, 0, 0, eat)
+	if n := int(d.Sub(today).Hours() / 24); n > 1 {
+		return n
+	}
+	return 1
+}

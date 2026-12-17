@@ -5,7 +5,9 @@ package notification
 import (
 	"encoding/json"
 	"fmt"
+	"time"
 
+	"github.com/Heriel143/bank-system/backend/internal/auth/authevents"
 	"github.com/Heriel143/bank-system/backend/internal/core/coreevents"
 	"github.com/Heriel143/bank-system/backend/internal/platform/events"
 	"github.com/Heriel143/bank-system/backend/internal/transfer/transferevents"
@@ -13,13 +15,16 @@ import (
 	"github.com/google/uuid"
 )
 
-// A Message is an email to one user, about one event.
+// A Message is what one user hears about one event: an email, a note in the
+// app's inbox, or both. No Subject means no email.
 type Message struct {
 	EventID uuid.UUID
 	UserID  uuid.UUID
 	To      string // the user's address, from Users
 	Subject string
 	Body    string
+	Note    *Note     // for the app's inbox; nil for none
+	At      time.Time // when it happened
 }
 
 // A PermanentError won't go away if we try again, like an event that doesn't
@@ -39,8 +44,20 @@ func Permanent(err error) error {
 // compose writes the message an event deserves. It returns false for events
 // we don't tell anyone about.
 func compose(evt events.Event) (Message, bool, error) {
-	m := Message{EventID: evt.ID}
+	m := Message{EventID: evt.ID, At: evt.OccurredAt}
+	note, err := note(evt)
+	if err != nil {
+		return m, false, err
+	}
+	m.Note = note
 	switch evt.Type {
+	case authevents.PhoneTrusted, authevents.PhoneUntrusted, authevents.PINReset, authevents.PINChanged, authevents.BiometricOn:
+		var p authevents.Phone
+		if err := json.Unmarshal(evt.Data, &p); err != nil {
+			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
+		}
+		m.UserID = p.UserID
+		m.Subject, m.Body = phoneMessage(evt.Type, p)
 	case transferevents.Completed, transferevents.Failed, transferevents.ReviewRequired:
 		var t transferevents.Transfer
 		if err := json.Unmarshal(evt.Data, &t); err != nil {
@@ -170,6 +187,24 @@ func compose(evt events.Event) (Message, bool, error) {
 		return m, false, nil
 	}
 	return m, true, nil
+}
+
+// phoneMessage emails a customer about a phone trusted, or a PIN reset. The
+// rest only go to the app's inbox: no subject.
+func phoneMessage(typ string, p authevents.Phone) (subject, body string) {
+	name := p.DeviceName
+	if name == "" {
+		name = "a phone"
+	}
+	switch typ {
+	case authevents.PhoneTrusted:
+		return "A new phone can use your BOT account",
+			"You can now sign in to BOT on " + name + " with your PIN.\n\nNot you? Call your branch at once."
+	case authevents.PINReset:
+		return "Your BOT PIN was changed",
+			"Your PIN was reset on " + name + ", and your other phones were signed out.\n\nNot you? Call your branch at once."
+	}
+	return "", ""
 }
 
 // loanMessage tells a borrower what happened to their loan.

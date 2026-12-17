@@ -1,0 +1,112 @@
+package notification
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Heriel143/bank-system/backend/internal/auth/authevents"
+	"github.com/Heriel143/bank-system/backend/internal/core/coreevents"
+	"github.com/Heriel143/bank-system/backend/internal/platform/events"
+	"github.com/google/uuid"
+)
+
+func TestTSh(t *testing.T) {
+	for _, c := range []struct {
+		amount int64
+		ccy    string
+		want   string
+	}{
+		{2500000, "TZS", "TSh 25,000"},
+		{214055, "TZS", "TSh 2,140.55"},
+		{18336000, "TZS", "TSh 183,360"},
+		{100, "TZS", "TSh 1"},
+		{1500, "USD", "15 USD"},
+		{-123456789, "TZS", "TSh −1,234,567.89"},
+	} {
+		if got := tsh(c.amount, c.ccy); got != c.want {
+			t.Errorf("tsh(%d, %s) = %q, want %q", c.amount, c.ccy, got, c.want)
+		}
+	}
+}
+
+func TestDaysUntil(t *testing.T) {
+	at := time.Date(2026, 12, 14, 5, 0, 0, 0, time.UTC) // 08:00 in Dar es Salaam
+	if got := daysUntil("2027-01-04", at); got != 21 {
+		t.Errorf("days = %d, want 21", got)
+	}
+	if got := daysUntil("2026-12-15", at); got != 1 {
+		t.Errorf("tomorrow = %d", got)
+	}
+	if got, sw := dayMonth("2027-01-04", false), dayMonth("2027-01-04", true); got != "4 Jan" || sw != "4 Januari" {
+		t.Errorf("dayMonth = %q, %q", got, sw)
+	}
+}
+
+// Every event the app's inbox shows has a kind, and a title and body in both
+// languages; the wallet product's events show nothing.
+func TestNotesInBothLanguages(t *testing.T) {
+	user, other := uuid.New(), uuid.New()
+	acc := coreevents.Account{ID: uuid.New(), Number: "0010000000025", UserID: user, FirstName: "Baraka",
+		ProductName: "Current Account", Currency: "TZS"}
+	transfer := coreevents.Transfer{ID: uuid.New(), Amount: 1000000, Fee: 100000, Currency: "TZS",
+		From: coreevents.Party{AccountID: acc.ID, AccountNumber: acc.Number, UserID: user, MaskedName: "Baraka K."},
+		To:   coreevents.Party{AccountID: uuid.New(), AccountNumber: "0010000000017", UserID: other, MaskedName: "Amina J."}}
+	loan := coreevents.Loan{ID: uuid.New(), Number: "LN0000001", UserID: user, ProductName: "Salary Loan",
+		Currency: "TZS", Amount: 18336000, Instalment: 18336000, DueDate: "2027-01-04", Outstanding: 50000000,
+		Reason: "Income too low"}
+	phone := authevents.Phone{UserID: user, DeviceID: uuid.New(), DeviceName: "Pixel 7", Reason: "wrong_pins"}
+	data := map[string]any{
+		coreevents.TransferSent: transfer, coreevents.TransferReceived: transfer,
+		coreevents.TransferHeld: transfer, coreevents.TransferRejected: transfer,
+		coreevents.CashDeposited: coreevents.Cash{Account: acc, Amount: 500000, BranchName: "Head Office"},
+		coreevents.CashWithdrawn: coreevents.Cash{Account: acc, Amount: 500000, BranchName: "Head Office"},
+		coreevents.InterestPaid:  coreevents.Charge{Account: acc, Period: "2026-11", Gross: 250000, Tax: 25000, Net: 225000},
+		coreevents.FeeCharged:    coreevents.Charge{Account: acc, Period: "2026-11", Gross: 200000, Unpaid: true},
+		coreevents.AccountOpened: acc,
+		coreevents.KYCSubmitted:  coreevents.Customer{UserID: user}, coreevents.KYCApproved: coreevents.Customer{UserID: user},
+		coreevents.KYCMoreInfo: coreevents.Customer{UserID: user, Reason: "A clearer photo"},
+		coreevents.KYCRejected: coreevents.Customer{UserID: user, Reason: "Not readable"},
+	}
+	for _, typ := range []string{coreevents.LoanApplied, coreevents.LoanApproved, coreevents.LoanDeclined,
+		coreevents.LoanDisbursed, coreevents.LoanDueSoon, coreevents.LoanRepaid, coreevents.LoanOverdue,
+		coreevents.LoanPenalty, coreevents.LoanPaidOff} {
+		data[typ] = loan
+	}
+	for _, typ := range []string{authevents.PhoneTrusted, authevents.PhoneUntrusted, authevents.PINReset,
+		authevents.PINChanged, authevents.BiometricOn} {
+		data[typ] = phone
+	}
+	for typ, d := range data {
+		evt, err := events.New(typ, uuid.New(), d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, err := note(evt)
+		if err != nil || n == nil {
+			t.Errorf("%s: note = %v, %v", typ, n, err)
+			continue
+		}
+		if n.Kind == "" || n.Title == "" || n.Body == "" || n.TitleSw == "" || n.BodySw == "" ||
+			n.Title == n.TitleSw || strings.Contains(n.Body+n.BodySw, "0.00") {
+			t.Errorf("%s: %+v", typ, n)
+		}
+		m, ok, err := compose(evt)
+		if err != nil || !ok || m.UserID == uuid.Nil || m.Note == nil {
+			t.Errorf("%s: compose = %+v, %v, %v", typ, m, ok, err)
+		}
+	}
+	// Money in: the sender's name, the amount as the app writes it.
+	evt, _ := events.New(coreevents.TransferReceived, uuid.New(), transfer)
+	if n, _ := note(evt); n.Title != "Money in from Baraka K." || n.Body != "TSh 10,000 to ****0017." {
+		t.Errorf("money in = %+v", n)
+	}
+	// Only a new phone and a reset PIN are emailed; the rest are inbox only.
+	for typ, email := range map[string]bool{authevents.PhoneTrusted: true, authevents.PINReset: true,
+		authevents.PINChanged: false, authevents.BiometricOn: false} {
+		evt, _ := events.New(typ, uuid.New(), phone)
+		if m, _, _ := compose(evt); (m.Subject != "") != email {
+			t.Errorf("%s: subject %q", typ, m.Subject)
+		}
+	}
+}
