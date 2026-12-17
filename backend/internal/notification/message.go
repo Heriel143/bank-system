@@ -131,6 +131,12 @@ func compose(evt events.Event) (Message, bool, error) {
 			m.Body = "Hello " + w.Account.FirstName + ",\n\n" + amount + " in cash came out of account " +
 				masked(w.Account.Number) + " at " + w.UsedBy + ", with a code from the app. If this wasn't you, call us at once."
 		}
+	case coreevents.StandingOrderRan, coreevents.StandingOrderFailed, coreevents.StandingOrderPaused:
+		var o coreevents.StandingOrder
+		if err := json.Unmarshal(evt.Data, &o); err != nil {
+			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
+		}
+		m.UserID = o.UserID // the inbox only: the payment itself has its own email
 	case coreevents.WithdrawalCodesLocked:
 		var c coreevents.CodesLocked
 		if err := json.Unmarshal(evt.Data, &c); err != nil {

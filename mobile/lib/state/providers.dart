@@ -242,6 +242,14 @@ final agentsProvider = FutureProvider.autoDispose.family<List<CashAgent>, String
   (ref, q) => ref.watch(apiProvider).agents(q),
 );
 
+/// The customer's standing orders, and one with its runs.
+final standingOrdersProvider = FutureProvider.autoDispose<List<StandingOrder>>(
+  (ref) => ref.watch(apiProvider).standingOrders(),
+);
+final standingOrderProvider = FutureProvider.autoDispose.family<StandingOrder, String>(
+  (ref, id) => ref.watch(apiProvider).standingOrder(id),
+);
+
 /// A payment's receipt.
 final paymentProvider = FutureProvider.autoDispose.family<Payment, String>(
   (ref, id) => ref.watch(apiProvider).payment(id),

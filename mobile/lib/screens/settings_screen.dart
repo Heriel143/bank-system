@@ -107,6 +107,13 @@ class SettingsScreen extends ConsumerWidget {
                 trailing: chevron(),
                 onTap: () => context.push('/limits'),
               ),
+              BotTile(
+                key: const Key('profile-orders'),
+                icon: Icons.autorenew,
+                title: l.ordersTitle,
+                trailing: chevron(),
+                onTap: () => context.push('/standing-orders'),
+              ),
             ]),
             group(l.profileYou, [
               BotTile(

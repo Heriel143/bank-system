@@ -1644,3 +1644,167 @@ class CashAgent {
   final bool isAtm;
   final String name, area, region;
 }
+
+enum OrderKind {
+  transfer('transfer'),
+  tips('tips'),
+  biller('biller');
+
+  const OrderKind(this.wire);
+  final String wire;
+
+  static OrderKind parse(String? s) => values.firstWhere((v) => v.wire == s, orElse: () => transfer);
+}
+
+enum OrderStatus {
+  active('active'),
+  paused('paused'),
+  ended('ended'),
+  cancelled('cancelled');
+
+  const OrderStatus(this.wire);
+  final String wire;
+
+  static OrderStatus parse(String? s) => values.firstWhere((v) => v.wire == s, orElse: () => ended);
+
+  bool get live => this == active || this == paused;
+}
+
+DateTime _date(String s) => DateTime.parse(s); // 2026-12-25: midnight, local
+
+String _wireDate(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// A standing order: the same payment, weekly or monthly.
+class StandingOrder {
+  const StandingOrder({
+    required this.id,
+    required this.fromAccountId,
+    this.fromAccountNumber = '',
+    required this.kind,
+    required this.target,
+    this.targetName = '',
+    this.reference = '',
+    required this.payeeName,
+    required this.amount,
+    required this.currency,
+    this.note = '',
+    required this.monthly,
+    required this.day,
+    required this.startDate,
+    this.endDate,
+    required this.nextRun,
+    required this.status,
+    this.failures = 0,
+    this.lastResult = '',
+    this.runs = const [],
+  });
+
+  factory StandingOrder.fromJson(Map<String, dynamic> json) => StandingOrder(
+    id: json['id'] as String,
+    fromAccountId: json['from_account_id'] as String? ?? '',
+    fromAccountNumber: json['from_account_number'] as String? ?? '',
+    kind: OrderKind.parse(json['kind'] as String?),
+    target: json['target'] as String? ?? '',
+    targetName: json['target_name'] as String? ?? '',
+    reference: json['reference'] as String? ?? '',
+    payeeName: json['payee_name'] as String? ?? '',
+    amount: (json['amount'] as num).toInt(),
+    currency: json['currency'] as String? ?? 'TZS',
+    note: json['note'] as String? ?? '',
+    monthly: json['frequency'] == 'monthly',
+    day: (json['day'] as num?)?.toInt() ?? 1,
+    startDate: _date(json['start_date'] as String),
+    endDate: json['end_date'] == null ? null : _date(json['end_date'] as String),
+    nextRun: _date(json['next_run'] as String),
+    status: OrderStatus.parse(json['status'] as String?),
+    failures: (json['failures'] as num?)?.toInt() ?? 0,
+    lastResult: json['last_result'] as String? ?? '',
+    runs: [for (final r in json['runs'] as List<dynamic>? ?? const []) OrderRun.fromJson(r as Map<String, dynamic>)],
+  );
+
+  final String id;
+  final String fromAccountId;
+  final String fromAccountNumber;
+  final OrderKind kind;
+  final String target; // an account number, an institution, a biller
+  final String targetName; // M-Pesa; TANESCO LUKU
+  final String reference; // the phone, account or meter, outside BOT
+  final String payeeName;
+  final int amount;
+  final String currency;
+  final String note;
+  final bool monthly; // or weekly
+  final int day; // weekly: 1 Monday to 7 Sunday; monthly: 1 to 28
+  final DateTime startDate;
+  final DateTime? endDate;
+  final DateTime nextRun;
+  final OrderStatus status;
+  final int failures;
+  final String lastResult;
+  final List<OrderRun> runs;
+}
+
+/// One date a standing order was due.
+class OrderRun {
+  const OrderRun({required this.date, required this.result, this.reason = '', this.transferId, this.paymentId});
+
+  factory OrderRun.fromJson(Map<String, dynamic> json) => OrderRun(
+    date: _date(json['date'] as String),
+    result: json['result'] as String? ?? '',
+    reason: json['reason'] as String? ?? '',
+    transferId: json['transfer_id'] as String?,
+    paymentId: json['payment_id'] as String?,
+  );
+
+  final DateTime date;
+  final String result; // paid, held or failed
+  final String reason;
+  final String? transferId;
+  final String? paymentId;
+}
+
+/// A new standing order, as the app asks for it.
+class NewStandingOrder {
+  const NewStandingOrder({
+    required this.fromAccountId,
+    required this.kind,
+    this.toAccountNumber,
+    this.institution,
+    this.account,
+    this.biller,
+    this.reference,
+    required this.amount,
+    this.note = '',
+    required this.monthly,
+    required this.day,
+    required this.startDate,
+    this.endDate,
+  });
+
+  final String fromAccountId;
+  final OrderKind kind;
+  final String? toAccountNumber, institution, account, biller, reference;
+  final int amount;
+  final String note;
+  final bool monthly;
+  final int day;
+  final DateTime startDate;
+  final DateTime? endDate;
+
+  Map<String, dynamic> toJson() => {
+    'from_account_id': fromAccountId,
+    'kind': kind.wire,
+    'to_account_number': ?toAccountNumber,
+    'institution': ?institution,
+    'account': ?account,
+    'biller': ?biller,
+    'reference': ?reference,
+    'amount': amount,
+    if (note.isNotEmpty) 'note': note,
+    'frequency': monthly ? 'monthly' : 'weekly',
+    'day': day,
+    'start_date': _wireDate(startDate),
+    if (endDate != null) 'end_date': _wireDate(endDate!),
+  };
+}

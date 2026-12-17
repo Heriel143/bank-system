@@ -354,6 +354,44 @@ type Payment struct {
 	FinishedAt    *time.Time
 }
 
+type StandingOrder struct {
+	ID            uuid.UUID
+	Seq           int64
+	CustomerID    uuid.UUID
+	UserID        uuid.UUID
+	ClientKey     string
+	FromAccountID uuid.UUID
+	Kind          string
+	Target        string
+	TargetName    string
+	Reference     string
+	PayeeName     string
+	Amount        int64
+	Currency      string
+	Note          string
+	Frequency     string
+	Day           int16
+	StartDate     time.Time
+	EndDate       pgtype.Date
+	NextRun       time.Time
+	Status        string
+	Failures      int32
+	LastRunAt     *time.Time
+	LastResult    string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type StandingOrderRun struct {
+	OrderID    uuid.UUID
+	RunDate    time.Time
+	Result     string
+	TransferID *uuid.UUID
+	PaymentID  *uuid.UUID
+	Reason     string
+	CreatedAt  time.Time
+}
+
 type TillSession struct {
 	ID              uuid.UUID
 	TellerStaffID   uuid.UUID

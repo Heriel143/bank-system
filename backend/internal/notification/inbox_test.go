@@ -55,6 +55,9 @@ func TestNotesInBothLanguages(t *testing.T) {
 	loan := coreevents.Loan{ID: uuid.New(), Number: "LN0000001", UserID: user, ProductName: "Salary Loan",
 		Currency: "TZS", Amount: 18336000, Instalment: 18336000, DueDate: "2027-01-04", Outstanding: 50000000,
 		Reason: "Income too low"}
+	order := coreevents.StandingOrder{ID: uuid.New(), UserID: user, AccountID: acc.ID, AccountNumber: acc.Number,
+		Kind: "transfer", PayeeName: "Grace M.", Amount: 5000000, Currency: "TZS", RunDate: "2026-12-25",
+		Result: "failed", Reason: "insufficient_funds", NextRun: "2027-01-25", Status: "active"}
 	phone := authevents.Phone{UserID: user, DeviceID: uuid.New(), DeviceName: "Pixel 7", Reason: "wrong_pins"}
 	data := map[string]any{
 		coreevents.TransferSent: transfer, coreevents.TransferReceived: transfer,
@@ -74,6 +77,9 @@ func TestNotesInBothLanguages(t *testing.T) {
 		coreevents.WithdrawalReturned: coreevents.Withdrawal{ID: uuid.New(), Account: acc, Place: "atm", Amount: 5000000,
 			Fee: 100000, Currency: "TZS", Status: "expired"},
 		coreevents.WithdrawalCodesLocked: coreevents.CodesLocked{UserID: user, FirstName: "Baraka", Cancelled: 2},
+		coreevents.StandingOrderRan:      order,
+		coreevents.StandingOrderFailed:   order,
+		coreevents.StandingOrderPaused:   order,
 		coreevents.KYCSubmitted:          coreevents.Customer{UserID: user}, coreevents.KYCApproved: coreevents.Customer{UserID: user},
 		coreevents.KYCMoreInfo: coreevents.Customer{UserID: user, Reason: "A clearer photo"},
 		coreevents.KYCRejected: coreevents.Customer{UserID: user, Reason: "Not readable"},
@@ -155,5 +161,18 @@ func TestWithdrawalNotes(t *testing.T) {
 	if m, _, _ := compose(evt); m.Subject != "100000.00 TZS withdrawn with a cash code" ||
 		m.Note.Body != "TSh 100,000 from ****0025 at BOT ATM, Mlimani City. Not you? Call us." {
 		t.Errorf("used: %+v %+v", m, m.Note)
+	}
+}
+
+func TestOrderNotes(t *testing.T) {
+	o := coreevents.StandingOrder{ID: uuid.New(), PayeeName: "Grace M.", Amount: 5000000, Currency: "TZS",
+		Result: "failed", Reason: "insufficient_funds", NextRun: "2027-01-25", Status: "active"}
+	if n := orderNote(coreevents.StandingOrderFailed, o); n.Body != "TSh 50,000 to Grace M.: not enough money. We'll try again on 2027-01-25." ||
+		n.Link != "standing-order:"+o.ID.String() {
+		t.Errorf("failed: %+v", n)
+	}
+	o.Result, o.Status = "paid", "ended"
+	if n := orderNote(coreevents.StandingOrderRan, o); n.Body != "TSh 50,000 to Grace M. That was the last one." {
+		t.Errorf("last: %+v", n)
 	}
 }

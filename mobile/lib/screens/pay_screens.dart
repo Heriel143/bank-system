@@ -20,6 +20,7 @@ import '../widgets/common.dart';
 import '../widgets/confirm_pin.dart';
 
 part 'cash_screens.dart';
+part 'order_screens.dart';
 
 // The Pay tab, and paying out of the bank: to another bank or a phone
 // wallet over TIPS, a government bill by its GePG control number, and the
@@ -77,7 +78,7 @@ class PayScreen extends StatelessWidget {
         [
           _Tile('withdraw', l.payTileWithdraw, Icons.south, _Tone.ink, route: '/withdraw'),
           _Tile('agents', l.payTileAgents, Icons.place_outlined, _Tone.sage, route: '/agents'),
-          _Tile('standing', l.payTileStanding, Icons.autorenew, _Tone.sage),
+          _Tile('standing', l.payTileStanding, Icons.autorenew, _Tone.sage, route: '/standing-orders'),
           _Tile('limits', l.payTileLimits, Icons.bar_chart, _Tone.sage, route: '/limits'),
         ],
       ),

@@ -762,6 +762,99 @@ class FakeBankApi implements BankApi {
   @override
   Future<Payment> payment(String id) async => paymentList.firstWhere((p) => p.id == id);
 
+  // Standing orders.
+
+  final orderList = <StandingOrder>[];
+  final newOrders = <({NewStandingOrder order, String key})>[];
+
+  /// Thrown by the next order set up, then cleared.
+  ApiException? nextOrderError;
+
+  @override
+  Future<StandingOrder> createStandingOrder(
+    NewStandingOrder order, {
+    required String idempotencyKey,
+    required String confirmToken,
+  }) async {
+    _useConfirm(confirmToken, idempotencyKey);
+    newOrders.add((order: order, key: idempotencyKey));
+    final e = nextOrderError;
+    if (e != null) {
+      nextOrderError = null;
+      throw e;
+    }
+    final from = accountsList.firstWhere((a) => a.id == order.fromAccountId);
+    final o = StandingOrder(
+      id: 'so${orderList.length + 1}',
+      fromAccountId: from.id,
+      fromAccountNumber: from.accountNumber,
+      kind: order.kind,
+      target: order.toAccountNumber ?? order.institution ?? order.biller ?? '',
+      targetName: order.institution == null ? '' : institutionList.firstWhere((i) => i.code == order.institution).name,
+      reference: order.account ?? order.reference ?? '',
+      payeeName: switch (order.kind) {
+        OrderKind.transfer => recipients[order.toAccountNumber]?.name ?? 'Grace M.',
+        OrderKind.tips => tipsPayees['${order.institution}:${order.account}'] ?? 'Neema Lyimo',
+        OrderKind.biller => 'Amina Juma',
+      },
+      amount: order.amount,
+      currency: from.currency,
+      note: order.note,
+      monthly: order.monthly,
+      day: order.day,
+      startDate: order.startDate,
+      endDate: order.endDate,
+      nextRun: order.startDate,
+      status: OrderStatus.active,
+    );
+    orderList.insert(0, o);
+    return o;
+  }
+
+  @override
+  Future<List<StandingOrder>> standingOrders() async => List.of(orderList);
+
+  @override
+  Future<StandingOrder> standingOrder(String id) async => orderList.firstWhere((o) => o.id == id);
+
+  StandingOrder _withStatus(String id, OrderStatus status) {
+    final i = orderList.indexWhere((o) => o.id == id);
+    final o = orderList[i];
+    return orderList[i] = StandingOrder(
+      id: o.id,
+      fromAccountId: o.fromAccountId,
+      fromAccountNumber: o.fromAccountNumber,
+      kind: o.kind,
+      target: o.target,
+      targetName: o.targetName,
+      reference: o.reference,
+      payeeName: o.payeeName,
+      amount: o.amount,
+      currency: o.currency,
+      note: o.note,
+      monthly: o.monthly,
+      day: o.day,
+      startDate: o.startDate,
+      endDate: o.endDate,
+      nextRun: o.nextRun,
+      status: status,
+      failures: status == OrderStatus.active ? 0 : o.failures,
+      runs: o.runs,
+    );
+  }
+
+  @override
+  Future<StandingOrder> setStandingOrderStatus(String id, OrderStatus status) async {
+    calls.add('orderStatus:$id:${status.wire}');
+    return _withStatus(id, status);
+  }
+
+  @override
+  Future<StandingOrder> cancelStandingOrder(String id) async {
+    calls.add('cancelOrder:$id');
+    return _withStatus(id, OrderStatus.cancelled);
+  }
+
   // Cash codes.
 
   final withdrawalList = <Withdrawal>[];

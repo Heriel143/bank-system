@@ -25,6 +25,7 @@ const (
 	JobDormancy       = "dormancy"
 	JobLoanCollection = "loan-collections"
 	JobExpireCodes    = "expire-cash-codes"
+	JobStandingOrders = "standing-orders"
 )
 
 // ScheduledJobs are the core's jobs, for a jobs.Runner.
@@ -38,6 +39,8 @@ func (s *Service) ScheduledJobs() []jobs.Job {
 			Run: func(ctx context.Context) (any, error) { return s.runJob(ctx, JobDormancy, s.Now()) }},
 		{Name: JobLoanCollection, Every: 24 * time.Hour, At: 3 * time.Hour, // 06:00
 			Run: func(ctx context.Context) (any, error) { return s.runJob(ctx, JobLoanCollection, s.Now()) }},
+		{Name: JobStandingOrders, Every: 24 * time.Hour, At: 3*time.Hour + 30*time.Minute, // 06:30
+			Run: func(ctx context.Context) (any, error) { return s.runJob(ctx, JobStandingOrders, s.Now()) }},
 	}
 }
 
@@ -55,6 +58,8 @@ func (s *Service) runJob(ctx context.Context, name string, at time.Time) (any, e
 		return s.CollectLoans(ctx, at)
 	case JobExpireCodes:
 		return s.ExpireCodes(ctx, at)
+	case JobStandingOrders:
+		return s.RunStandingOrders(ctx, at)
 	}
 	return nil, fmt.Errorf("%w: no job %q", apperr.ErrNotFound, name)
 }
@@ -74,7 +79,8 @@ func (s *Service) RunJob(ctx context.Context, admin authn.User, name string, asO
 		}
 		at = *asOf
 	}
-	if _, ok := map[string]bool{JobAccrueInterest: true, JobMonthEnd: true, JobDormancy: true, JobLoanCollection: true}[name]; !ok {
+	if _, ok := map[string]bool{JobAccrueInterest: true, JobMonthEnd: true, JobDormancy: true, JobLoanCollection: true,
+		JobStandingOrders: true}[name]; !ok {
 		return nil, fmt.Errorf("%w: no job %q", apperr.ErrNotFound, name)
 	}
 	// In the jobs' history too, beside the scheduled runs, marked as by hand.

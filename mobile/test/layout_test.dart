@@ -26,6 +26,29 @@ void main() {
 
   FakeBankApi richBank() => aminaBank()
     ..loanList.add(aminaLoan())
+    ..orderList.add(
+      StandingOrder(
+        id: 'so1',
+        fromAccountId: 'acc1',
+        fromAccountNumber: '0010000000017',
+        kind: OrderKind.biller,
+        target: 'DAWASA',
+        targetName: 'DAWASA (Dar es Salaam Water)',
+        reference: '12345678',
+        payeeName: 'Amina Juma',
+        amount: 3500000,
+        currency: 'TZS',
+        note: 'Water, the flat in Sinza',
+        monthly: true,
+        day: 28,
+        startDate: DateTime(2026, 12, 28),
+        endDate: DateTime(2027, 12, 28),
+        nextRun: DateTime(2027, 1, 28),
+        status: OrderStatus.paused,
+        failures: 3,
+        runs: [OrderRun(date: DateTime(2026, 12, 28), result: 'failed', reason: 'insufficient_funds')],
+      ),
+    )
     ..beneficiaryList.add(
       const Beneficiary(id: 'ben1', nickname: 'Grace', accountNumber: grace, name: 'Grace M.', currency: 'TZS'),
     )
@@ -129,6 +152,15 @@ void main() {
           await visit(tester, tile, where);
           await back(tester);
         }
+        await visit(tester, 'pay-tile-standing', 'Standing orders');
+        await visit(tester, 'order-so1', 'A standing order');
+        await back(tester);
+        await visit(tester, 'order-new', 'New standing order');
+        await tester.drag(find.byType(Scrollable).last, const Offset(0, -2000));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'New standing order, scrolled');
+        await back(tester);
+        await back(tester);
         await visit(tester, 'pay-tile-withdraw', 'Withdraw');
         await visit(tester, 'withdraw-get', 'Withdraw: confirm');
         await visit(tester, 'confirm-button', 'Withdraw: the PIN');

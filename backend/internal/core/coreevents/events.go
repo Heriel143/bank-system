@@ -48,6 +48,10 @@ const (
 	WithdrawalUsed        = "core.withdrawal.used.v1"         // a cash code paid out at an agent or ATM
 	WithdrawalReturned    = "core.withdrawal.returned.v1"     // a code cancelled or expired: the money is back
 	WithdrawalCodesLocked = "core.withdrawal.codes_locked.v1" // too many wrong codes: the phone's codes were given back
+
+	StandingOrderRan    = "core.standing_order.ran.v1"    // a standing order paid
+	StandingOrderFailed = "core.standing_order.failed.v1" // a standing order couldn't pay this time
+	StandingOrderPaused = "core.standing_order.paused.v1" // failed three times in a row: paused
 )
 
 // Subject is the subject events of type t are published on, like
@@ -187,4 +191,22 @@ type CodesLocked struct {
 	UserID     uuid.UUID `json:"user_id"`
 	FirstName  string    `json:"first_name"`
 	Cancelled  int       `json:"cancelled"`
+}
+
+// StandingOrder is the data of a standing_order event: one date it was due.
+type StandingOrder struct {
+	ID            uuid.UUID `json:"id"`
+	UserID        uuid.UUID `json:"user_id"`
+	AccountID     uuid.UUID `json:"account_id"`
+	AccountNumber string    `json:"account_number"`
+	Kind          string    `json:"kind"` // transfer, tips or biller
+	PayeeName     string    `json:"payee_name"`
+	TargetName    string    `json:"target_name,omitempty"`
+	Amount        int64     `json:"amount"`
+	Currency      string    `json:"currency"`
+	RunDate       string    `json:"run_date"`
+	Result        string    `json:"result"`           // paid, held or failed
+	Reason        string    `json:"reason,omitempty"` // why it failed: insufficient_funds, own_limit
+	NextRun       string    `json:"next_run"`
+	Status        string    `json:"status"` // active, paused or ended, after this run
 }

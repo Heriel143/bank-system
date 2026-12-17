@@ -178,6 +178,21 @@ abstract class BankApi {
   /// Agents and ATMs whose name or place has [query] in it.
   Future<List<CashAgent>> agents([String query = '']);
 
+  /// Sets up a standing order: the PIN once, for every payment it makes.
+  Future<StandingOrder> createStandingOrder(
+    NewStandingOrder order, {
+    required String idempotencyKey,
+    required String confirmToken,
+  });
+  Future<List<StandingOrder>> standingOrders();
+
+  /// One order, with its last runs.
+  Future<StandingOrder> standingOrder(String id);
+
+  /// Pauses ([OrderStatus.paused]) or resumes ([OrderStatus.active]).
+  Future<StandingOrder> setStandingOrderStatus(String id, OrderStatus status);
+  Future<StandingOrder> cancelStandingOrder(String id);
+
   Future<List<DailyLimit>> limits(String accountId);
   Future<List<DailyLimit>> setLimit(String accountId, LimitChannel channel, int limit, {String? confirmToken});
 
@@ -618,6 +633,42 @@ class HttpBankApi implements BankApi {
   Future<List<CashAgent>> agents([String query = '']) => _call(
     () => dio.get<dynamic>('/v1/agents', queryParameters: {'q': query}),
     (d) => _list(d, 'agents', CashAgent.fromJson),
+  );
+
+  @override
+  Future<StandingOrder> createStandingOrder(
+    NewStandingOrder order, {
+    required String idempotencyKey,
+    required String confirmToken,
+  }) => _call(
+    () => dio.post<dynamic>(
+      '/v1/standing-orders',
+      data: order.toJson(),
+      options: Options(headers: {'Idempotency-Key': idempotencyKey, confirmHeader: confirmToken}),
+    ),
+    (d) => StandingOrder.fromJson(_map(d)),
+  );
+
+  @override
+  Future<List<StandingOrder>> standingOrders() =>
+      _call(() => dio.get<dynamic>('/v1/standing-orders'), (d) => _list(d, 'standing_orders', StandingOrder.fromJson));
+
+  @override
+  Future<StandingOrder> standingOrder(String id) => _call(
+    () => dio.get<dynamic>('/v1/standing-orders/${Uri.encodeComponent(id)}'),
+    (d) => StandingOrder.fromJson(_map(d)),
+  );
+
+  @override
+  Future<StandingOrder> setStandingOrderStatus(String id, OrderStatus status) => _call(
+    () => dio.patch<dynamic>('/v1/standing-orders/${Uri.encodeComponent(id)}', data: {'status': status.wire}),
+    (d) => StandingOrder.fromJson(_map(d)),
+  );
+
+  @override
+  Future<StandingOrder> cancelStandingOrder(String id) => _call(
+    () => dio.delete<dynamic>('/v1/standing-orders/${Uri.encodeComponent(id)}'),
+    (d) => StandingOrder.fromJson(_map(d)),
   );
 
   @override

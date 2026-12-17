@@ -57,7 +57,7 @@ void main() {
   }
 
   testWidgets('the Pay hub: three groups; tiles still to come say so', (tester) async {
-    await openPay(tester, aminaBank(), 'pay-tile-standing');
+    await openPay(tester, aminaBank(), 'pay-tile-request');
     expect(find.text('Coming soon to BOT.'), findsOneWidget);
     expect(find.text('Government (GePG)'), findsOneWidget);
     expect(find.text('Phone wallet'), findsOneWidget);

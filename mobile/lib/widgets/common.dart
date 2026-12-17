@@ -88,6 +88,9 @@ String serverFieldText(AppLocalizations l, String field, String? code, String me
   'above_max' => l.issueAboveMax,
   'amount_step' => l.issueCashStep,
   'cash_range' => l.issueCashRange,
+  'in_past' => l.issueStartInPast,
+  'before_start' => l.issueEndBeforeStart,
+  'never_due' => l.issueNeverDue,
   _ => message,
 };
 
@@ -126,6 +129,10 @@ String errorText(AppLocalizations l, Object error) {
         return l.errDailyCash;
       case 'too_many_cash_codes':
         return l.errTooManyCashCodes;
+      case 'too_many_orders':
+        return l.errTooManyOrders;
+      case 'order_status':
+        return l.errOrderStatus;
       case 'code_not_open':
         return l.errCodeNotOpen;
       case 'not_offered':

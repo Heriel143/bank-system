@@ -126,6 +126,12 @@ func note(evt events.Event) (*Note, error) {
 			return nil, err
 		}
 		return withdrawalNote(evt.Type, w), nil
+	case coreevents.StandingOrderRan, coreevents.StandingOrderFailed, coreevents.StandingOrderPaused:
+		var o coreevents.StandingOrder
+		if err := decode(&o); err != nil {
+			return nil, err
+		}
+		return orderNote(evt.Type, o), nil
 	case coreevents.WithdrawalCodesLocked:
 		var c coreevents.CodesLocked
 		if err := decode(&c); err != nil {
@@ -138,6 +144,61 @@ func note(evt events.Event) (*Note, error) {
 		}, nil
 	}
 	return nil, nil
+}
+
+// orderNote is a standing order's payment, or why it didn't go. Tapping it
+// opens the order.
+func orderNote(typ string, o coreevents.StandingOrder) *Note {
+	amount := tsh(o.Amount, o.Currency)
+	n := &Note{Kind: KindMoney, Link: "standing-order:" + o.ID.String()}
+	why, whySw := orderReason(o.Reason)
+	switch typ {
+	case coreevents.StandingOrderRan:
+		n.Title, n.TitleSw = "Standing order paid", "Agizo la kudumu limelipwa"
+		n.Body = stop(amount+" to "+o.PayeeName) + " Next on " + o.NextRun + "."
+		n.BodySw = stop(amount+" kwa "+o.PayeeName) + " Tena tarehe " + o.NextRun + "."
+		if o.Result == "held" {
+			n.Body = amount + " to " + o.PayeeName + " is with the bank for a check."
+			n.BodySw = amount + " kwa " + o.PayeeName + " zinakaguliwa na benki."
+		}
+		if o.Status == "ended" {
+			n.Body = stop(amount+" to "+o.PayeeName) + " That was the last one."
+			n.BodySw = stop(amount+" kwa "+o.PayeeName) + " Hilo lilikuwa la mwisho."
+		}
+	case coreevents.StandingOrderFailed:
+		n.Title, n.TitleSw = "Standing order didn't go", "Agizo la kudumu halikwenda"
+		n.Body = amount + " to " + o.PayeeName + ": " + why + ". We'll try again on " + o.NextRun + "."
+		n.BodySw = amount + " kwa " + o.PayeeName + ": " + whySw + ". Tutajaribu tena tarehe " + o.NextRun + "."
+	default:
+		n.Kind = KindSecurity
+		n.Title, n.TitleSw = "Standing order paused", "Agizo la kudumu limesimamishwa"
+		n.Body = amount + " to " + o.PayeeName + " failed 3 times: " + why + ". Resume it when it can go."
+		n.BodySw = amount + " kwa " + o.PayeeName + " limeshindwa mara 3: " + whySw + ". Lirudishe likiweza kwenda."
+	}
+	return n
+}
+
+// stop ends a sentence, once: Grace M. already has its full stop.
+func stop(s string) string {
+	if strings.HasSuffix(s, ".") {
+		return s
+	}
+	return s + "."
+}
+
+// orderReason is why a standing order didn't go, in a few words.
+func orderReason(code string) (string, string) {
+	switch code {
+	case "insufficient_funds", "min_balance":
+		return "not enough money", "pesa haitoshi"
+	case "own_limit", "transfer_limit":
+		return "over the daily limit", "imezidi kikomo cha siku"
+	case "payee_gone", "recipient_not_found", "payee_not_found", "recipient_unavailable":
+		return "the payee can't be paid", "mpokeaji hawezi kulipwa"
+	case "account_not_active", "account_dormant":
+		return "the account can't pay", "akaunti haiwezi kulipa"
+	}
+	return "the bank couldn't pay it", "benki haikuweza kulipa"
 }
 
 // withdrawalNote is a cash code: paid out at an agent or ATM, or its money
