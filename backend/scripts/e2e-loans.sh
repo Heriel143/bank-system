@@ -80,7 +80,8 @@ collect "$(date -d "$DUE1 +100 days" +%F)"
 call GET /v1/loans/$LOAN "$TOKEN" >/dev/null
 check "a hundred days late: substandard" "100 substandard" "$(body '"\(.days_in_arrears) \(.classification)"')"
 check "penalties charged after the grace days" true "$(body '[.schedule[].penalty] | add > 0')"
-check "a repayment needs a key" 422 "$(call POST /v1/loans/$LOAN/repayments "$TOKEN" '{"amount":100}')"
+check "a repayment needs a confirm token" 422 "$(call POST /v1/loans/$LOAN/repayments "$TOKEN" '{"amount":100}')"
+check "  which it says" confirm_required "$(body .error.code)"
 call GET /v1/staff/loans/portfolio "$ADMIN" >/dev/null
 check "PAR30 counts it" true "$(body '.par30 > 0 and .par30_bps > 0')"
 call POST /v1/staff/jobs/month-end/run "$ADMIN" "{\"as_of\":\"$(TZ=Africa/Dar_es_Salaam date -d "$(TZ=Africa/Dar_es_Salaam date +%Y-%m-01) +1 month" +%Y-%m-01T01:00:00+03:00)\"}" >/dev/null

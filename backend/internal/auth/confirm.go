@@ -75,6 +75,27 @@ func (s *Service) confirm(
 	return token, nil
 }
 
+// ConfirmPassword is ConfirmPIN for scripts: their password, on no phone. It
+// works only where customers may sign in with a password, in development.
+func (s *Service) ConfirmPassword(ctx context.Context, userID uuid.UUID, password string) (string, error) {
+	u, err := s.q.GetUser(ctx, userID)
+	if err != nil {
+		return "", fmt.Errorf("get user: %w", err)
+	}
+	if !s.passwordLogin || !u.PasswordHash.Valid {
+		VerifyPassword(ctx, password, s.dummyHash)
+		return "", ErrInvalidCredentials
+	}
+	ok, err := VerifyPassword(ctx, password, u.PasswordHash.String)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", ErrInvalidCredentials
+	}
+	return s.signer.IssueConfirm(userID, uuid.Nil, authn.MethodPassword, s.now())
+}
+
 // EnableBiometric turns fingerprint sign-in on for one of a customer's phones,
 // after their PIN, and returns the secret the app keeps behind the fingerprint.
 func (s *Service) EnableBiometric(ctx context.Context, userID, deviceID uuid.UUID, pin string) (string, error) {

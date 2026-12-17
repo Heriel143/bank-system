@@ -166,7 +166,7 @@ func main() {
 	handler := core.NewHandler(svc,
 		authn.NewVerifier(pub, authn.Audience),
 		authn.NewVerifier(pub, authn.StaffAudience),
-	)
+	).RequireConfirm(authn.NewVerifier(pub, authn.ConfirmAudience), core.RedisConfirmations{Client: rdb})
 	handler.Register(api)
 	api.HandleFunc("/", httpx.NotFound)
 	mux.Handle("/v1/", httpx.Routes(api))

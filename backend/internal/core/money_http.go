@@ -17,7 +17,7 @@ import (
 // fees, statements, dormant accounts and the scheduled jobs.
 func (h *Handler) registerMoney(mux *http.ServeMux) {
 	mine := func(f httpx.HandlerFunc) http.Handler { return h.customer.Require(f) }
-	mux.Handle("POST /v1/accounts/{id}/transfers", mine(h.sendTransfer))
+	mux.Handle("POST /v1/accounts/{id}/transfers", h.customer.Require(h.confirmed(httpx.HandlerFunc(h.sendTransfer))))
 	mux.Handle("GET /v1/transfers", mine(h.myTransfers))
 	mux.Handle("GET /v1/accounts/lookup", mine(h.lookupRecipient))
 	mux.Handle("GET /v1/beneficiaries", mine(h.beneficiaries))

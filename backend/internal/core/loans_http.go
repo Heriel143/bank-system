@@ -22,7 +22,7 @@ func (h *Handler) registerLoans(mux *http.ServeMux) {
 	mux.Handle("GET /v1/loans", mine(h.myLoans))
 	mux.Handle("GET /v1/loans/{id}", mine(h.myLoan))
 	mux.Handle("GET /v1/loans/{id}/payoff", mine(h.myPayoff))
-	mux.Handle("POST /v1/loans/{id}/repayments", mine(h.repayMyLoan))
+	mux.Handle("POST /v1/loans/{id}/repayments", h.customer.Require(h.confirmed(httpx.HandlerFunc(h.repayMyLoan))))
 
 	staff := func(f httpx.HandlerFunc, roles ...string) http.Handler {
 		if len(roles) == 0 {

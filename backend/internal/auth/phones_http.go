@@ -68,6 +68,7 @@ type (
 		DeviceID        uuid.UUID `json:"device_id"`
 		PIN             string    `json:"pin"`              // or
 		BiometricSecret string    `json:"biometric_secret"` // after the fingerprint
+		Password        string    `json:"password"`         // scripts, in development
 	}
 	confirmResponse struct {
 		ConfirmToken string `json:"confirm_token"`
@@ -110,9 +111,12 @@ func (h *Handler) confirm(w http.ResponseWriter, r *http.Request) error {
 	userID, _ := authn.UserID(r.Context())
 	var token string
 	var err error
-	if req.BiometricSecret != "" {
+	switch {
+	case req.BiometricSecret != "":
 		token, err = h.svc.ConfirmBiometric(r.Context(), userID, req.DeviceID, req.BiometricSecret)
-	} else {
+	case req.Password != "":
+		token, err = h.svc.ConfirmPassword(r.Context(), userID, req.Password)
+	default:
 		token, err = h.svc.ConfirmPIN(r.Context(), userID, req.DeviceID, req.PIN)
 	}
 	if err != nil {

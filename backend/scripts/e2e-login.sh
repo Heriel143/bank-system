@@ -69,13 +69,50 @@ check "a wrong PIN: 3 tries left on this code" "422 wrong_pin 3" "$(s=$(call POS
 check "the right PIN: the phone is trusted" 200 "$(call POST /v1/auth/phone/complete "" "{\"phone_token\":\"$PHONE_TOKEN\",\"pin\":\"$PIN\",\"device_name\":\"Test phone\"}")"
 DEVICE=$(body .device_id); SECRET=$(body .device_secret); ACCESS=$(body .access_token)
 check "and that session works" 200 "$(call GET /v1/customers/me "$ACCESS")"
-check "the customer was told by email" 1 "$(curl -s "$MAILPIT/api/v1/search?query=to:$EMAIL%20subject:%22new%20phone%22" | jq -r .messages_count)"
+# Through the notification service now, from auth's event: give it a moment.
+told=0; for _ in $(seq 1 20); do
+  told=$(curl -s "$MAILPIT/api/v1/search?query=to:$EMAIL%20subject:%22new%20phone%22" | jq -r .messages_count)
+  [[ $told != 0 ]] && break; sleep 0.5
+done
+check "the customer was told by email" 1 "$told"
+inbox=""; for _ in $(seq 1 20); do
+  call GET "/v1/notifications?kind=security" "$ACCESS" >/dev/null; inbox=$(body '[.notifications[].title] | index("New sign-in")')
+  [[ $inbox != null ]] && break; sleep 0.5
+done
+check "and in the app's inbox" 0 "$inbox"
+check "in Swahili too" "Kuingia kupya" "$(body '.notifications[] | select(.title=="New sign-in") | .title_sw')"
+check "unread, under the bell" true "$(call GET /v1/notifications/unread-count "$ACCESS" >/dev/null; [[ $(body .unread) -ge 1 ]] && echo true)"
+check "read them all" 200 "$(call POST /v1/notifications/read "$ACCESS" '{"all":true}')"
+check "nothing unread" 0 "$(call GET /v1/notifications/unread-count "$ACCESS" >/dev/null; body .unread)"
 check "the code can't be used twice" "422 code_used" "$(s=$(call POST /v1/auth/phone/complete "" "{\"phone_token\":\"$PHONE_TOKEN\",\"pin\":\"$PIN\"}"); echo "$s $(body .error.code)")"
 check "the code is in no service's log" 0 "$(docker compose logs --no-color auth gateway core 2>/dev/null | grep -cw -- "$CODE")"
 
 # --- After that: the PIN alone.
 pin() { call POST /v1/auth/pin-login "" "{\"device_id\":\"$DEVICE\",\"device_secret\":\"$SECRET\",\"pin\":\"$1\"}"; }
 check "sign in with the PIN" 200 "$(pin $PIN)"
+ACCESS=$(body .access_token)
+
+# --- Money moves only after the PIN, or the fingerprint, once more.
+ACCOUNT_ID=$(call GET /v1/accounts "$ACCESS" >/dev/null; body '.accounts[0].id')
+send() { # CONFIRM_TOKEN KEY
+  curl -s -o $B -w '%{http_code}' -X POST "$API/v1/accounts/$ACCOUNT_ID/transfers" -H "Authorization: Bearer $ACCESS" \
+    -H 'Content-Type: application/json' -H "Idempotency-Key: $2" ${1:+-H "X-Confirm-Token: $1"} \
+    -d '{"to_account_number":"0010000000017","amount":100}'
+}
+check "a payment without a confirm token" "422 confirm_required" "$(s=$(send "" "e2e-$n-1"); echo "$s $(body .error.code)")"
+check "a wrong PIN to confirm: 4 left" "422 wrong_pin 4" "$(s=$(call POST /v1/auth/confirm "$ACCESS" "{\"device_id\":\"$DEVICE\",\"pin\":\"9999\"}"); echo "$s $(body .error.code) $(body .error.details.tries_left)")"
+check "the PIN confirms" 200 "$(call POST /v1/auth/confirm "$ACCESS" "{\"device_id\":\"$DEVICE\",\"pin\":\"$PIN\"}")"
+CONFIRM=$(body .confirm_token)
+check "then the payment gets past the check (to the balance: it's empty)" true "$(s=$(send "$CONFIRM" "e2e-$n-2"); [[ $(body .error.code) != confirm_required ]] && echo true)"
+check "a confirm token works once" "422 confirm_required" "$(s=$(send "$CONFIRM" "e2e-$n-3"); echo "$s $(body .error.code)")"
+check "fingerprint sign-in on, with the PIN" 200 "$(call POST /v1/auth/devices/$DEVICE/biometric "$ACCESS" "{\"pin\":\"$PIN\"}")"
+BIO=$(body .biometric_secret)
+check "sign in with the fingerprint" 200 "$(call POST /v1/auth/biometric-login "" "{\"device_id\":\"$DEVICE\",\"device_secret\":\"$SECRET\",\"biometric_secret\":\"$BIO\"}")"
+check "confirm with the fingerprint" 200 "$(call POST /v1/auth/confirm "$ACCESS" "{\"device_id\":\"$DEVICE\",\"biometric_secret\":\"$BIO\"}")"
+check "the phone list says so" true "$(call GET /v1/auth/devices "$ACCESS" >/dev/null; body '.devices[0].biometric')"
+check "fingerprint off" 204 "$(call DELETE /v1/auth/devices/$DEVICE/biometric "$ACCESS")"
+check "then it doesn't sign in" "422 biometric_off" "$(s=$(call POST /v1/auth/biometric-login "" "{\"device_id\":\"$DEVICE\",\"device_secret\":\"$SECRET\",\"biometric_secret\":\"$BIO\"}"); echo "$s $(body .error.code)")"
+check "the right PIN starts the count again" 200 "$(pin $PIN)"
 for left in 4 3 2 1; do
   check "a wrong PIN: $left left" "422 wrong_pin $left" "$(s=$(pin 9999); echo "$s $(body .error.code) $(body .error.details.tries_left)")"
 done

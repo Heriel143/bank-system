@@ -180,9 +180,15 @@ customer br2 grace@example.com  Grace  Mrema   +255754000103 1990051700000000010
 
 # A few transfers between them. Fixed keys: a second run sends nothing more.
 transfer() { # FROM_EMAIL TO_EMAIL SHILLINGS KEY NOTE
-  local status
+  local status confirm
+  # Payments need a confirm token: the app's comes from the PIN; a script's,
+  # in development, from the password it signed in with.
+  [[ $(call POST /v1/auth/confirm "${CUSTOMER_TOKEN[$1]}" '{"password":"correct horse battery staple"}') == 200 ]] \
+    || fail "confirm for $1"
+  confirm=$(field .confirm_token)
   status=$(curl -s -o "$BODY" -w '%{http_code}' -X POST "$API/v1/accounts/${ACCOUNT_ID[$1]}/transfers" \
     -H "Authorization: Bearer ${CUSTOMER_TOKEN[$1]}" -H 'Content-Type: application/json' -H "Idempotency-Key: $4" \
+    -H "X-Confirm-Token: $confirm" \
     -d "{\"to_account_number\":\"${ACCOUNT_NUMBER[$2]}\",\"amount\":$(($3 * 100)),\"note\":\"$5\"}")
   [[ $status =~ ^20[12]$ ]] || fail "transfer $1 to $2"
   echo "  transfer: $1 to $2, TSh $3: $(field .status)"

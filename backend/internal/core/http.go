@@ -21,6 +21,10 @@ type Handler struct {
 	svc      *Service
 	customer *authn.Verifier // customers' access tokens
 	staff    *authn.Verifier // staff access tokens
+
+	// Confirm tokens on payments: see RequireConfirm. nil checks none.
+	confirm       *authn.Verifier
+	confirmations Confirmations
 }
 
 // NewHandler returns a Handler that serves svc, checking customers' tokens

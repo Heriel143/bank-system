@@ -44,6 +44,7 @@ const (
 const (
 	MethodPIN       = "pin"
 	MethodBiometric = "biometric"
+	MethodPassword  = "password" // scripts, in development only, as with signing in
 )
 
 // Staff roles: what a bank employee may do. The auth service's staff table
