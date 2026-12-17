@@ -33,6 +33,17 @@ const (
 	Issuer        = "payments-auth"
 	Audience      = "payments-api" // customers
 	StaffAudience = "bank-staff"   // bank employees
+
+	// ConfirmAudience is for confirm tokens: a customer typed their PIN, or
+	// used their fingerprint, to move money just now. Core wants one on every
+	// payment, beside the access token. They last two minutes.
+	ConfirmAudience = "payments-confirm"
+)
+
+// How a customer confirmed: the amr claim of a confirm token.
+const (
+	MethodPIN       = "pin"
+	MethodBiometric = "biometric"
 )
 
 // Staff roles: what a bank employee may do. The auth service's staff table
@@ -94,6 +105,48 @@ type Claims struct {
 	jwt.RegisteredClaims
 	Roles    []string `json:"roles,omitempty"`
 	BranchID string   `json:"branch_id,omitempty"`
+	// Confirm tokens only: the phone, and how the customer confirmed.
+	DeviceID string   `json:"device_id,omitempty"`
+	AMR      []string `json:"amr,omitempty"`
+}
+
+// A Confirmation is what a confirm token says: who confirmed, on which phone,
+// how, and the token's own ID and expiry, so that it's used only once.
+type Confirmation struct {
+	UserID    uuid.UUID
+	DeviceID  string
+	Method    string
+	ID        string
+	ExpiresAt time.Time
+}
+
+// VerifyConfirm checks a confirm token. v must be for ConfirmAudience.
+func (v *Verifier) VerifyConfirm(token string) (Confirmation, error) {
+	claims, err := v.parse(token)
+	if err != nil {
+		return Confirmation{}, err
+	}
+	id, err := uuid.Parse(claims.Subject)
+	if err != nil || claims.ID == "" || len(claims.AMR) != 1 || claims.ExpiresAt == nil {
+		return Confirmation{}, fmt.Errorf("%w: not a confirm token", ErrInvalidToken)
+	}
+	return Confirmation{UserID: id, DeviceID: claims.DeviceID, Method: claims.AMR[0],
+		ID: claims.ID, ExpiresAt: claims.ExpiresAt.Time}, nil
+}
+
+// parse checks token's signature and registered claims, and returns them.
+func (v *Verifier) parse(token string) (Claims, error) {
+	var claims Claims
+	_, err := v.parser.ParseWithClaims(token, &claims, func(t *jwt.Token) (any, error) {
+		if kid, _ := t.Header["kid"].(string); kid != v.keyID {
+			return nil, fmt.Errorf("unknown key ID %q", kid)
+		}
+		return v.key, nil
+	})
+	if err != nil {
+		return Claims{}, fmt.Errorf("%w: %w", ErrInvalidToken, err)
+	}
+	return claims, nil
 }
 
 // A User is who an access token was issued to: a customer, or a member of
@@ -107,15 +160,9 @@ type User struct {
 // Verify checks token's signature and claims, and returns the user it was
 // issued to. Any problem is an ErrInvalidToken, with the details.
 func (v *Verifier) Verify(token string) (User, error) {
-	var claims Claims
-	_, err := v.parser.ParseWithClaims(token, &claims, func(t *jwt.Token) (any, error) {
-		if kid, _ := t.Header["kid"].(string); kid != v.keyID {
-			return nil, fmt.Errorf("unknown key ID %q", kid)
-		}
-		return v.key, nil
-	})
+	claims, err := v.parse(token)
 	if err != nil {
-		return User{}, fmt.Errorf("%w: %w", ErrInvalidToken, err)
+		return User{}, err
 	}
 	id, err := uuid.Parse(claims.Subject)
 	if err != nil {

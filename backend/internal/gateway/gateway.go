@@ -86,6 +86,7 @@ func New(cfg Config) http.Handler {
 	mux.Handle("POST /v1/auth/phone/verify", public(authTimeout, auth))
 	mux.Handle("POST /v1/auth/phone/complete", public(authTimeout, auth))
 	mux.Handle("POST /v1/auth/pin-login", public(authTimeout, auth))
+	mux.Handle("POST /v1/auth/biometric-login", public(authTimeout, auth))
 	mux.Handle("/v1/auth/", private(authTimeout, auth))
 
 	wallet := &walletAPI{client: cfg.Wallet}

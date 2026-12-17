@@ -157,10 +157,12 @@ services:
       AUTH_TLS_DIR: /run/secrets/auth_tls
       AUTH_CORE_URL: https://core:9096 # who an account belongs to, over mTLS
       AUTH_SMTP_ADDR: mailpit:1025 # simulated SMS, and mail
+      AUTH_NATS_URL: nats://nats:4222 # events about phones and PINs
     secrets: [auth_private_key, auth_tls]
     ports: ["8082:8082"]
     depends_on:
       auth-migrate: {condition: service_completed_successfully}
+      nats: {condition: service_healthy}
 
   auth-migrate:
     <<: *migrate

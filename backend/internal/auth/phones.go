@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"log/slog"
 	"math/big"
 	"net/mail"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Heriel143/bank-system/backend/internal/auth/authdb"
+	"github.com/Heriel143/bank-system/backend/internal/auth/authevents"
 	"github.com/Heriel143/bank-system/backend/internal/platform/apperr"
 	"github.com/Heriel143/bank-system/backend/internal/platform/audit"
 	"github.com/google/uuid"
@@ -77,11 +77,11 @@ type Identifier interface {
 	Identify(ctx context.Context, name, accountNumber, phone string) (Identity, error)
 }
 
-// A Messenger reaches customers. In this bank both are simulated: texts and
-// email land in Mailpit, never on a real phone.
+// A Messenger texts customers. In this bank it's simulated: texts land in
+// Mailpit, never on a real phone. Email about their phones goes through the
+// notification service, from our events.
 type Messenger interface {
 	SMS(ctx context.Context, phone, text string) error
-	Email(ctx context.Context, to, subject, text string) error
 }
 
 // Challenge is a code we've sent: its ID, and where it went, masked.
@@ -106,6 +106,7 @@ type Device struct {
 	Name       string
 	CreatedAt  time.Time
 	LastUsedAt time.Time
+	Biometric  bool // fingerprint sign-in is on
 }
 
 // UsePhones lets s trust phones: id finds customers, m sends their codes.
@@ -401,10 +402,18 @@ func (s *Service) CompletePhone(ctx context.Context, token, pin, newPIN, deviceN
 	if err != nil {
 		return DeviceLogin{}, err
 	}
+	typ := authevents.PhoneTrusted
+	if action == "pin.reset" {
+		typ = authevents.PINReset
+	}
+	err = enqueue(ctx, q, typ, authevents.Phone{UserID: c.UserID, DeviceID: login.DeviceID,
+		DeviceName: strings.TrimSpace(deviceName), At: s.now().UTC()})
+	if err != nil {
+		return DeviceLogin{}, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return DeviceLogin{}, fmt.Errorf("commit: %w", err)
 	}
-	s.notify(ctx, c.UserID, action, deviceName)
 	return login, nil
 }
 
@@ -417,58 +426,15 @@ func (s *Service) PINLogin(ctx context.Context, deviceID uuid.UUID, secret, pin 
 	}
 	defer tx.Rollback(ctx)
 	q := s.q.WithTx(tx)
-	d, err := q.GetDeviceForUpdate(ctx, deviceID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Tokens{}, ErrPhoneNotTrusted
-	}
-	if err != nil {
-		return Tokens{}, fmt.Errorf("get device: %w", err)
-	}
-	if d.RevokedAt.Valid || subtle.ConstantTimeCompare(hashToken(secret), d.SecretHash) != 1 {
-		return Tokens{}, ErrPhoneNotTrusted
-	}
-	if s.now().Sub(d.LastUsedAt) > deviceIdleLimit {
-		if _, err := q.RevokeDevice(ctx, authdb.RevokeDeviceParams{ID: d.ID, Reason: pgText("expired")}); err != nil {
-			return Tokens{}, fmt.Errorf("revoke device: %w", err)
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return Tokens{}, fmt.Errorf("commit: %w", err)
-		}
-		return Tokens{}, ErrPhoneNotTrusted
-	}
-	hash, err := q.GetCustomerPIN(ctx, d.UserID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Tokens{}, ErrPINNotSet
-	}
-	if err != nil {
-		return Tokens{}, fmt.Errorf("get pin: %w", err)
-	}
-	ok, err := VerifyPassword(ctx, pin, hash)
+	d, err := s.trustedDevice(ctx, tx, q, deviceID, secret)
 	if err != nil {
 		return Tokens{}, err
 	}
-	if !ok {
-		n, err := q.CountWrongPIN(ctx, d.ID)
-		if err != nil {
-			return Tokens{}, fmt.Errorf("count wrong pin: %w", err)
+	if err := s.checkDevicePIN(ctx, tx, q, d, pin); err != nil {
+		if cerr := tx.Commit(ctx); cerr != nil {
+			return Tokens{}, fmt.Errorf("commit: %w", cerr)
 		}
-		if n >= maxWrongPINs {
-			if _, err := q.RevokeDevice(ctx, authdb.RevokeDeviceParams{ID: d.ID, Reason: pgText("wrong_pins")}); err != nil {
-				return Tokens{}, fmt.Errorf("revoke device: %w", err)
-			}
-			err = audit.Record(ctx, tx, audit.Event{Actor: d.UserID.String(), Action: "phone.untrusted",
-				Target: d.ID.String(), Details: map[string]any{"reason": "wrong_pins"}})
-			if err != nil {
-				return Tokens{}, err
-			}
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return Tokens{}, fmt.Errorf("commit: %w", err)
-		}
-		if n >= maxWrongPINs {
-			return Tokens{}, ErrPhoneNotTrusted
-		}
-		return Tokens{}, ErrWrongPIN.With(map[string]int{"tries_left": maxWrongPINs - int(n)})
+		return Tokens{}, err
 	}
 	if err := q.TouchDevice(ctx, d.ID); err != nil {
 		return Tokens{}, fmt.Errorf("touch device: %w", err)
@@ -512,10 +478,14 @@ func (s *Service) SetPIN(ctx context.Context, userID uuid.UUID, current, pin str
 		return fmt.Errorf("begin: %w", err)
 	}
 	defer tx.Rollback(ctx)
-	if err := s.q.WithTx(tx).SetCustomerPIN(ctx, authdb.SetCustomerPINParams{UserID: userID, PinHash: hash}); err != nil {
+	q := s.q.WithTx(tx)
+	if err := q.SetCustomerPIN(ctx, authdb.SetCustomerPINParams{UserID: userID, PinHash: hash}); err != nil {
 		return fmt.Errorf("set pin: %w", err)
 	}
 	if err := audit.Record(ctx, tx, audit.Event{Actor: userID.String(), Action: "pin.change", Target: userID.String()}); err != nil {
+		return err
+	}
+	if err := enqueue(ctx, q, authevents.PINChanged, authevents.Phone{UserID: userID, At: s.now().UTC()}); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -529,7 +499,8 @@ func (s *Service) Devices(ctx context.Context, userID uuid.UUID) ([]Device, erro
 	}
 	out := make([]Device, len(rows))
 	for i, d := range rows {
-		out[i] = Device{ID: d.ID, Name: d.Name, CreatedAt: d.CreatedAt, LastUsedAt: d.LastUsedAt}
+		out[i] = Device{ID: d.ID, Name: d.Name, CreatedAt: d.CreatedAt, LastUsedAt: d.LastUsedAt,
+			Biometric: len(d.BiometricHash) > 0}
 	}
 	return out, nil
 }
@@ -574,28 +545,6 @@ func (s *Service) trust(ctx context.Context, q *authdb.Queries, userID uuid.UUID
 		return DeviceLogin{}, err
 	}
 	return DeviceLogin{DeviceID: d.ID, Secret: secret, Tokens: tokens}, nil
-}
-
-// notify emails the customer about a phone trusted, or a PIN reset. Mail that
-// fails is logged: the customer is already signed in, and that stands.
-func (s *Service) notify(ctx context.Context, userID uuid.UUID, action, deviceName string) {
-	u, err := s.q.GetUser(ctx, userID)
-	if err != nil {
-		slog.WarnContext(ctx, "notify: get user", "err", err)
-		return
-	}
-	if deviceName == "" {
-		deviceName = "a phone"
-	}
-	subject, text := "A new phone can use your BOT account",
-		fmt.Sprintf("You can now sign in to BOT on %s with your PIN.\n\nNot you? Call your branch at once.", deviceName)
-	if action == "pin.reset" {
-		subject, text = "Your BOT PIN was changed",
-			fmt.Sprintf("Your PIN was reset on %s, and your other phones were signed out.\n\nNot you? Call your branch at once.", deviceName)
-	}
-	if err := s.msg.Email(ctx, u.Email, subject, text); err != nil {
-		slog.WarnContext(ctx, "notify: email", "err", err, "user_id", userID)
-	}
 }
 
 // MaskPhone shows enough of a number to recognise it: +255 754 ••• 456.

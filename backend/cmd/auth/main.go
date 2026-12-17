@@ -10,19 +10,24 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/Heriel143/bank-system/backend/db"
 	"github.com/Heriel143/bank-system/backend/internal/auth"
+	"github.com/Heriel143/bank-system/backend/internal/auth/authevents"
 	"github.com/Heriel143/bank-system/backend/internal/platform/authn"
 	"github.com/Heriel143/bank-system/backend/internal/platform/config"
 	"github.com/Heriel143/bank-system/backend/internal/platform/health"
 	"github.com/Heriel143/bank-system/backend/internal/platform/httpx"
 	"github.com/Heriel143/bank-system/backend/internal/platform/logging"
 	"github.com/Heriel143/bank-system/backend/internal/platform/mtls"
+	"github.com/Heriel143/bank-system/backend/internal/platform/natsx"
+	"github.com/Heriel143/bank-system/backend/internal/platform/outbox"
 	"github.com/Heriel143/bank-system/backend/internal/platform/postgres"
 	"github.com/Heriel143/bank-system/backend/internal/platform/telemetry"
+	"github.com/nats-io/nats.go/jetstream"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
@@ -112,6 +117,26 @@ func main() {
 		logger.Info("admin created", "staff_id", admin.ID, "email", admin.Email)
 		return
 	}
+	// NATS, for our events: the stream has to exist before the relay publishes.
+	nc, err := natsx.Connect(cfg.NATSURL, "auth", logger)
+	if err != nil {
+		logger.Error("connect to nats", "err", err)
+		os.Exit(1)
+	}
+	js, err := jetstream.New(nc)
+	if err != nil {
+		logger.Error("jetstream", "err", err)
+		os.Exit(1)
+	}
+	if err := natsx.EnsureStream(context.Background(), js, authevents.StreamConfig(cfg.NATSReplicas)); err != nil {
+		logger.Error("create stream", "err", err)
+		os.Exit(1)
+	}
+	outbox.RegisterMetrics(pool)
+	relayCtx, stopRelay := context.WithCancel(context.Background())
+	var relay sync.WaitGroup
+	relay.Go(func() { outbox.NewRelay(pool, js, logger).Run(relayCtx) })
+
 	// Our certificate, and our CA's: for mTLS with our other services.
 	certs, err := mtls.Load(cfg.TLSDir)
 	if err != nil {
@@ -197,6 +222,9 @@ func main() {
 		logger.Error("shutdown failed", "err", err)
 	}
 	logger.Info("server stopped")
+	stopRelay()
+	relay.Wait()
+	nc.Close()
 
 	// Close the pool last: requests that were still finishing needed it.
 	pool.Close()

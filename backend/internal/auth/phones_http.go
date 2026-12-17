@@ -62,6 +62,27 @@ type (
 		Name       string    `json:"name"`
 		CreatedAt  time.Time `json:"created_at"`
 		LastUsedAt time.Time `json:"last_used_at"`
+		Biometric  bool      `json:"biometric"`
+	}
+	confirmRequest struct {
+		DeviceID        uuid.UUID `json:"device_id"`
+		PIN             string    `json:"pin"`              // or
+		BiometricSecret string    `json:"biometric_secret"` // after the fingerprint
+	}
+	confirmResponse struct {
+		ConfirmToken string `json:"confirm_token"`
+		ExpiresIn    int    `json:"expires_in"`
+	}
+	biometricRequest struct {
+		PIN string `json:"pin"`
+	}
+	biometricResponse struct {
+		BiometricSecret string `json:"biometric_secret"`
+	}
+	biometricLoginRequest struct {
+		DeviceID        uuid.UUID `json:"device_id"`
+		DeviceSecret    string    `json:"device_secret"`
+		BiometricSecret string    `json:"biometric_secret"`
 	}
 )
 
@@ -75,6 +96,76 @@ func (h *Handler) registerPhones(mux *http.ServeMux) {
 	mux.Handle("PUT /v1/auth/pin", h.verifier.Require(httpx.HandlerFunc(h.setPIN)))
 	mux.Handle("GET /v1/auth/devices", h.verifier.Require(httpx.HandlerFunc(h.devices)))
 	mux.Handle("DELETE /v1/auth/devices/{id}", h.verifier.Require(httpx.HandlerFunc(h.forgetDevice)))
+	mux.Handle("POST /v1/auth/devices/{id}/biometric", h.verifier.Require(httpx.HandlerFunc(h.enableBiometric)))
+	mux.Handle("DELETE /v1/auth/devices/{id}/biometric", h.verifier.Require(httpx.HandlerFunc(h.disableBiometric)))
+	mux.Handle("POST /v1/auth/biometric-login", httpx.HandlerFunc(h.biometricLogin))
+	mux.Handle("POST /v1/auth/confirm", h.verifier.Require(httpx.HandlerFunc(h.confirm)))
+}
+
+func (h *Handler) confirm(w http.ResponseWriter, r *http.Request) error {
+	var req confirmRequest
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	userID, _ := authn.UserID(r.Context())
+	var token string
+	var err error
+	if req.BiometricSecret != "" {
+		token, err = h.svc.ConfirmBiometric(r.Context(), userID, req.DeviceID, req.BiometricSecret)
+	} else {
+		token, err = h.svc.ConfirmPIN(r.Context(), userID, req.DeviceID, req.PIN)
+	}
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.WriteJSON(w, r, http.StatusOK, confirmResponse{ConfirmToken: token, ExpiresIn: int(ConfirmTTL.Seconds())})
+	return nil
+}
+
+func (h *Handler) enableBiometric(w http.ResponseWriter, r *http.Request) error {
+	var req biometricRequest
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	userID, _ := authn.UserID(r.Context())
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		return ErrDeviceNotFound
+	}
+	secret, err := h.svc.EnableBiometric(r.Context(), userID, id, req.PIN)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.WriteJSON(w, r, http.StatusOK, biometricResponse{BiometricSecret: secret})
+	return nil
+}
+
+func (h *Handler) disableBiometric(w http.ResponseWriter, r *http.Request) error {
+	userID, _ := authn.UserID(r.Context())
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		return ErrDeviceNotFound
+	}
+	if err := h.svc.DisableBiometric(r.Context(), userID, id); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (h *Handler) biometricLogin(w http.ResponseWriter, r *http.Request) error {
+	var req biometricLoginRequest
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	t, err := h.svc.BiometricLogin(r.Context(), req.DeviceID, req.DeviceSecret, req.BiometricSecret)
+	if err != nil {
+		return err
+	}
+	writeTokens(w, r, t)
+	return nil
 }
 
 func (h *Handler) signUp(w http.ResponseWriter, r *http.Request) error {
@@ -170,7 +261,7 @@ func (h *Handler) devices(w http.ResponseWriter, r *http.Request) error {
 	}
 	out := make([]deviceResponse, len(ds))
 	for i, d := range ds {
-		out[i] = deviceResponse{ID: d.ID, Name: d.Name, CreatedAt: d.CreatedAt, LastUsedAt: d.LastUsedAt}
+		out[i] = deviceResponse{ID: d.ID, Name: d.Name, CreatedAt: d.CreatedAt, LastUsedAt: d.LastUsedAt, Biometric: d.Biometric}
 	}
 	httpx.WriteJSON(w, r, http.StatusOK, map[string]any{"devices": out})
 	return nil

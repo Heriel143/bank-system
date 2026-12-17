@@ -75,7 +75,7 @@ func (q *Queries) CreateCustomerUser(ctx context.Context, email string) (User, e
 const createDevice = `-- name: CreateDevice :one
 INSERT INTO devices (user_id, secret_hash, name)
 VALUES ($1, $2, $3)
-RETURNING id, user_id, secret_hash, name, failed_pins, created_at, last_used_at, revoked_at, revoke_reason
+RETURNING id, user_id, secret_hash, name, failed_pins, created_at, last_used_at, revoked_at, revoke_reason, biometric_hash
 `
 
 type CreateDeviceParams struct {
@@ -97,6 +97,7 @@ func (q *Queries) CreateDevice(ctx context.Context, arg CreateDeviceParams) (Dev
 		&i.LastUsedAt,
 		&i.RevokedAt,
 		&i.RevokeReason,
+		&i.BiometricHash,
 	)
 	return i, err
 }
@@ -174,7 +175,7 @@ func (q *Queries) GetCustomerPIN(ctx context.Context, userID uuid.UUID) (string,
 }
 
 const getDeviceForUpdate = `-- name: GetDeviceForUpdate :one
-SELECT id, user_id, secret_hash, name, failed_pins, created_at, last_used_at, revoked_at, revoke_reason FROM devices
+SELECT id, user_id, secret_hash, name, failed_pins, created_at, last_used_at, revoked_at, revoke_reason, biometric_hash FROM devices
 WHERE id = $1
 FOR UPDATE
 `
@@ -192,6 +193,7 @@ func (q *Queries) GetDeviceForUpdate(ctx context.Context, id uuid.UUID) (Device,
 		&i.LastUsedAt,
 		&i.RevokedAt,
 		&i.RevokeReason,
+		&i.BiometricHash,
 	)
 	return i, err
 }
@@ -233,7 +235,7 @@ func (q *Queries) LastChallengeAt(ctx context.Context, userID uuid.UUID) (time.T
 }
 
 const listUserDevices = `-- name: ListUserDevices :many
-SELECT id, user_id, secret_hash, name, failed_pins, created_at, last_used_at, revoked_at, revoke_reason FROM devices
+SELECT id, user_id, secret_hash, name, failed_pins, created_at, last_used_at, revoked_at, revoke_reason, biometric_hash FROM devices
 WHERE user_id = $1 AND revoked_at IS NULL
 ORDER BY last_used_at DESC
 `
@@ -257,6 +259,7 @@ func (q *Queries) ListUserDevices(ctx context.Context, userID uuid.UUID) ([]Devi
 			&i.LastUsedAt,
 			&i.RevokedAt,
 			&i.RevokeReason,
+			&i.BiometricHash,
 		); err != nil {
 			return nil, err
 		}
@@ -318,6 +321,26 @@ type SetCustomerPINParams struct {
 func (q *Queries) SetCustomerPIN(ctx context.Context, arg SetCustomerPINParams) error {
 	_, err := q.db.Exec(ctx, setCustomerPIN, arg.UserID, arg.PinHash)
 	return err
+}
+
+const setDeviceBiometric = `-- name: SetDeviceBiometric :execrows
+UPDATE devices SET biometric_hash = $1
+WHERE id = $2 AND user_id = $3 AND revoked_at IS NULL
+`
+
+type SetDeviceBiometricParams struct {
+	BiometricHash []byte
+	ID            uuid.UUID
+	UserID        uuid.UUID
+}
+
+// NULL turns fingerprint sign-in off on this phone.
+func (q *Queries) SetDeviceBiometric(ctx context.Context, arg SetDeviceBiometricParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setDeviceBiometric, arg.BiometricHash, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const touchDevice = `-- name: TouchDevice :exec

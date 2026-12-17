@@ -64,10 +64,6 @@ func (m MailpitMessenger) SMS(ctx context.Context, phone, text string) error {
 	return m.send(ctx, to, "SMS to "+phone, text)
 }
 
-func (m MailpitMessenger) Email(ctx context.Context, to, subject, text string) error {
-	return m.send(ctx, to, subject, text)
-}
-
 func (m MailpitMessenger) send(ctx context.Context, to, subject, text string) error {
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "tcp", m.Addr)

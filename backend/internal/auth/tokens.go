@@ -50,6 +50,17 @@ func (s *Signer) IssueStaff(staffID uuid.UUID, branchID *uuid.UUID, now time.Tim
 	return s.sign(claims)
 }
 
+// ConfirmTTL is how long a confirm token works: enough to send, no more.
+const ConfirmTTL = 2 * time.Minute
+
+// IssueConfirm returns a confirm token: proof that userID confirmed a payment
+// on deviceID just now, by method (authn.MethodPIN or MethodBiometric).
+func (s *Signer) IssueConfirm(userID, deviceID uuid.UUID, method string, now time.Time) (string, error) {
+	r := s.registered(userID, authn.ConfirmAudience, now)
+	r.ExpiresAt = jwt.NewNumericDate(now.Add(ConfirmTTL))
+	return s.sign(authn.Claims{RegisteredClaims: r, DeviceID: deviceID.String(), AMR: []string{method}})
+}
+
 // registered returns the claims every access token has.
 func (s *Signer) registered(subject uuid.UUID, audience string, now time.Time) jwt.RegisteredClaims {
 	return jwt.RegisteredClaims{

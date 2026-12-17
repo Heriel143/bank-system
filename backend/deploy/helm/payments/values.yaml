@@ -62,6 +62,7 @@ services:
       AUTH_TLS_DIR: /run/secrets/tls
       AUTH_CORE_URL: https://core:9096
       AUTH_SMTP_ADDR: mailpit:1025
+      AUTH_NATS_URL: nats://nats:4222
     resources:
       requests: {cpu: 50m, memory: 128Mi}
       limits: {memory: 256Mi}

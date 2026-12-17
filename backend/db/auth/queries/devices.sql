@@ -80,3 +80,8 @@ FOR UPDATE;
 -- name: UsePhoneChallenge :exec
 UPDATE phone_challenges SET used_at = now()
 WHERE id = $1;
+
+-- name: SetDeviceBiometric :execrows
+-- NULL turns fingerprint sign-in off on this phone.
+UPDATE devices SET biometric_hash = sqlc.narg(biometric_hash)
+WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id) AND revoked_at IS NULL;

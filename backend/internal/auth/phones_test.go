@@ -2,16 +2,21 @@ package auth_test
 
 import (
 	"context"
+	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/Heriel143/bank-system/backend/internal/auth"
+	"github.com/Heriel143/bank-system/backend/internal/auth/authevents"
 	"github.com/Heriel143/bank-system/backend/internal/platform/apperr"
+	"github.com/Heriel143/bank-system/backend/internal/platform/authn"
+	"github.com/Heriel143/bank-system/backend/internal/platform/postgres"
 	"github.com/google/uuid"
 )
 
@@ -51,11 +56,10 @@ func (f *fakeCore) Identify(_ context.Context, name, account, phone string) (aut
 	return a.id, nil
 }
 
-// fakeSMS keeps every text and email, so a test can read the code.
+// fakeSMS keeps every text, so a test can read the code.
 type fakeSMS struct {
 	mu    sync.Mutex
 	texts map[string][]string
-	mail  map[string][]string
 }
 
 var sixDigits = regexp.MustCompile(`\b[0-9]{6}\b`)
@@ -67,16 +71,6 @@ func (f *fakeSMS) SMS(_ context.Context, phone, text string) error {
 		f.texts = map[string][]string{}
 	}
 	f.texts[phone] = append(f.texts[phone], text)
-	return nil
-}
-
-func (f *fakeSMS) Email(_ context.Context, to, subject, _ string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.mail == nil {
-		f.mail = map[string][]string{}
-	}
-	f.mail[to] = append(f.mail[to], subject)
 	return nil
 }
 
@@ -118,16 +112,19 @@ type customer struct {
 }
 
 type phoneKit struct {
-	svc   *auth.Service
-	core  *fakeCore
-	sms   *fakeSMS
-	clock *clock
+	svc     *auth.Service
+	pub     ed25519.PublicKey
+	confirm *authn.Verifier
+	core    *fakeCore
+	sms     *fakeSMS
+	clock   *clock
 }
 
 func newPhoneKit(t *testing.T) phoneKit {
 	t.Helper()
-	svc, _ := newService(t)
-	k := phoneKit{svc: svc, core: &fakeCore{}, sms: &fakeSMS{}, clock: &clock{at: time.Now()}}
+	svc, pub := newServiceKey(t)
+	k := phoneKit{svc: svc, pub: pub, confirm: authn.NewVerifier(pub, authn.ConfirmAudience),
+		core: &fakeCore{}, sms: &fakeSMS{}, clock: &clock{at: time.Now()}}
 	svc.UsePhones(k.core, k.sms)
 	svc.SetClock(k.clock.now)
 	return k
@@ -327,13 +324,13 @@ func TestTrustPhone(t *testing.T) {
 	if _, err := k.svc.PINLogin(t.Context(), login.DeviceID, login.Secret, pin); err != nil {
 		t.Fatalf("PIN on the new phone: %v", err)
 	}
-	// Both phones are trusted now, and the customer was told by email.
+	// Both phones are trusted now, and an event tells the customer.
 	ds, err := k.svc.Devices(t.Context(), c.user)
 	if err != nil || len(ds) != 2 {
 		t.Fatalf("devices: %v, %d", err, len(ds))
 	}
-	if got := k.sms.mail[c.email]; len(got) != 1 || !strings.Contains(got[0], "new phone") {
-		t.Errorf("mail = %v", got)
+	if got := outboxEvents(t, c.user); !slices.Contains(got, authevents.PhoneTrusted) {
+		t.Errorf("events = %v", got)
 	}
 }
 
@@ -500,4 +497,28 @@ func TestPasswordLoginOff(t *testing.T) {
 	if _, err := svc.Register(t.Context(), "x"+email, password); !errors.Is(err, auth.ErrPasswordLogin) {
 		t.Fatalf("register: %v", err)
 	}
+}
+
+// outboxEvents lists the types of the events about user in the outbox, oldest first.
+func outboxEvents(t *testing.T, user uuid.UUID) []string {
+	t.Helper()
+	pool, err := postgres.NewPool(t.Context(), postgresURL, 1)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer pool.Close()
+	rows, err := pool.Query(t.Context(),
+		`SELECT payload->>'type' FROM outbox WHERE payload->'data'->>'user_id' = $1 ORDER BY seq`, user.String())
+	if err != nil {
+		t.Fatalf("outbox: %v", err)
+	}
+	var types []string
+	for rows.Next() {
+		var typ string
+		if err := rows.Scan(&typ); err != nil {
+			t.Fatalf("scan: %v", err)
+		}
+		types = append(types, typ)
+	}
+	return types
 }
