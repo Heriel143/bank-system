@@ -147,6 +147,11 @@ func New(cfg Config) http.Handler {
 	mux.Handle("/v1/beneficiaries/", private(coreTimeout, core))
 	mux.Handle("GET /v1/accounts/{id}/statement", slow(documentTimeout, private(documentTimeout, core)))
 	mux.Handle("GET /v1/staff/accounts/{id}/statement", slow(documentTimeout, staff(documentTimeout, core)))
+	// Payments out of the bank, over TIPS and to bills: core asks the rails.
+	for _, p := range []string{"tips", "gepg", "billers", "payments"} {
+		mux.Handle("/v1/"+p, private(coreTimeout, core))
+		mux.Handle("/v1/"+p+"/", private(coreTimeout, core))
+	}
 	// Loans: products, quotes, applications and repayments for customers;
 	// review, disbursement and the loan book for staff.
 	mux.Handle("GET /v1/loan-products", private(coreTimeout, core))

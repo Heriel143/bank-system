@@ -33,10 +33,12 @@ import (
 	"github.com/Heriel143/bank-system/backend/internal/platform/postgres"
 	"github.com/Heriel143/bank-system/backend/internal/platform/redis"
 	"github.com/Heriel143/bank-system/backend/internal/platform/telemetry"
+	"github.com/Heriel143/bank-system/backend/internal/rails/railsclient"
 	"github.com/Heriel143/bank-system/backend/internal/transfer/risk"
 	"github.com/Heriel143/bank-system/backend/internal/wallet/walletclient"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"google.golang.org/grpc/credentials"
 )
 
@@ -158,8 +160,15 @@ func main() {
 		logger.Error("fx rates", "err", err)
 		os.Exit(1)
 	}
+	// The outside world, over mTLS: payments out wait in the database while
+	// it can't be reached, and are retried.
+	rails := &railsclient.Client{BaseURL: cfg.RailsURL, HTTP: &http.Client{
+		Timeout:   10 * time.Second,
+		Transport: otelhttp.NewTransport(&http.Transport{TLSClientConfig: certs.Client("rails")}),
+	}}
 	svc := core.NewService(pool, docs, core.NewGRPCLedger(wallet)).
-		WithRisk(cfg.Risk, risk.NewVelocity(rdb, cfg.Risk.CountWindow, cfg.Risk.AmountWindow), rates)
+		WithRisk(cfg.Risk, risk.NewVelocity(rdb, cfg.Risk.CountWindow, cfg.Risk.AmountWindow), rates).
+		WithRails(rails)
 	// Only in development may an admin run jobs as of another day.
 	svc.TimeTravel = cfg.Env == "development"
 	api := http.NewServeMux()

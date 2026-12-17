@@ -156,7 +156,7 @@ func (q *Queries) GetCurrency(ctx context.Context, code string) (Currency, error
 }
 
 const getProduct = `-- name: GetProduct :one
-SELECT id, code, name, type, currency, min_balance, daily_withdrawal_limit, interest_rate_bps, status, created_at, monthly_fee, transfer_fee, daily_transfer_limit FROM account_products
+SELECT id, code, name, type, currency, min_balance, daily_withdrawal_limit, interest_rate_bps, status, created_at, monthly_fee, transfer_fee, daily_transfer_limit, tips_fee, bill_fee FROM account_products
 WHERE id = $1
 `
 
@@ -177,6 +177,8 @@ func (q *Queries) GetProduct(ctx context.Context, id uuid.UUID) (AccountProduct,
 		&i.MonthlyFee,
 		&i.TransferFee,
 		&i.DailyTransferLimit,
+		&i.TipsFee,
+		&i.BillFee,
 	)
 	return i, err
 }
@@ -257,7 +259,7 @@ func (q *Queries) ListAccountsByCustomer(ctx context.Context, customerID uuid.UU
 }
 
 const listProducts = `-- name: ListProducts :many
-SELECT id, code, name, type, currency, min_balance, daily_withdrawal_limit, interest_rate_bps, status, created_at, monthly_fee, transfer_fee, daily_transfer_limit FROM account_products
+SELECT id, code, name, type, currency, min_balance, daily_withdrawal_limit, interest_rate_bps, status, created_at, monthly_fee, transfer_fee, daily_transfer_limit, tips_fee, bill_fee FROM account_products
 WHERE status = 'active'
 ORDER BY code
 `
@@ -285,6 +287,8 @@ func (q *Queries) ListProducts(ctx context.Context) ([]AccountProduct, error) {
 			&i.MonthlyFee,
 			&i.TransferFee,
 			&i.DailyTransferLimit,
+			&i.TipsFee,
+			&i.BillFee,
 		); err != nil {
 			return nil, err
 		}

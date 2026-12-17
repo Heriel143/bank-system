@@ -59,6 +59,8 @@ type AccountProduct struct {
 	MonthlyFee           int64
 	TransferFee          int64
 	DailyTransferLimit   int64
+	TipsFee              *int64
+	BillFee              *int64
 }
 
 type AuditLog struct {
@@ -143,6 +145,13 @@ type Customer struct {
 	KycSubmittedAt *time.Time
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+}
+
+type CustomerLimit struct {
+	AccountID  uuid.UUID
+	Channel    string
+	DailyLimit int64
+	UpdatedAt  time.Time
 }
 
 type InterestAccrual struct {
@@ -315,6 +324,33 @@ type Outbox struct {
 	TraceContext propagation.MapCarrier
 	CreatedAt    time.Time
 	PublishedAt  *time.Time
+}
+
+type Payment struct {
+	ID            uuid.UUID
+	Seq           int64
+	CustomerID    uuid.UUID
+	ClientKey     string
+	Kind          string
+	FromAccountID uuid.UUID
+	Amount        int64
+	Fee           int64
+	Currency      string
+	Target        string
+	TargetName    string
+	Reference     string
+	PayeeName     string
+	Description   string
+	Status        string
+	RiskReasons   []string
+	Receipt       string
+	Token         string
+	FailureReason string
+	LedgerTxID    *uuid.UUID
+	RefundTxID    *uuid.UUID
+	CreatedAt     time.Time
+	SentAt        *time.Time
+	FinishedAt    *time.Time
 }
 
 type TillSession struct {

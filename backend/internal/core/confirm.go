@@ -67,32 +67,37 @@ func (h *Handler) RequireConfirm(v *authn.Verifier, used Confirmations) *Handler
 // answers confirm_required.
 func (h *Handler) confirmed(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if h.confirm == nil {
-			next.ServeHTTP(w, r)
-			return
-		}
-		token := r.Header.Get(ConfirmHeader)
-		if token == "" {
-			httpx.Error(w, r, ErrConfirmRequired)
-			return
-		}
-		c, err := h.confirm.VerifyConfirm(token)
-		user, _ := authn.UserID(r.Context())
-		if err != nil || c.UserID != user {
-			slog.InfoContext(r.Context(), "confirm token refused", "err", err)
-			httpx.Error(w, r, ErrConfirmRequired)
-			return
-		}
-		ok, err := h.confirmations.Use(r.Context(), c.ID, r.Header.Get(idempotency.KeyHeader), time.Until(c.ExpiresAt)+time.Minute)
-		if err != nil {
+		if err := h.checkConfirm(r); err != nil {
 			httpx.Error(w, r, err)
-			return
-		}
-		if !ok {
-			slog.InfoContext(r.Context(), "confirm token used before", "jti", c.ID)
-			httpx.Error(w, r, ErrConfirmRequired)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// checkConfirm checks the request's confirm token, and uses it up: for a
+// route that needs one only sometimes, like raising a limit.
+func (h *Handler) checkConfirm(r *http.Request) error {
+	if h.confirm == nil {
+		return nil
+	}
+	token := r.Header.Get(ConfirmHeader)
+	if token == "" {
+		return ErrConfirmRequired
+	}
+	c, err := h.confirm.VerifyConfirm(token)
+	user, _ := authn.UserID(r.Context())
+	if err != nil || c.UserID != user {
+		slog.InfoContext(r.Context(), "confirm token refused", "err", err)
+		return ErrConfirmRequired
+	}
+	ok, err := h.confirmations.Use(r.Context(), c.ID, r.Header.Get(idempotency.KeyHeader), time.Until(c.ExpiresAt)+time.Minute)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		slog.InfoContext(r.Context(), "confirm token used before", "jti", c.ID)
+		return ErrConfirmRequired
+	}
+	return nil
 }

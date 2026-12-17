@@ -41,6 +41,9 @@ const (
 	LoanOverdue   = "core.loan.overdue.v1"   // an instalment wasn't paid in full
 	LoanPenalty   = "core.loan.penalty.v1"   // a late penalty, charged
 	LoanPaidOff   = "core.loan.paid_off.v1"  // nothing more is owed
+
+	PaymentSent     = "core.payment.sent.v1"     // a TIPS payment or a bill, taken by the rail
+	PaymentRefunded = "core.payment.refunded.v1" // the rail said no: the money is back
 )
 
 // Subject is the subject events of type t are published on, like
@@ -114,6 +117,24 @@ type Transfer struct {
 	Currency string    `json:"currency"`
 	Note     string    `json:"note,omitempty"`
 	Status   string    `json:"status"`
+}
+
+// Payment is the data of every payment event: money out of the bank, over
+// TIPS to another bank or a phone wallet, or to pay a bill.
+type Payment struct {
+	ID         uuid.UUID `json:"id"`
+	Account    Account   `json:"account"`
+	Kind       string    `json:"kind"`        // tips, gepg or biller
+	Target     string    `json:"target"`      // institution, control number, or biller code
+	TargetName string    `json:"target_name"` // M-Pesa; TRA; TANESCO LUKU
+	Reference  string    `json:"reference,omitempty"`
+	PayeeName  string    `json:"payee_name,omitempty"`
+	Amount     int64     `json:"amount"`
+	Fee        int64     `json:"fee"`
+	Currency   string    `json:"currency"`
+	Receipt    string    `json:"receipt,omitempty"`
+	Token      string    `json:"token,omitempty"`  // LUKU's
+	Reason     string    `json:"reason,omitempty"` // why it came back
 }
 
 // Charge is the data of an interest.paid or fee.charged event.

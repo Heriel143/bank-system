@@ -27,7 +27,8 @@ type Refused struct {
 	Status  int
 	Code    string
 	Message string
-	Fields  map[string]string
+	Fields  map[string]string // problems with the input, by field
+	Codes   map[string]string // and their stable reasons
 }
 
 func (e *Refused) Error() string { return fmt.Sprintf("rails refused: %s: %s", e.Code, e.Message) }
@@ -188,10 +189,11 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 				Code    string            `json:"code"`
 				Message string            `json:"message"`
 				Fields  map[string]string `json:"fields"`
+				Codes   map[string]string `json:"field_codes"`
 			} `json:"error"`
 		}
 		_ = json.Unmarshal(data, &e)
-		return &Refused{Status: s, Code: e.Error.Code, Message: e.Error.Message, Fields: e.Error.Fields}
+		return &Refused{Status: s, Code: e.Error.Code, Message: e.Error.Message, Fields: e.Error.Fields, Codes: e.Error.Codes}
 	default:
 		return fmt.Errorf("rails: %s %s: status %d", method, path, s)
 	}

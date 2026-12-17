@@ -29,6 +29,7 @@ type Config struct {
 	DocsDir         string // where uploaded documents are kept
 	TLSDir          string // our certificate and key, and our CA's: for mTLS
 	InternalAddr    string // the internal routes, over mTLS
+	RailsURL        string // the outside world, simulated: TIPS, GePG and billers, over mTLS
 }
 
 // loadConfig reads the configuration. Everything has a sensible default except
@@ -60,6 +61,7 @@ func loadConfig(env *config.Env) (Config, error) {
 		DocsDir:      env.String("CORE_DOCS_DIR", "data/kyc-documents"),
 		TLSDir:       env.String("CORE_TLS_DIR", "secrets/tls/core"),
 		InternalAddr: env.String("CORE_INTERNAL_ADDR", ":9096"),
+		RailsURL:     env.String("CORE_RAILS_URL", "https://localhost:9087"),
 	}
 
 	// Text logs for humans in development, JSON for log collectors in production.

@@ -879,6 +879,11 @@ func (s *Service) RetryPostings(ctx context.Context) (int, error) {
 	if err != nil {
 		return done, err
 	}
+	payments, err := s.retryPayments(ctx)
+	done += payments
+	if err != nil {
+		return done, err
+	}
 	charges, err := s.retryCharges(ctx)
 	done += charges
 	if err != nil {

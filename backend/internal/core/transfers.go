@@ -190,12 +190,10 @@ func (s *Service) SendTransfer(ctx context.Context, userID uuid.UUID, r Transfer
 		if to.CustomerID != from.CustomerID {
 			fee = product.TransferFee
 		}
-		today, err := q.TransferredToday(ctx, from.ID)
-		if err != nil {
-			return fmt.Errorf("transferred today: %w", err)
-		}
-		if today+r.Amount > product.DailyTransferLimit {
-			return ErrTransferLimit
+		// Transfers, TIPS and bills share the product's daily limit, and each
+		// keeps within the customer's own, if they set one.
+		if err := s.checkLimits(ctx, q, from, product, ChannelTransfer, r.Amount); err != nil {
+			return err
 		}
 		// A first look at the balance, for a clear answer now: the ledger
 		// checks it again under its locks.

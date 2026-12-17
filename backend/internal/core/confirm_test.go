@@ -85,4 +85,41 @@ func TestPaymentsNeedConfirm(t *testing.T) {
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, r)
 	refused("repayment", w)
+
+	// Payments out of the bank, and raising a limit; lowering one isn't.
+	e.svc.WithRails(newFakeRails())
+	call := func(method, path, body, confirmToken string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		r.Header.Set("Authorization", "Bearer "+access)
+		r.Header.Set("Idempotency-Key", uuid.NewString())
+		if confirmToken != "" {
+			r.Header.Set(core.ConfirmHeader, confirmToken)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	acct := "/v1/accounts/" + from.ID.String()
+	tips := `{"institution":"MPESA","account":"0754123456","amount":100000}`
+	refused("TIPS", call("POST", acct+"/tips", tips, ""))
+	refused("bill", call("POST", acct+"/bills", `{"biller":"DAWASA","reference":"12345678","amount":100000}`, ""))
+	if w := call("POST", acct+"/tips", tips, confirm(payer.UserID, time.Now())); w.Code != http.StatusCreated ||
+		!strings.Contains(w.Body.String(), `"status":"sent"`) {
+		t.Errorf("TIPS, confirmed: %d %s", w.Code, w.Body)
+	}
+	if w := call("PUT", acct+"/limits", `{"channel":"tips","limit":100000}`, ""); w.Code != http.StatusOK {
+		t.Errorf("lowering a limit: %d %s", w.Code, w.Body)
+	}
+	refused("raising a limit", call("PUT", acct+"/limits", `{"channel":"tips","limit":200000}`, ""))
+	if w := call("PUT", acct+"/limits", `{"channel":"tips","limit":200000}`, confirm(payer.UserID, time.Now())); w.Code != http.StatusOK {
+		t.Errorf("raising, confirmed: %d %s", w.Code, w.Body)
+	}
+	// Looking up needs no confirm token.
+	if w := call("POST", "/v1/tips/lookup", `{"institution":"MPESA","account":"0754123456"}`, ""); w.Code != http.StatusOK ||
+		!strings.Contains(w.Body.String(), "Neema Lyimo") {
+		t.Errorf("lookup: %d %s", w.Code, w.Body)
+	}
+	if w := call("GET", "/v1/gepg/991234567890", "", ""); w.Code != http.StatusOK {
+		t.Errorf("bill: %d %s", w.Code, w.Body)
+	}
 }

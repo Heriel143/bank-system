@@ -213,6 +213,7 @@ services:
       CORE_AUTH_PUBLIC_KEY_FILE: /run/secrets/auth_public_key
       CORE_TLS_DIR: /run/secrets/core_tls
       CORE_DOCS_DIR: /home/nonroot/kyc-documents
+      CORE_RAILS_URL: https://rails:9087 # TIPS, GePG and billers, simulated: over mTLS
     secrets: [auth_public_key, core_tls]
     volumes:
       - kycdocs:/home/nonroot
