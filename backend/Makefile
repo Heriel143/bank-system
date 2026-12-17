@@ -182,7 +182,14 @@ keys:
 # and restart the services.
 .PHONY: certs
 certs:
-	@go run ./cmd/devca -dir secrets/tls gateway wallet auth transfer notification core ops
+	@go run ./cmd/devca -dir secrets/tls gateway wallet auth transfer notification core rails ops
+
+# The rails database, for a Postgres volume made before it existed: the init
+# scripts in deploy/postgres only run on a new volume. Safe to run again.
+.PHONY: rails-db
+rails-db:
+	@docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U payments -d postgres -q < scripts/rails-db.sql
+	@echo "rails database ready"
 
 # Kubernetes, on this machine. Create, then apply: the same line creates an
 # object the first time, and updates it every time after.
@@ -197,10 +204,10 @@ k8s-secrets:
 		--from-file=private.pem=secrets/auth_ed25519.pem $(KUBE_APPLY)
 	@kubectl create secret generic auth-public-key \
 		--from-file=public.pem=secrets/auth_ed25519.pub.pem $(KUBE_APPLY)
-	@for s in gateway wallet auth transfer notification core; do \
+	@for s in gateway wallet auth transfer notification core rails; do \
 		kubectl create secret generic $$s-tls --from-file=secrets/tls/$$s $(KUBE_APPLY); \
 	done
-	@for s in wallet auth transfer notification webhook core; do \
+	@for s in wallet auth transfer notification webhook core rails; do \
 		kubectl create secret generic $$s-db \
 			--from-literal=url=postgres://$${s}_app:$${s}_app@postgres:5432/$$s?sslmode=disable \
 			--from-literal=owner-url=postgres://$${s}_owner:$${s}_owner@postgres:5432/$$s?sslmode=disable \
@@ -210,7 +217,7 @@ k8s-secrets:
 # An image's tag says what's in it: never latest. kind loads our images
 # straight into its nodes, so there's no registry to push them to.
 TAG ?= $(shell git describe --always --dirty)
-SERVICES := gateway wallet auth transfer notification webhook core
+SERVICES := gateway wallet auth transfer notification webhook core rails
 
 .PHONY: images deploy
 images:

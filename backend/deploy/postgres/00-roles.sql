@@ -14,3 +14,5 @@ CREATE ROLE webhook_owner LOGIN PASSWORD 'webhook_owner';
 CREATE ROLE webhook_app LOGIN PASSWORD 'webhook_app';
 CREATE ROLE core_owner LOGIN PASSWORD 'core_owner';
 CREATE ROLE core_app LOGIN PASSWORD 'core_app';
+CREATE ROLE rails_owner LOGIN PASSWORD 'rails_owner';
+CREATE ROLE rails_app LOGIN PASSWORD 'rails_app';

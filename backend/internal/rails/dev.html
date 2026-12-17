@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rails: GePG bills (simulated)</title>
+<style>
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #F3EEE6; color: #181512; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  p.note { color: #5E554C; margin: 0 0 24px; }
+  section { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 20px; }
+  form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+  input, select { font: inherit; padding: 8px 10px; border: 1px solid #CFC6BA; border-radius: 8px; }
+  button { font: inherit; font-weight: 600; padding: 10px 16px; border: 0; border-radius: 999px; background: #181512; color: #F3EEE6; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #EDE6DB; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  code { font-size: 15px; letter-spacing: 0.04em; }
+  .open { color: #23512C; } .paid { color: #5B2D6B; } .expired { color: #A3361F; }
+</style>
+</head>
+<body>
+<main>
+  <h1>GePG bills</h1>
+  <p class="note">Simulated: nothing here is real. Issue a bill, then pay it in BOT with its control number.</p>
+
+  <section aria-labelledby="new">
+    <h2 id="new">Issue a bill</h2>
+    <form method="post" action="/dev/gepg">
+      <label>Institution <input name="institution" required value="Dar es Salaam City Council"></label>
+      <label>What for <input name="description" required value="Business licence renewal"></label>
+      <label>Payer <input name="payer" required value="Baraka Kweka"></label>
+      <label>Amount, TSh <input name="amount" required inputmode="numeric" value="150000"></label>
+      <label>Payment
+        <select name="pay_type"><option value="exact">Exact amount only</option><option value="partial">Part payments allowed</option></select>
+      </label>
+      <label>Pay within, days <input name="days" inputmode="numeric" value="30"></label>
+      <button type="submit">Issue bill</button>
+    </form>
+  </section>
+
+  <section aria-labelledby="bills">
+    <h2 id="bills">Latest bills</h2>
+    <table>
+      <thead><tr><th>Control number</th><th>Institution</th><th>What for</th><th>Payer</th><th class="num">Amount</th><th class="num">Still due</th><th>Pay by</th><th>Status</th></tr></thead>
+      <tbody>
+      {{range .Bills}}
+        <tr><td><code>{{.ControlNumber}}</code></td><td>{{.Institution}}</td><td>{{.Description}}</td><td>{{.Payer}}</td>
+          <td class="num">{{tsh .Amount}}</td><td class="num">{{tsh .Due}}</td><td>{{day .PayBy}}</td><td class="{{.Status}}">{{.Status}}</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </section>
+
+  <section aria-labelledby="totals">
+    <h2 id="totals">Paid in, by rail</h2>
+    <p>TIPS {{tsh (index .Totals "tips")}} · GePG {{tsh (index .Totals "gepg")}} · Billers {{tsh (index .Totals "biller")}}</p>
+  </section>
+</main>
+</body>
+</html>

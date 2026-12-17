@@ -125,6 +125,20 @@ services:
       CORE_AUTH_PUBLIC_KEY_FILE: /run/secrets/auth/public.pem
       CORE_TLS_DIR: /run/secrets/tls
       CORE_DOCS_DIR: /data/kyc-documents
+      CORE_RAILS_URL: https://rails:9087
     resources:
       requests: {cpu: 50m, memory: 32Mi}
       limits: {memory: 256Mi}
+
+  # The world outside the bank, simulated: TIPS, GePG and the billers. Its
+  # API answers only core, over mTLS; its /dev/gepg page issues bills.
+  rails:
+    replicas: 1
+    ports: {http: 8087, internal: 9087}
+    database: rails-db
+    files: {tls: rails-tls}
+    env:
+      RAILS_TLS_DIR: /run/secrets/tls
+    resources:
+      requests: {cpu: 25m, memory: 32Mi}
+      limits: {memory: 128Mi}

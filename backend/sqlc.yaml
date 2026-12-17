@@ -108,3 +108,12 @@ sql:
               pointer: true
           - column: "*.trace_context"
             go_type: go.opentelemetry.io/otel/propagation.MapCarrier
+  - engine: postgresql
+    schema: db/rails/migrations
+    queries: db/rails/queries
+    gen:
+      go:
+        package: railsdb
+        out: internal/rails/railsdb
+        sql_package: pgx/v5
+        overrides: *overrides
