@@ -156,6 +156,13 @@ class _TileGrid extends StatelessWidget {
 
   final List<_Tile> tiles;
 
+  /// Two lines at most; one long word, like Mfanyabiashara, shrinks to fit
+  /// rather than breaking.
+  static Widget _label(String text, TextStyle? style) {
+    final t = Text(text, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: style);
+    return text.contains(' ') ? t : FittedBox(fit: BoxFit.scaleDown, child: t);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -197,13 +204,7 @@ class _TileGrid extends StatelessWidget {
                                       child: Icon(t.icon, color: fg, size: 22),
                                     ),
                                     const SizedBox(height: 7),
-                                    Text(
-                                      t.label,
-                                      textAlign: TextAlign.center,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.labelSmall?.copyWith(height: 1.2),
-                                    ),
+                                    _label(t.label, theme.textTheme.labelSmall?.copyWith(height: 1.2)),
                                   ],
                                 ),
                               ),
@@ -901,13 +902,7 @@ class _GepgScreenState extends ConsumerState<GepgScreen> {
                     decoration: InputDecoration(
                       labelText: l.controlNumber,
                       helperText: l.controlNumberHelp,
-                      suffixIcon: pill == null
-                          ? TextButton(
-                              key: const Key('find-bill'),
-                              onPressed: _busy ? null : _find,
-                              child: Text(l.findBill),
-                            )
-                          : Padding(padding: const EdgeInsets.all(10), child: pill),
+                      suffixIcon: pill == null ? null : Padding(padding: const EdgeInsets.all(10), child: pill),
                     ),
                     style: theme.textTheme.titleLarge?.copyWith(letterSpacing: 0.8),
                     keyboardType: TextInputType.number,
@@ -1359,6 +1354,39 @@ class PaymentReceipt extends StatelessWidget {
           if (p.fromAccountNumber.isNotEmpty) ValueRow(label: l.fromAccount, value: p.fromAccountNumber),
           ValueRow(label: l.fee, value: formatMoney(p.fee, p.currency), valueKey: const Key('result-fee')),
           ValueRow(label: l.total, value: formatMoney(p.total, p.currency), strong: true),
+          if (p.token.isNotEmpty) ...[
+            const Divider(height: 20),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(l.lukuToken, style: theme.textTheme.bodySmall),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      tokenGroups(p.token),
+                      key: const Key('luku-token'),
+                      maxLines: 1,
+                      style: theme.textTheme.titleLarge?.copyWith(letterSpacing: 1, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const Key('copy-token'),
+                  tooltip: l.copyToken,
+                  icon: const Icon(Icons.copy, size: 20),
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: p.token));
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.tokenCopied)));
+                  },
+                ),
+              ],
+            ),
+          ],
         ],
         doneKey: const Key('done'),
         onDone: onDone,
@@ -1373,38 +1401,6 @@ class PaymentReceipt extends StatelessWidget {
           ),
         ),
         more: [
-          if (p.token.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            SolidCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l.lukuToken, style: theme.textTheme.bodySmall),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SelectableText(
-                          tokenGroups(p.token),
-                          key: const Key('luku-token'),
-                          style: theme.textTheme.titleLarge?.copyWith(letterSpacing: 1.2, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      IconButton(
-                        key: const Key('copy-token'),
-                        tooltip: l.copyToken,
-                        icon: const Icon(Icons.copy),
-                        onPressed: () {
-                          Clipboard.setData(ClipboardData(text: p.token));
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.tokenCopied)));
-                        },
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
           if (showList) ...[
             const SizedBox(height: 8),
             TextButton(onPressed: () => context.pushReplacement('/payments'), child: Text(l.viewPayments)),
@@ -1576,7 +1572,7 @@ class PaymentReceiptScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final payment = ref.watch(paymentProvider(id));
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(backgroundColor: Colors.transparent, surfaceTintColor: Colors.transparent),
       extendBodyBehindAppBar: true,
       body: AsyncView(
         value: payment,
@@ -1733,7 +1729,9 @@ class _LimitsScreenState extends ConsumerState<LimitsScreen> {
               onChanged: _saving != null
                   ? null
                   : (v) => setState(() {
-                      _draft[d.channel] = (v / unit).round() * unit;
+                      // Whole thousands; the last step reaches the most.
+                      final r = (v / unit).round() * unit;
+                      _draft[d.channel] = d.max - v < unit ? d.max : r;
                       _error = null;
                     }),
             ),
