@@ -1,0 +1,146 @@
+# Cash without a card, standing orders, and asking for money, through the
+# gateway. Agents, ATMs and merchants are the rails service: nothing real
+# is paid out. Run make seed-demo first: Amina and Baraka have money.
+#
+# Making a code, setting up a standing order and paying a request each need
+# a confirm token, used once: send "Confirm" again before each.
+@baseUrl = http://localhost:8090
+@rails = http://localhost:8087
+@password = correct horse battery staple
+@amina = {{aminaLogin.response.body.access_token}}
+@baraka = {{barakaLogin.response.body.access_token}}
+@accountId = {{accounts.response.body.accounts[0].id}}
+@barakaAccount = {{barakaAccounts.response.body.accounts[0].id}}
+@barakaNumber = {{barakaAccounts.response.body.accounts[0].account_number}}
+@confirm = {{confirm.response.body.confirm_token}}
+
+### Amina signs in
+# @name aminaLogin
+POST {{baseUrl}}/v1/auth/login
+Content-Type: application/json
+
+{"email": "amina@example.com", "password": "{{password}}"}
+
+### Her accounts: each product says its cash_fee
+# @name accounts
+GET {{baseUrl}}/v1/accounts
+Authorization: Bearer {{amina}}
+
+### Confirm: send again before each step that moves money
+# @name confirm
+POST {{baseUrl}}/v1/auth/confirm
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+
+{"password": "{{password}}"}
+
+## Cash with a code, at an agent or an ATM
+
+### Agents and ATMs, searched by name, area or region
+GET {{baseUrl}}/v1/agents?q=kariakoo
+Authorization: Bearer {{amina}}
+
+### A code for TSh 100,000 at an agent: the money and fee are held now, the
+### code shown this once, for 30 minutes. An ATM takes TSh 10,000 steps.
+# @name code
+POST {{baseUrl}}/v1/accounts/{{accountId}}/withdrawals
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+Idempotency-Key: cash-walkthrough-1
+X-Confirm-Token: {{confirm}}
+
+{"place": "agent", "amount": 10000000}
+
+### The agent pays it out: her phone, the code and the amount must all match.
+### Or use the form at http://localhost:8087/dev/gepg
+POST {{rails}}/dev/payouts
+Content-Type: application/json
+
+{"agent": "AG-001", "phone": "0754000101", "code": "{{code.response.body.code}}", "amount": 10000000}
+
+### Her codes: waiting first, then the rest. The codes themselves aren't shown again.
+GET {{baseUrl}}/v1/withdrawals
+Authorization: Bearer {{amina}}
+
+### Cancel a waiting code: no PIN, everything comes back
+DELETE {{baseUrl}}/v1/withdrawals/{{code.response.body.id}}
+Authorization: Bearer {{amina}}
+
+## Standing orders
+
+### Baraka's account, to pay and to ask
+# @name barakaLogin
+POST {{baseUrl}}/v1/auth/login
+Content-Type: application/json
+
+{"email": "baraka@example.com", "password": "{{password}}"}
+
+###
+# @name barakaAccounts
+GET {{baseUrl}}/v1/accounts
+Authorization: Bearer {{baraka}}
+
+### Monthly on the 25th, TSh 50,000 to Baraka (send Confirm first). Also
+### "kind": "tips" with institution and account, or "biller" with biller
+### and reference; weekly takes day 1, Monday, to 7.
+# @name order
+POST {{baseUrl}}/v1/standing-orders
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+Idempotency-Key: order-walkthrough-1
+X-Confirm-Token: {{confirm}}
+
+{"from_account_id": "{{accountId}}", "kind": "transfer", "to_account_number": "{{barakaNumber}}", "amount": 5000000, "note": "Rent", "frequency": "monthly", "day": 25, "start_date": "2026-12-25"}
+
+### The job pays orders due each morning at 06:30. An admin can run it as of
+### a day, in development: sign in as admin in staff.http first.
+# POST {{baseUrl}}/v1/staff/jobs/standing-orders/run
+# {"as_of": "2026-12-25T06:30:00+03:00"}
+
+### The order, with its last runs
+GET {{baseUrl}}/v1/standing-orders/{{order.response.body.id}}
+Authorization: Bearer {{amina}}
+
+### Pause it (or "active" to resume): no PIN
+PATCH {{baseUrl}}/v1/standing-orders/{{order.response.body.id}}
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+
+{"status": "paused"}
+
+### Cancel it
+DELETE {{baseUrl}}/v1/standing-orders/{{order.response.body.id}}
+Authorization: Bearer {{amina}}
+
+## Asking for money
+
+### Amina asks Baraka for TSh 20,000: no PIN, it moves nothing
+# @name request
+POST {{baseUrl}}/v1/requests
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+
+{"account_id": "{{accountId}}", "payer_account_number": "{{barakaNumber}}", "amount": 2000000, "note": "Lunch"}
+
+### Baraka sees it, asked of him
+GET {{baseUrl}}/v1/requests
+Authorization: Bearer {{baraka}}
+
+### Baraka pays it: a transfer naming the request, as asked. Needs a confirm
+### token of his own: POST /v1/auth/confirm with his token first.
+POST {{baseUrl}}/v1/accounts/{{barakaAccount}}/transfers
+Authorization: Bearer {{baraka}}
+Content-Type: application/json
+Idempotency-Key: request-walkthrough-1
+X-Confirm-Token: {{confirm}}
+
+{"to_account_number": "{{request.response.body.to_account_number}}", "amount": 2000000, "note": "Lunch", "request_id": "{{request.response.body.id}}"}
+
+### Or declines it (Amina cancels her own with DELETE)
+POST {{baseUrl}}/v1/requests/{{request.response.body.id}}/decline
+Authorization: Bearer {{baraka}}
+
+## Merchant QR codes, for Scan QR in the app
+
+### A code for a set amount, as a PNG; .txt gives the payload
+GET {{rails}}/dev/qr/123456.png?amount=35000
