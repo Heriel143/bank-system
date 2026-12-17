@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kilele_bank/api/api_exception.dart';
 import 'package:kilele_bank/api/models.dart';
+import 'package:kilele_bank/screens/pay_screens.dart' show firstRun;
 
 import 'money_test.dart' show aminaBank, grace;
 import 'support/fake_api.dart';
@@ -55,6 +56,16 @@ void main() {
         runs: runs,
       );
 
+  test('the first payment: on or after the start, as the server counts', () {
+    final thu = DateTime(2026, 12, 17); // a Thursday
+    expect(firstRun(monthly: true, day: 25, start: thu), DateTime(2026, 12, 25));
+    expect(firstRun(monthly: true, day: 17, start: thu), thu);
+    expect(firstRun(monthly: true, day: 5, start: thu), DateTime(2027, 1, 5));
+    expect(firstRun(monthly: false, day: 4, start: thu), thu);
+    expect(firstRun(monthly: false, day: 5, start: thu), DateTime(2026, 12, 18));
+    expect(firstRun(monthly: false, day: 1, start: thu), DateTime(2026, 12, 21));
+  });
+
   testWidgets('none yet: says what they are for', (tester) async {
     await openOrders(tester, aminaBank());
     expect(find.textContaining('No standing orders yet'), findsOneWidget);
@@ -76,6 +87,9 @@ void main() {
     await tester.enterText(find.byKey(const Key('order-note')), 'Rent');
     await tap(tester, 'order-save');
     expect(api.newOrders, isEmpty, reason: 'nothing is set up before the PIN');
+    // One "To": the payee, then their account number.
+    expect(find.text('To'), findsOneWidget);
+    expect(find.text('Account number'), findsWidgets);
     await tap(tester, 'confirm-button');
     await confirmPinIfAsked(tester);
 
@@ -153,7 +167,7 @@ void main() {
     await tap(tester, 'order-so9');
     expect(find.byKey(const Key('order-paused-note')), findsOneWidget);
     expect(find.text("Didn't go"), findsOneWidget);
-    expect(find.textContaining('Every month on the 25th, from'), findsOneWidget);
+    expect(find.text('Every month on the 25th'), findsOneWidget);
 
     await tap(tester, 'order-toggle');
     expect(api.calls, contains('orderStatus:so9:active'));

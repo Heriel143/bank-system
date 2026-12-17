@@ -1241,6 +1241,8 @@ class _BillPayScreenState extends ConsumerState<BillPayScreen> {
                           TextFormField(
                             key: const Key('bill-reference'),
                             controller: _reference,
+                            // From a merchant's code: that merchant, not another.
+                            readOnly: widget.reference != null,
                             decoration: InputDecoration(
                               labelText: b.refLabelIn(language),
                               prefixText: b.category == 'airtime' ? '+255 ' : null,

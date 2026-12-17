@@ -107,11 +107,13 @@ void main() {
     await tap(tester, 'request-rq9');
     expect(find.text('Grace M. asks you'), findsOneWidget);
     await tap(tester, 'request-pay');
+    expect(find.text('To'), findsOneWidget, reason: 'the payee, then their account number');
+    expect(find.text('For'), findsOneWidget);
     await tap(tester, 'confirm-button');
     await confirmPinIfAsked(tester);
     final sent = api.sends.single.request;
     expect((sent.toAccountNumber, sent.amount, sent.note, sent.requestId), (grace, 2000000, 'Lunch', 'rq9'));
-    expect(find.byKey(const Key('request-paid')), findsOneWidget);
+    expect(find.text('Grace M. has been paid.'), findsOneWidget);
     expect(find.byKey(const Key('request-pay')), findsNothing);
   });
 

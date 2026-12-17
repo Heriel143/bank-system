@@ -156,13 +156,14 @@ func note(evt events.Event) (*Note, error) {
 // opens the order.
 func orderNote(typ string, o coreevents.StandingOrder) *Note {
 	amount := tsh(o.Amount, o.Currency)
+	next, nextSw := longDate(o.NextRun)
 	n := &Note{Kind: KindMoney, Link: "standing-order:" + o.ID.String()}
 	why, whySw := orderReason(o.Reason)
 	switch typ {
 	case coreevents.StandingOrderRan:
 		n.Title, n.TitleSw = "Standing order paid", "Agizo la kudumu limelipwa"
-		n.Body = stop(amount+" to "+o.PayeeName) + " Next on " + o.NextRun + "."
-		n.BodySw = stop(amount+" kwa "+o.PayeeName) + " Tena tarehe " + o.NextRun + "."
+		n.Body = stop(amount+" to "+o.PayeeName) + " Next on " + next + "."
+		n.BodySw = stop(amount+" kwa "+o.PayeeName) + " Tena tarehe " + nextSw + "."
 		if o.Result == "held" {
 			n.Body = amount + " to " + o.PayeeName + " is with the bank for a check."
 			n.BodySw = amount + " kwa " + o.PayeeName + " zinakaguliwa na benki."
@@ -173,8 +174,8 @@ func orderNote(typ string, o coreevents.StandingOrder) *Note {
 		}
 	case coreevents.StandingOrderFailed:
 		n.Title, n.TitleSw = "Standing order didn't go", "Agizo la kudumu halikwenda"
-		n.Body = amount + " to " + o.PayeeName + ": " + why + ". We'll try again on " + o.NextRun + "."
-		n.BodySw = amount + " kwa " + o.PayeeName + ": " + whySw + ". Tutajaribu tena tarehe " + o.NextRun + "."
+		n.Body = amount + " to " + o.PayeeName + ": " + why + ". We'll try again on " + next + "."
+		n.BodySw = amount + " kwa " + o.PayeeName + ": " + whySw + ". Tutajaribu tena tarehe " + nextSw + "."
 	default:
 		n.Kind = KindSecurity
 		n.Title, n.TitleSw = "Standing order paused", "Agizo la kudumu limesimamishwa"
@@ -209,6 +210,18 @@ func requestNote(typ string, m coreevents.MoneyRequest) *Note {
 		n.BodySw = m.Payer.MaskedName + " amekataa ombi lako la " + amount + "."
 	}
 	return n
+}
+
+// longDate is 2027-01-25 as people write it: 25 Jan 2027, and 25 Januari
+// 2027 in Kiswahili. Anything else stays as it came.
+func longDate(iso string) (string, string) {
+	d, err := time.Parse("2006-01-02", iso)
+	if err != nil {
+		return iso, iso
+	}
+	sw := [...]string{"Januari", "Februari", "Machi", "Aprili", "Mei", "Juni", "Julai", "Agosti",
+		"Septemba", "Oktoba", "Novemba", "Desemba"}[d.Month()-1]
+	return d.Format("2 Jan 2006"), fmt.Sprintf("%d %s %d", d.Day(), sw, d.Year())
 }
 
 // stop ends a sentence, once: Grace M. already has its full stop.

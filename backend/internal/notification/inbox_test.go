@@ -172,7 +172,8 @@ func TestWithdrawalNotes(t *testing.T) {
 func TestOrderNotes(t *testing.T) {
 	o := coreevents.StandingOrder{ID: uuid.New(), PayeeName: "Grace M.", Amount: 5000000, Currency: "TZS",
 		Result: "failed", Reason: "insufficient_funds", NextRun: "2027-01-25", Status: "active"}
-	if n := orderNote(coreevents.StandingOrderFailed, o); n.Body != "TSh 50,000 to Grace M.: not enough money. We'll try again on 2027-01-25." ||
+	if n := orderNote(coreevents.StandingOrderFailed, o); n.Body != "TSh 50,000 to Grace M.: not enough money. We'll try again on 25 Jan 2027." ||
+		n.BodySw != "TSh 50,000 kwa Grace M.: pesa haitoshi. Tutajaribu tena tarehe 25 Januari 2027." ||
 		n.Link != "standing-order:"+o.ID.String() {
 		t.Errorf("failed: %+v", n)
 	}

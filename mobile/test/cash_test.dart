@@ -59,6 +59,34 @@ void main() {
     expect(find.text('Give your phone number and this code'), findsOneWidget);
   });
 
+  testWidgets('paid out at the agent while the code is open: the screen says so', (tester) async {
+    final api = aminaBank();
+    await openWithdraw(tester, api);
+    await tap(tester, 'withdraw-get');
+    await confirm(tester);
+    expect(find.byKey(const Key('withdraw-code')), findsOneWidget);
+    final w = api.withdrawalList.single;
+    api.withdrawalList[0] = Withdrawal(
+      id: w.id,
+      accountId: w.accountId,
+      place: w.place,
+      amount: w.amount,
+      fee: w.fee,
+      currency: w.currency,
+      status: WithdrawalStatus.used,
+      expiresAt: w.expiresAt,
+      usedBy: 'Ubungo Bus Stand Agency',
+      createdAt: w.createdAt,
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('TSh 100,000.00 paid out'), findsOneWidget);
+    expect(find.text('At Ubungo Bus Stand Agency. Count your cash before you leave.'), findsOneWidget);
+    expect(find.byKey(const Key('withdraw-code')), findsNothing);
+    await tap(tester, 'withdraw-done');
+    expect(find.byKey(const Key('withdraw-get')), findsOneWidget);
+  });
+
   testWidgets('cancelled: asks once, then the money is back', (tester) async {
     final api = aminaBank();
     await openWithdraw(tester, api);

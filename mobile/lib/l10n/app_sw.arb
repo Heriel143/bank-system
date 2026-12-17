@@ -720,7 +720,7 @@
   "requestDeclineAsk": "Kataa ombi hili? {name} ataambiwa.",
   "requestCancel": "Futa ombi",
   "requestKeep": "Liache",
-  "requestPaidNote": "Imelipwa. Pesa zinaenda kwa {name}.",
+  "requestPaidNote": "{name} amelipwa.",
   "requestStatusPending": "Linasubiri",
   "requestStatusPaying": "Linalipwa",
   "requestStatusPaid": "Limelipwa",
@@ -731,5 +731,9 @@
   "errTooManyRequests": "Una maombi 10 yanayosubiri tayari. Futa moja kwanza.",
   "errRequestNotPending": "Ombi hili haliwezi kulipwa au kubadilishwa sasa.",
   "errRequestMismatch": "Lipa ombi kama lilivyoombwa.",
-  "issueAskYourself": "Akaunti hii ni yako: mwombe mtu mwingine"
+  "issueAskYourself": "Akaunti hii ni yako: mwombe mtu mwingine",
+  "withdrawPaidOut": "{amount} zimetolewa",
+  "withdrawPaidAt": "Kwa {place}. Hesabu pesa zako kabla hujaondoka.",
+  "withdrawDone": "Imekamilika",
+  "requestFor": "Kwa ajili ya"
 }

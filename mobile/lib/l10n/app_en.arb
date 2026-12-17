@@ -1370,7 +1370,7 @@
   "@requestDeclineAsk": {"placeholders": {"name": {"type": "String"}}},
   "requestCancel": "Cancel request",
   "requestKeep": "Keep it",
-  "requestPaidNote": "Paid. The money is on its way to {name}.",
+  "requestPaidNote": "{name} has been paid.",
   "@requestPaidNote": {"placeholders": {"name": {"type": "String"}}},
   "requestStatusPending": "Waiting",
   "requestStatusPaying": "Being paid",
@@ -1382,5 +1382,11 @@
   "errTooManyRequests": "You have 10 requests waiting already. Cancel one first.",
   "errRequestNotPending": "This request can't be paid or changed now.",
   "errRequestMismatch": "Pay the request as it was asked.",
-  "issueAskYourself": "This account is yours: ask someone else"
+  "issueAskYourself": "This account is yours: ask someone else",
+  "withdrawPaidOut": "{amount} paid out",
+  "@withdrawPaidOut": {"placeholders": {"amount": {"type": "String"}}},
+  "withdrawPaidAt": "At {place}. Count your cash before you leave.",
+  "@withdrawPaidAt": {"placeholders": {"place": {"type": "String"}}},
+  "withdrawDone": "Done",
+  "requestFor": "For"
 }

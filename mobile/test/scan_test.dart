@@ -60,6 +60,10 @@ void main() {
     await tap(tester, 'scan-use');
     expect(find.byKey(const Key('bill-amount-fixed')), findsOneWidget);
     expect(find.byKey(const Key('amount')), findsNothing);
+    final merchant = tester.widget<EditableText>(
+      find.descendant(of: find.byKey(const Key('bill-reference')), matching: find.byType(EditableText)),
+    );
+    expect(merchant.readOnly, isTrue, reason: "the code's merchant, not another");
     expect(find.text('TSh 35,000.00'), findsWidgets);
     await tap(tester, 'pay-biller');
     await tap(tester, 'confirm-button');

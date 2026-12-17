@@ -349,8 +349,8 @@ class _RequestScreenState extends ConsumerState<RequestScreen> {
         currency: m.currency,
         rows: [
           (l.payeeLabel, m.name),
-          (l.toLabel, m.toAccountNumber),
-          if (m.note.isNotEmpty) (l.orderNoteLabel, m.note),
+          (l.accountNumberLabel, m.toAccountNumber),
+          if (m.note.isNotEmpty) (l.requestFor, m.note),
           (l.fromAccount, '${from.product.name} · ${from.accountNumber}'),
           if (fee != null) (l.fee, formatMoney(fee, from.currency)),
         ],
@@ -447,7 +447,7 @@ class _RequestScreenState extends ConsumerState<RequestScreen> {
                 ),
                 if (m.status == RequestStatus.paid && m.incoming) ...[
                   const SizedBox(height: 12),
-                  NoticeCard(key: const Key('request-paid'), text: l.requestPaidNote(m.name)),
+                  _Confirmed(l.requestPaidNote(m.name), key: const Key('request-paid')),
                 ],
                 if (open && m.incoming && from != null) ...[
                   const SizedBox(height: 18),

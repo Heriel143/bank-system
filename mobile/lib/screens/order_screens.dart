@@ -25,6 +25,17 @@ String _weekday(BuildContext context, int day, {bool short = false}) {
   return (short ? DateFormat.E(locale) : DateFormat.EEEE(locale)).format(d);
 }
 
+/// The first date on or after [start] that a schedule pays: the server's
+/// nextDue, for what the form says before it's saved.
+DateTime firstRun({required bool monthly, required int day, required DateTime start}) {
+  final from = DateTime(start.year, start.month, start.day);
+  if (monthly) {
+    final here = DateTime(from.year, from.month, day);
+    return here.isBefore(from) ? DateTime(from.year, from.month + 1, day) : here;
+  }
+  return from.add(Duration(days: (day - from.weekday + 7) % 7));
+}
+
 String _orderDate(BuildContext context, DateTime d) =>
     DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(d);
 
@@ -83,7 +94,8 @@ class StandingOrdersScreen extends ConsumerWidget {
                             title: o.payeeName,
                             subtitle:
                                 '${formatMoney(o.amount, o.currency)} · '
-                                '${orderSchedule(context, monthly: o.monthly, day: o.day)}',
+                                '${orderSchedule(context, monthly: o.monthly, day: o.day)}'
+                                '${o.status.live ? '\n${l.orderNext}: ${_orderDate(context, o.nextRun)}' : ''}',
                             trailing: _orderPill(l, o.status),
                             onTap: () => context.push('/standing-orders/${o.id}'),
                           ),
@@ -258,7 +270,13 @@ class _NewStandingOrderScreenState extends ConsumerState<NewStandingOrderScreen>
     if (!_form.currentState!.validate()) return;
     final amount = parseMoney(_amount.text, from.currency)!;
     final payee = _payee!;
-    final schedule = orderSchedule(context, monthly: _monthly, day: _day, from: _start, until: _end);
+    final schedule = orderSchedule(
+      context,
+      monthly: _monthly,
+      day: _day,
+      from: firstRun(monthly: _monthly, day: _day, start: _start),
+      until: _end,
+    );
     final fee = switch (_kind) {
       OrderKind.transfer => transferFee(from, own: false),
       OrderKind.tips => tipsFee(from),
@@ -289,7 +307,7 @@ class _NewStandingOrderScreenState extends ConsumerState<NewStandingOrderScreen>
         currency: from.currency,
         rows: [
           (l.payeeLabel, payee.name),
-          (l.orderTo, payee.number),
+          (_numberLabel(context), payee.number),
           (l.orderSchedule, schedule),
           (l.fromAccount, '${from.product.name} · ${from.accountNumber}'),
           if (fee != null) (l.fee, formatMoney(fee, from.currency)),
@@ -469,7 +487,13 @@ class _NewStandingOrderScreenState extends ConsumerState<NewStandingOrderScreen>
                     ),
                   const SizedBox(height: 6),
                   Text(
-                    orderSchedule(context, monthly: _monthly, day: _day, from: _start, until: _end),
+                    orderSchedule(
+                      context,
+                      monthly: _monthly,
+                      day: _day,
+                      from: firstRun(monthly: _monthly, day: _day, start: _start),
+                      until: _end,
+                    ),
                     key: const Key('order-schedule'),
                     style: theme.textTheme.bodySmall,
                   ),
@@ -514,6 +538,21 @@ class _NewStandingOrderScreenState extends ConsumerState<NewStandingOrderScreen>
         },
       ),
     );
+  }
+
+  /// What the payee's number is called: an account, a phone, a meter.
+  String _numberLabel(BuildContext context) {
+    final l = context.l10n;
+    return switch (_kind) {
+      OrderKind.transfer => l.accountNumberLabel,
+      OrderKind.tips => _isWallet ? l.phoneNumber : l.accountNumberLabel,
+      OrderKind.biller =>
+        (ref.read(billersProvider).value ?? const <Biller>[])
+                .where((b) => b.code == _biller)
+                .firstOrNull
+                ?.refLabelIn(Localizations.localeOf(context).languageCode) ??
+            l.accountNumberLabel,
+    };
   }
 
   List<Widget> _payeeFields(BuildContext context) {
@@ -679,126 +718,130 @@ class _StandingOrderScreenState extends ConsumerState<StandingOrderScreen> {
       body: AsyncView(
         value: order,
         onRetry: () => ref.invalidate(standingOrderProvider(widget.id)),
-        data: (o) => FormWidth(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-            children: [
-              FrostedCard(
-                padding: const EdgeInsets.all(22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: Text(o.payeeName, style: theme.textTheme.titleMedium)),
-                        _orderPill(l, o.status),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      formatMoney(o.amount, o.currency),
-                      key: const Key('order-amount'),
-                      style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w300),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(orderSchedule(context, monthly: o.monthly, day: o.day, from: o.startDate, until: o.endDate)),
-                  ],
+        data: (o) => RefreshIndicator(
+          onRefresh: () => ref.refresh(standingOrderProvider(widget.id).future),
+          child: FormWidth(
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+              children: [
+                FrostedCard(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text(o.payeeName, style: theme.textTheme.titleMedium)),
+                          _orderPill(l, o.status),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        formatMoney(o.amount, o.currency),
+                        key: const Key('order-amount'),
+                        style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w300),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(orderSchedule(context, monthly: o.monthly, day: o.day, until: o.endDate)),
+                    ],
+                  ),
                 ),
-              ),
-              if (o.status == OrderStatus.paused && o.failures >= 3) ...[
-                const SizedBox(height: 12),
-                NoticeCard(key: const Key('order-paused-note'), text: l.orderPausedNote),
-              ],
-              const SizedBox(height: 14),
-              SolidCard(
-                padding: const EdgeInsets.all(8),
-                child: Column(
-                  children: [
-                    if (o.status.live)
-                      BotTile(icon: Icons.event, title: l.orderNext, subtitle: _orderDate(context, o.nextRun)),
-                    BotTile(
-                      icon: Icons.north_east,
-                      title: l.orderTo,
-                      subtitle: [
-                        if (o.targetName.isNotEmpty) o.targetName,
-                        o.reference.isNotEmpty ? o.reference : o.target,
-                      ].join(' · '),
-                    ),
-                    BotTile(
-                      icon: Icons.account_balance_wallet_outlined,
-                      title: l.fromAccount,
-                      subtitle: o.fromAccountNumber,
-                    ),
-                    if (o.note.isNotEmpty) BotTile(icon: Icons.notes, title: o.note),
-                  ],
-                ),
-              ),
-              if (o.runs.isNotEmpty) ...[
-                const SizedBox(height: 18),
-                SectionTitle(l.orderRuns),
-                const SizedBox(height: 8),
+                if (o.status == OrderStatus.paused && o.failures >= 3) ...[
+                  const SizedBox(height: 12),
+                  NoticeCard(key: const Key('order-paused-note'), text: l.orderPausedNote),
+                ],
+                const SizedBox(height: 14),
                 SolidCard(
                   padding: const EdgeInsets.all(8),
                   child: Column(
                     children: [
-                      for (final r in o.runs)
-                        BotTile(
-                          icon: switch (r.result) {
-                            'paid' => Icons.check,
-                            'held' => Icons.hourglass_top,
-                            _ => Icons.close,
-                          },
-                          title: switch (r.result) {
-                            'paid' => l.orderRunPaid,
-                            'held' => l.orderRunHeld,
-                            _ => l.orderRunFailed,
-                          },
-                          subtitle: [
-                            _orderDate(context, r.date),
-                            if (r.reason.isNotEmpty)
-                              errorText(l, ApiException(code: r.reason, message: r.reason, status: 422)),
-                          ].join(' · '),
-                          onTap: r.paymentId != null ? () => context.push('/payments/${r.paymentId}') : null,
-                        ),
+                      if (o.status.live)
+                        BotTile(icon: Icons.event, title: l.orderNext, subtitle: _orderDate(context, o.nextRun)),
+                      BotTile(
+                        icon: Icons.north_east,
+                        title: l.orderTo,
+                        subtitle: [
+                          if (o.targetName.isNotEmpty) o.targetName,
+                          o.reference.isNotEmpty ? o.reference : o.target,
+                        ].join(' · '),
+                      ),
+                      BotTile(
+                        icon: Icons.account_balance_wallet_outlined,
+                        title: l.fromAccount,
+                        subtitle: o.fromAccountNumber,
+                      ),
+                      if (o.note.isNotEmpty) BotTile(icon: Icons.notes, title: o.note),
                     ],
                   ),
                 ),
-              ],
-              if (o.status.live) ...[
-                const SizedBox(height: 22),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        key: const Key('order-cancel'),
-                        onPressed: _busy ? null : _cancel,
-                        child: FittedBox(fit: BoxFit.scaleDown, child: Text(l.orderCancel)),
-                      ),
+                if (o.runs.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  SectionTitle(l.orderRuns),
+                  const SizedBox(height: 8),
+                  SolidCard(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(
+                      children: [
+                        for (final r in o.runs)
+                          BotTile(
+                            icon: switch (r.result) {
+                              'paid' => Icons.check,
+                              'held' => Icons.hourglass_top,
+                              _ => Icons.close,
+                            },
+                            title: switch (r.result) {
+                              'paid' => l.orderRunPaid,
+                              'held' => l.orderRunHeld,
+                              _ => l.orderRunFailed,
+                            },
+                            subtitle: [
+                              _orderDate(context, r.date),
+                              if (r.reason.isNotEmpty)
+                                errorText(l, ApiException(code: r.reason, message: r.reason, status: 422)),
+                            ].join(' · '),
+                            onTap: r.paymentId != null ? () => context.push('/payments/${r.paymentId}') : null,
+                          ),
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton(
-                        key: const Key('order-toggle'),
-                        onPressed: _busy
-                            ? null
-                            : () => _change(
-                                () => ref
-                                    .read(apiProvider)
-                                    .setStandingOrderStatus(
-                                      widget.id,
-                                      o.status == OrderStatus.paused ? OrderStatus.active : OrderStatus.paused,
-                                    ),
-                              ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(o.status == OrderStatus.paused ? l.orderResume : l.orderPause),
+                  ),
+                ],
+                if (o.status.live) ...[
+                  const SizedBox(height: 22),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          key: const Key('order-cancel'),
+                          onPressed: _busy ? null : _cancel,
+                          child: FittedBox(fit: BoxFit.scaleDown, child: Text(l.orderCancel)),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton(
+                          key: const Key('order-toggle'),
+                          onPressed: _busy
+                              ? null
+                              : () => _change(
+                                  () => ref
+                                      .read(apiProvider)
+                                      .setStandingOrderStatus(
+                                        widget.id,
+                                        o.status == OrderStatus.paused ? OrderStatus.active : OrderStatus.paused,
+                                      ),
+                                ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(o.status == OrderStatus.paused ? l.orderResume : l.orderPause),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

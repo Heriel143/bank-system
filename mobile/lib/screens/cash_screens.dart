@@ -43,6 +43,11 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
   /// The code just made: shown here only, once.
   Withdrawal? _code;
   Timer? _tick;
+  int _ticks = 0;
+
+  /// The code as the bank last told it: used at an agent, or given back
+  /// some other way, while this screen was open.
+  Withdrawal? _finished;
 
   @override
   void dispose() {
@@ -105,10 +110,17 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
       _refresh(ref, from.id);
       ref.invalidate(withdrawalsProvider);
       _attempt.reset();
-      setState(() => _code = w);
+      setState(() {
+        _code = w;
+        _finished = null;
+      });
       _tick?.cancel();
+      _ticks = 0;
       _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
+        if (!mounted) return;
+        setState(() {});
+        // Every few seconds, ask whether the agent has paid it out.
+        if (++_ticks % 5 == 0) _check();
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -121,6 +133,21 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
       _form.currentState?.validate();
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _check() async {
+    final code = _code;
+    if (code == null || _finished != null) return;
+    try {
+      final now = (await ref.read(apiProvider).withdrawals()).where((w) => w.id == code.id).firstOrNull;
+      if (!mounted || now == null || now.waiting || _code?.id != code.id) return;
+      _tick?.cancel();
+      _refresh(ref, code.accountId);
+      ref.invalidate(withdrawalsProvider);
+      setState(() => _finished = now);
+    } on ApiException {
+      // Offline for a moment: the next tick asks again.
     }
   }
 
@@ -174,12 +201,16 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
         child: _code != null
             ? _CodeView(
                 code: _code!,
+                finished: _finished,
                 busy: _busy,
                 onCancel: () => _cancel(_code!),
                 onAnother: () {
                   _tick?.cancel();
                   ref.invalidate(withdrawalsProvider);
-                  setState(() => _code = null);
+                  setState(() {
+                    _code = null;
+                    _finished = null;
+                  });
                 },
               )
             : _formView(context),
@@ -341,9 +372,16 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
 /// The code card, as the design draws it: six digits, the time left, the
 /// steps, and Cancel and Find an agent.
 class _CodeView extends StatelessWidget {
-  const _CodeView({required this.code, required this.busy, required this.onCancel, required this.onAnother});
+  const _CodeView({
+    required this.code,
+    this.finished,
+    required this.busy,
+    required this.onCancel,
+    required this.onAnother,
+  });
 
   final Withdrawal code;
+  final Withdrawal? finished;
   final bool busy;
   final VoidCallback onCancel;
   final VoidCallback onAnother;
@@ -356,6 +394,40 @@ class _CodeView extends StatelessWidget {
     final total = code.expiresAt.difference(code.createdAt).inSeconds.clamp(1, 1 << 30);
     final expired = left.inSeconds <= 0;
     final atm = code.place == CashPlace.atm;
+    final done = finished;
+    if (done != null) {
+      final used = done.status == WithdrawalStatus.used;
+      return SafeArea(
+        child: FormWidth(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            children: [
+              FrostedCard(
+                key: const Key('withdraw-finished'),
+                padding: const EdgeInsets.fromLTRB(22, 28, 22, 28),
+                child: Column(
+                  children: [
+                    Icon(used ? Icons.check_circle_outline : Icons.undo, size: 44),
+                    const SizedBox(height: 12),
+                    Text(
+                      used ? l.withdrawPaidOut(formatMoney(done.amount, done.currency)) : l.withdrawCancelled,
+                      textAlign: TextAlign.center,
+                      style: used ? theme.textTheme.titleLarge : theme.textTheme.bodyLarge,
+                    ),
+                    if (used && done.usedBy.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(l.withdrawPaidAt(done.usedBy), textAlign: TextAlign.center),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              FilledButton(key: const Key('withdraw-done'), onPressed: onAnother, child: Text(l.withdrawDone)),
+            ],
+          ),
+        ),
+      );
+    }
     final steps = [
       atm ? l.withdrawStepAtm : l.withdrawStepAgent,
       atm ? l.withdrawStepEnter : l.withdrawStepGive,
