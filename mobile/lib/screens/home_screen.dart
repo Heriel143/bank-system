@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,7 @@ import '../theme.dart';
 import '../util/money.dart';
 import '../widgets/bot/bot.dart';
 import '../widgets/common.dart';
+import 'notifications_screen.dart';
 
 /// Home: the chosen account's balance in the glow, what to do with it, the
 /// next loan instalment, and the latest few entries.
@@ -22,7 +25,24 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _hidden = false;
 
+  /// The bell checks for news every minute while Home is up; there are no
+  /// push notifications.
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    _poll = Timer.periodic(const Duration(seconds: 60), (_) => ref.invalidate(unreadNoticesProvider));
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
   Future<void> _refresh() {
+    ref.invalidate(unreadNoticesProvider);
     ref.invalidate(myLoansProvider);
     ref.invalidate(recentActivityProvider);
     return ref.refresh(accountsProvider.future);
@@ -55,13 +75,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       Row(
                         children: [
                           if (full.isNotEmpty) ...[Initials(full), const SizedBox(width: 12)],
-                          if (first.isNotEmpty)
-                            Expanded(
-                              child: Semantics(
-                                header: true,
-                                child: Text(l.hello(first), style: theme.textTheme.headlineSmall),
-                              ),
-                            ),
+                          Expanded(
+                            child: first.isEmpty
+                                ? const SizedBox.shrink()
+                                : Semantics(
+                                    header: true,
+                                    child: Text(l.hello(first), style: theme.textTheme.headlineSmall),
+                                  ),
+                          ),
+                          const NotificationBell(),
                         ],
                       ),
                       const SizedBox(height: 22),

@@ -15,6 +15,7 @@ import '../util/idempotency.dart';
 import '../util/money.dart';
 import '../widgets/bot/bot.dart';
 import '../widgets/common.dart';
+import '../widgets/confirm_pin.dart';
 
 /// A 13-digit account number, once spaces are gone.
 final _accountNumber = RegExp(r'^\d{13}$');
@@ -89,6 +90,9 @@ class _SendMoneyScreenState extends ConsumerState<SendMoneyScreen> {
   /// customer reaches the confirmation, kept for every retry of the send,
   /// and dropped when they change the details.
   String? _key;
+
+  /// The confirm token for [_key]: a retry of the same send brings it again.
+  ({String key, String token})? _confirmed;
   Object? _sendError;
   Transfer? _result;
 
@@ -175,6 +179,14 @@ class _SendMoneyScreenState extends ConsumerState<SendMoneyScreen> {
     // A second tap before the button greys out or goes: one send is enough.
     if (_busy || _step != _Step.confirm) return;
     final d = _draft!;
+    final key = _key!;
+    var token = _confirmed?.key == key ? _confirmed!.token : null;
+    if (token == null) {
+      // The sheet is modal: no second tap while it's up.
+      token = await askToConfirm(context, title: context.l10n.payConfirmTitle);
+      if (!mounted || token == null) return;
+      _confirmed = (key: key, token: token);
+    }
     setState(() {
       _busy = true;
       _sendError = null;
@@ -185,7 +197,8 @@ class _SendMoneyScreenState extends ConsumerState<SendMoneyScreen> {
           .sendTransfer(
             d.from.id,
             TransferRequest(toAccountNumber: d.recipient.accountNumber, amount: d.amount, note: d.note),
-            idempotencyKey: _key!,
+            idempotencyKey: key,
+            confirmToken: token,
           );
       ref.invalidate(accountsProvider);
       ref.invalidate(accountProvider(d.from.id));
@@ -196,6 +209,7 @@ class _SendMoneyScreenState extends ConsumerState<SendMoneyScreen> {
         _step = _Step.result;
       });
     } on ApiException catch (e) {
+      if (e.code == 'confirm_required') _confirmed = null; // too late, or used: ask again
       if (!mounted) return;
       final l = context.l10n;
       const formFields = {'to_account_number', 'amount', 'note'};

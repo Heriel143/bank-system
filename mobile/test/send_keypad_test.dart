@@ -52,6 +52,7 @@ void main() {
     await tester.tap(find.byKey(const Key('confirm-send')));
     await tester.tap(find.byKey(const Key('confirm-send')), warnIfMissed: false);
     await tester.pumpAndSettle();
+    await confirmPinIfAsked(tester);
     expect(api.sends, hasLength(1));
     expect(api.sends.single.request.amount, 5000000);
     expect(find.byKey(const Key('transfer-result')), findsOneWidget);

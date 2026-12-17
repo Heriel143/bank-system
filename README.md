@@ -2,7 +2,7 @@
 
 A core banking system for a two-branch bank in Tanzania, built as a portfolio project: a Go backend of services around a double-entry ledger, a Flutter app for customers, and a React portal for bank staff.
 
-> **Status:** Phases 1–4 are done: staff identity, branches and KYC; accounts, tellers and cash; transfers, interest, fees, month-end and statements; and loans, with the Flutter app and the React staff portal. Phase 5a, the customer app's new look as **BOT** and sign-in with a 4-digit PIN on a trusted phone, is in progress.
+> **Status:** Phases 1–4 are done: staff identity, branches and KYC; accounts, tellers and cash; transfers, interest, fees, month-end and statements; and loans, with the Flutter app and the React staff portal. Phase 5 is in progress: 5a gave the customer app its new look as **BOT**, with sign-in by a 4-digit PIN on a trusted phone; 5b added confirming payments with the PIN or a fingerprint, and the notification inbox.
 
 ## Repository layout
 
@@ -20,9 +20,9 @@ Go services in one module, each with its own PostgreSQL database, talking over H
 |---|---|---|
 | gateway | 8090 | The only public entry point: JWT checks for customers and staff, rate limits, routing |
 | wallet | 8081, gRPC 9081 | The double-entry ledger, holds, idempotency, currency conversion |
-| auth | 8082 | Customer and staff logins, argon2id passwords, EdDSA access tokens, rotating refresh tokens |
+| auth | 8082 | Customer and staff logins, PINs on trusted phones, fingerprint sign-in, payment confirm tokens, EdDSA access tokens, rotating refresh tokens |
 | transfer | 8083 | Transfers as sagas, risk rules and manual review |
-| notification | 8084 | Emails from events, idempotent consumers, a dead-letter queue |
+| notification | 8084 | Emails and the in-app inbox (English and Swahili) from events, idempotent consumers, a dead-letter queue |
 | webhook | 8085 | Signed webhook deliveries with retries and replay |
 | core | 8086 | Branches, customers and KYC; accounts, tills and cash; transfers, interest, fees and statements; loans; with an audit trail |
 
@@ -30,6 +30,7 @@ Rules the code never breaks:
 - Money is an `int64` count of minor units, never a float.
 - Balances are derived from ledger entries, and every transaction balances in every currency.
 - Every write that moves money is idempotent, and events leave through a transactional outbox.
+- A customer's payment needs a confirm token, from their PIN or fingerprint, valid two minutes and used once.
 
 ## Run it
 
@@ -82,6 +83,7 @@ Built in this project, on top of it:
 - The Flutter customer app and the React staff portal (Phases 2–3)
 - Loans: applications, maker-checker approval, disbursement, collections, penalties, classification, provisioning and write-off (Phase 4)
 - The customer app as BOT: a new look, five tabs, light and dark, and sign-in with a PIN on a phone the bank trusts after an SMS code (Phase 5a; the SMS is simulated and lands in Mailpit)
+- Payments confirmed with the PIN or a fingerprint, the notification inbox behind the bell, and PIN and trusted-phone settings (Phase 5b; there are no push notifications: the app checks for news)
 
 ## License
 

@@ -688,8 +688,28 @@ class PinLoginScreen extends ConsumerStatefulWidget {
 
 class _PinLoginScreenState extends ConsumerState<PinLoginScreen> {
   final _pad = PinController();
-  bool _busy = false;
+  bool _busy = false, _fingerprint = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _offerFingerprint());
+  }
+
+  /// With fingerprint sign-in on, the fingerprint first; the PIN pad stays.
+  Future<void> _offerFingerprint() async {
+    final state = await ref.read(biometricStateProvider.future);
+    if (!mounted || !state.on) return;
+    setState(() => _fingerprint = true);
+    await _useFingerprint();
+  }
+
+  Future<void> _useFingerprint() async {
+    final l = context.l10n;
+    if (!await ref.read(biometricsProvider).check(l.fingerprintReasonSignIn) || !mounted) return;
+    await _attempt(() => ref.read(apiProvider).biometricLogin());
+  }
 
   @override
   void dispose() {
@@ -697,14 +717,16 @@ class _PinLoginScreenState extends ConsumerState<PinLoginScreen> {
     super.dispose();
   }
 
-  Future<void> _signIn(String pin) async {
+  Future<void> _signIn(String pin) => _attempt(() => ref.read(apiProvider).pinLogin(pin));
+
+  Future<void> _attempt(Future<void> Function() signIn) async {
     final l = context.l10n;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await ref.read(apiProvider).pinLogin(pin);
+      await signIn();
       await afterSignIn(ref);
     } on ApiException catch (e) {
       _pad.clear();
@@ -714,6 +736,10 @@ class _PinLoginScreenState extends ConsumerState<PinLoginScreen> {
         ref.read(sessionProvider).forgotDevice();
         context.go('/phone?again=1');
         return;
+      }
+      if (e.code == 'biometric_off') {
+        ref.invalidate(biometricStateProvider);
+        setState(() => _fingerprint = false);
       }
       setState(() => _error = errorText(l, e));
     } finally {
@@ -765,6 +791,15 @@ class _PinLoginScreenState extends ConsumerState<PinLoginScreen> {
                 const SizedBox(height: 20),
                 if (_busy) const LinearProgressIndicator(),
                 PinPad(controller: _pad, enabled: !_busy, onCompleted: _signIn, error: _error),
+                if (_fingerprint)
+                  Center(
+                    child: TextButton.icon(
+                      key: const Key('fingerprint-sign-in'),
+                      onPressed: _busy ? null : _useFingerprint,
+                      icon: const Icon(Icons.fingerprint),
+                      label: Text(l.signInWithFingerprint),
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,

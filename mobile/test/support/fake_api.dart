@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kilele_bank/api/api_exception.dart';
 import 'package:kilele_bank/api/bank_api.dart';
@@ -6,6 +7,7 @@ import 'package:kilele_bank/api/models.dart';
 import 'package:kilele_bank/api/token_store.dart';
 import 'package:kilele_bank/main.dart';
 import 'package:kilele_bank/screens/documents_screen.dart';
+import 'package:kilele_bank/security/biometrics.dart';
 import 'package:kilele_bank/state/providers.dart';
 import 'package:kilele_bank/util/save_file.dart';
 
@@ -145,15 +147,7 @@ class FakeBankApi implements BankApi {
   Future<void> pinLogin(String pin) async {
     calls.add('pinLogin');
     if (device == null) throw const ApiException(code: 'device_not_trusted', message: 'not trusted', status: 422);
-    if (pin != this.pin) {
-      pinTries--;
-      if (pinTries <= 0) {
-        device = null;
-        throw const ApiException(code: 'device_not_trusted', message: 'not trusted', status: 422);
-      }
-      throw ApiException(code: 'wrong_pin', message: 'wrong PIN', status: 422, details: {'tries_left': pinTries});
-    }
-    pinTries = 5;
+    _checkPin(pin);
     signedIn = true;
   }
 
@@ -170,6 +164,152 @@ class FakeBankApi implements BankApi {
   Future<void> forgetDevice() async {
     calls.add('forgetDevice');
     device = null;
+  }
+
+  // Confirming payments, and the fingerprint.
+
+  /// Whether fingerprint sign-in is on; [finger] is the phone's own check.
+  bool biometric = false;
+  final finger = FakeBiometrics();
+
+  /// Confirm tokens handed out, and those used, with the key they were used by.
+  int confirmSeq = 0;
+  final confirms = <String>[];
+  final usedConfirms = <String, String>{};
+
+  String _newConfirm(String how) {
+    final token = 'confirm-$how-${++confirmSeq}';
+    confirms.add(token);
+    return token;
+  }
+
+  /// As core does: each token once, but again with the same key.
+  void _useConfirm(String token, String key) {
+    final was = usedConfirms[token];
+    if (!confirms.contains(token) || (was != null && was != key)) {
+      throw const ApiException(code: 'confirm_required', message: 'confirm with your PIN', status: 422);
+    }
+    usedConfirms[token] = key;
+  }
+
+  /// The PIN check of sign-in and confirm, which count against the phone alike.
+  /// Tests that start signed in stand for a phone BOT trusts.
+  void _checkPin(String pin) {
+    if (device == null && !signedIn) {
+      throw const ApiException(code: 'device_not_trusted', message: 'not trusted', status: 422);
+    }
+    if (pin != this.pin) {
+      pinTries--;
+      if (pinTries <= 0) {
+        device = null;
+        biometric = false;
+        throw const ApiException(code: 'device_not_trusted', message: 'not trusted', status: 422);
+      }
+      throw ApiException(code: 'wrong_pin', message: 'wrong PIN', status: 422, details: {'tries_left': pinTries});
+    }
+    pinTries = 5;
+  }
+
+  @override
+  Future<String> confirmWithPin(String pin) async {
+    calls.add('confirmPin');
+    _checkPin(pin);
+    return _newConfirm('pin');
+  }
+
+  @override
+  Future<String> confirmWithBiometric() async {
+    calls.add('confirmBiometric');
+    if (!biometric) throw const ApiException(code: 'biometric_off', message: 'off', status: 422);
+    return _newConfirm('bio');
+  }
+
+  @override
+  Future<bool> biometricOn() async => device != null && biometric;
+
+  @override
+  Future<void> enableBiometric(String pin) async {
+    calls.add('enableBiometric');
+    if (device == null) throw const ApiException(code: 'device_not_trusted', message: 'not trusted', status: 422);
+    _checkPin(pin);
+    biometric = true;
+  }
+
+  @override
+  Future<void> disableBiometric() async {
+    calls.add('disableBiometric');
+    biometric = false;
+  }
+
+  @override
+  Future<void> biometricLogin() async {
+    calls.add('biometricLogin');
+    if (device == null) throw const ApiException(code: 'device_not_trusted', message: 'not trusted', status: 422);
+    if (!biometric) throw const ApiException(code: 'biometric_off', message: 'off', status: 422);
+    signedIn = true;
+  }
+
+  final phoneList = <TrustedPhone>[];
+
+  @override
+  Future<List<TrustedPhone>> phones() async => [
+    if (device != null)
+      TrustedPhone(
+        id: device!.id,
+        name: 'BOT on Android',
+        createdAt: DateTime(2026, 12, 1),
+        lastUsedAt: DateTime.now(),
+        biometric: biometric,
+      ),
+    ...phoneList,
+  ];
+
+  @override
+  Future<void> forgetPhone(String id) async {
+    calls.add('forgetPhone:$id');
+    phoneList.removeWhere((p) => p.id == id);
+  }
+
+  // The inbox.
+
+  final noticeList = <Notice>[];
+  int noticeCalls = 0;
+
+  @override
+  Future<NoticePage> notices({NoticeKind? kind, String? cursor, int limit = 20}) async {
+    noticeCalls++;
+    final all = [
+      for (final n in noticeList)
+        if (kind == null || n.kind == kind) n,
+    ];
+    final start = cursor == null ? 0 : int.parse(cursor);
+    final end = start + limit < all.length ? start + limit : all.length;
+    return NoticePage(notices: all.sublist(start, end), nextCursor: end < all.length ? '$end' : null);
+  }
+
+  @override
+  Future<int> unreadNotices() async => noticeList.where((n) => n.unread).length;
+
+  @override
+  Future<void> markNoticesRead() async {
+    calls.add('markNoticesRead');
+    final now = DateTime.now();
+    for (var i = 0; i < noticeList.length; i++) {
+      final n = noticeList[i];
+      if (n.unread) {
+        noticeList[i] = Notice(
+          id: n.id,
+          kind: n.kind,
+          title: n.title,
+          body: n.body,
+          titleSw: n.titleSw,
+          bodySw: n.bodySw,
+          at: n.at,
+          link: n.link,
+          readAt: now,
+        );
+      }
+    }
   }
 
   @override
@@ -349,7 +489,13 @@ class FakeBankApi implements BankApi {
   }
 
   @override
-  Future<Transfer> sendTransfer(String fromAccountId, TransferRequest request, {required String idempotencyKey}) async {
+  Future<Transfer> sendTransfer(
+    String fromAccountId,
+    TransferRequest request, {
+    required String idempotencyKey,
+    required String confirmToken,
+  }) async {
+    _useConfirm(confirmToken, idempotencyKey);
     sends.add((from: fromAccountId, request: request, key: idempotencyKey));
     final outcome = sendOutcomes.isEmpty ? TransferStatus.posted : sendOutcomes.removeAt(0);
     if (outcome is ApiException) throw outcome;
@@ -608,7 +754,13 @@ class FakeBankApi implements BankApi {
   }
 
   @override
-  Future<Repayment> repayLoan(String loanId, int amount, {required String idempotencyKey}) async {
+  Future<Repayment> repayLoan(
+    String loanId,
+    int amount, {
+    required String idempotencyKey,
+    required String confirmToken,
+  }) async {
+    _useConfirm(confirmToken, idempotencyKey);
     repayments.add((loan: loanId, amount: amount, key: idempotencyKey));
     final outcome = repayOutcomes.isEmpty ? RepaymentStatus.posted : repayOutcomes.removeAt(0);
     if (outcome is ApiException) throw outcome;
@@ -656,7 +808,37 @@ Widget testApp(FakeBankApi api, {DocumentPicker? picker, MemoryStore? store, Fil
       storeProvider.overrideWithValue(store ?? MemoryStore()),
       documentPickerProvider.overrideWithValue(picker ?? FakePicker()),
       fileSaverProvider.overrideWithValue(saver ?? FakeFileSaver()),
+      biometricsProvider.overrideWithValue(api.finger),
     ],
     child: const KileleApp(),
   );
+}
+
+/// The phone's fingerprint check, answered by the test.
+class FakeBiometrics implements Biometrics {
+  bool enrolled = true, matches = true;
+  final reasons = <String>[];
+
+  @override
+  Future<bool> available() async => enrolled;
+
+  @override
+  Future<bool> check(String reason) async {
+    reasons.add(reason);
+    return enrolled && matches;
+  }
+}
+
+/// Types [digits] on the PIN pad on screen.
+Future<void> typePin(WidgetTester tester, String digits) async {
+  for (final d in digits.split('')) {
+    await tester.tap(find.byKey(Key('pin-$d')).last);
+  }
+  await tester.pumpAndSettle();
+}
+
+/// When the PIN sheet is up to confirm a payment, types the PIN.
+Future<void> confirmPinIfAsked(WidgetTester tester, [String pin = '4826']) async {
+  if (find.byKey(const Key('confirm-pin')).evaluate().isEmpty) return;
+  await typePin(tester, pin);
 }

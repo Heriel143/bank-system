@@ -978,5 +978,63 @@
   "toDo": "To do",
   "offlineTitle": "You're offline",
   "errorTitle": "That didn't load",
-  "actionRecipients": "Recipients"
+  "actionRecipients": "Recipients",
+  "payConfirmTitle": "Confirm with your PIN",
+  "payConfirmBody": "Only you can move your money.",
+  "fingerprintReasonPay": "Confirm this payment",
+  "fingerprintReasonSignIn": "Sign in to BOT",
+  "useFingerprint": "Use fingerprint",
+  "errConfirmRequired": "Confirm again with your PIN: the last one is used up.",
+  "errBiometricOff": "Fingerprint is off on this phone. Use your PIN.",
+  "notifications": "Notifications",
+  "bellUnread": "{count, plural, =0{Notifications} =1{Notifications, 1 new} other{Notifications, {count} new}}",
+  "@bellUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filterAll": "All",
+  "filterMoney": "Money",
+  "filterLoans": "Loans",
+  "filterSecurity": "Security",
+  "thisMonth": "This month",
+  "earlier": "Earlier",
+  "noNotices": "Nothing yet",
+  "noNoticesBody": "Money in and out, loan reminders and sign-ins show here.",
+  "profileSecurity": "Security",
+  "fingerprintSignIn": "Fingerprint sign-in",
+  "fingerprintSignInBody": "Sign in and confirm payments with your fingerprint",
+  "fingerprintTurnOnTitle": "Turn on fingerprint",
+  "fingerprintOn": "Fingerprint sign-in is on",
+  "fingerprintOff": "Fingerprint sign-in is off",
+  "pinAndPhones": "PIN and phones",
+  "pinAndPhonesBody": "Change your PIN, see where you're signed in",
+  "changePin": "Change PIN",
+  "currentPinTitle": "Enter your PIN",
+  "pinChanged": "PIN changed",
+  "trustedPhones": "Phones you've trusted",
+  "thisPhone": "This phone",
+  "lastUsedOn": "Last used {date}",
+  "@lastUsedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "forgetOtherPhone": "Forget {name}?",
+  "@forgetOtherPhone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "forgetOtherPhoneBody": "It will need your details and a code to sign in again.",
+  "forget": "Forget",
+  "signInWithFingerprint": "Sign in with fingerprint",
+  "fingerprintTurnOnBody": "Enter your PIN to turn it on.",
+  "changePinBody": "First, the PIN you use now."
 }

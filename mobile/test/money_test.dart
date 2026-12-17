@@ -83,6 +83,7 @@ void main() {
   Future<void> tap(WidgetTester tester, String key) async {
     await tester.tap(find.byKey(Key(key)));
     await tester.pumpAndSettle();
+    if (key == 'confirm-send') await confirmPinIfAsked(tester);
   }
 
   String textOf(WidgetTester tester, String key) => tester.widget<Text>(find.byKey(Key(key))).data!;

@@ -16,6 +16,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSFaceIDUsageDescription</key>
+	<string>BOT uses Face ID to sign you in and confirm payments, if you turn it on.</string>
 	<key>CFBundleDisplayName</key>
 	<string>BOT</string>
 	<key>CFBundleExecutable</key>

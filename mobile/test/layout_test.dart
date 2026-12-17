@@ -103,7 +103,9 @@ void main() {
         await tester.tap(find.byKey(const Key('quick-1000000')));
         await tester.pumpAndSettle();
         await visit(tester, 'continue', 'Send: confirm');
-        await visit(tester, 'confirm-send', 'Send: receipt');
+        await visit(tester, 'confirm-send', 'Send: the PIN');
+        await confirmPinIfAsked(tester);
+        expect(tester.takeException(), isNull, reason: 'Send: receipt');
         await visit(tester, 'done', 'back Home');
 
         await visit(tester, 'home-recipients', 'Recipients');
@@ -122,6 +124,79 @@ void main() {
         await tester.drag(find.byType(Scrollable).last, const Offset(0, -2000));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'Profile, scrolled');
+      });
+
+      testWidgets('on a trusted phone: the PIN, the bell, and Security', (tester) async {
+        final now = DateTime.now();
+        final api = richBank()
+          ..device = const TrustedDevice(id: 'd1', firstName: 'Amina', lastName: 'Juma')
+          ..biometric = true
+          ..phoneList.add(
+            TrustedPhone(
+              id: 'p2',
+              name: 'BOT on iPhone',
+              createdAt: DateTime(2026, 11),
+              lastUsedAt: DateTime(2026, 12, 1, 9, 2),
+            ),
+          )
+          ..noticeList.addAll([
+            Notice(
+              id: 'n1',
+              kind: NoticeKind.money,
+              title: 'Money in from Grace M.',
+              body: 'TSh 25,000 to Akiba Savings. Balance TSh 5,025,000.',
+              titleSw: 'Pesa kutoka kwa Grace M.',
+              bodySw: 'TSh 25,000 kwenda Akiba Savings. Salio TSh 5,025,000.',
+              at: now,
+            ),
+            Notice(
+              id: 'n2',
+              kind: NoticeKind.loans,
+              title: 'Instalment in 3 days',
+              body: 'TSh 91,680 for your Salary Advance loan, due 20 Dec.',
+              titleSw: 'Rejesho baada ya siku 3',
+              bodySw: 'TSh 91,680 kwa mkopo wako wa Salary Advance, tarehe 20 Des.',
+              at: now.subtract(const Duration(days: 1)),
+            ),
+            Notice(
+              id: 'n3',
+              kind: NoticeKind.security,
+              title: 'New sign-in',
+              body: 'BOT on Android, 1 Dec 09:02. Not you? Forget it in Profile.',
+              titleSw: 'Kuingia kupya',
+              bodySw: 'BOT on Android, 1 Des 09:02. Si wewe? Isahau kwenye Wasifu.',
+              at: now.subtract(const Duration(days: 30)),
+            ),
+          ]);
+        api.finger.matches = false; // the PIN after all
+        await tester.pumpWidget(testApp(api, store: store()));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('fingerprint-sign-in')), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: 'Karibu tena, with the fingerprint');
+        await typePin(tester, api.pin);
+        expect(tester.takeException(), isNull, reason: 'Home, with the bell');
+
+        await visit(tester, 'bell', 'Notifications');
+        await visit(tester, 'filter-security', 'Notifications: Security');
+        await back(tester);
+
+        await visit(tester, 'home-send', 'Send');
+        await tester.enterText(find.byKey(const Key('to-number')), grace);
+        await reach(tester, 'quick-1000000');
+        await tester.tap(find.byKey(const Key('quick-1000000')));
+        await tester.pumpAndSettle();
+        await visit(tester, 'continue', 'Send: confirm');
+        await visit(tester, 'confirm-send', 'the PIN sheet');
+        expect(find.byKey(const Key('confirm-pin')), findsOneWidget);
+        await typePin(tester, '9999');
+        expect(tester.takeException(), isNull, reason: 'the PIN sheet, a wrong PIN');
+        await typePin(tester, api.pin);
+        await visit(tester, 'done', 'back Home');
+
+        await visit(tester, 'tab-profile', 'Profile');
+        await visit(tester, 'profile-security', 'PIN and phones');
+        await visit(tester, 'change-pin', 'Change PIN');
+        expect(find.byKey(const Key('confirm-pin')), findsOneWidget);
       });
 
       testWidgets('Welcome, and the phone check', (tester) async {

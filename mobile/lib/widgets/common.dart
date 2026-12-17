@@ -157,6 +157,10 @@ String errorText(AppLocalizations l, Object error) {
         return l.errUsePin;
       case 'too_many_attempts':
         return l.errTooManyAttempts;
+      case 'confirm_required':
+        return l.errConfirmRequired;
+      case 'biometric_off':
+        return l.errBiometricOff;
     }
     // The app's own mistake, not the customer's: sending again makes a new key.
     if (error.fields.containsKey('idempotency_key')) return l.errTransferIncomplete;

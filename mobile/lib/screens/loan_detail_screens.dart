@@ -11,6 +11,7 @@ import '../util/idempotency.dart';
 import '../util/money.dart';
 import '../widgets/bot/bot.dart';
 import '../widgets/common.dart';
+import '../widgets/confirm_pin.dart';
 import 'loan_screens.dart';
 
 /// Whether a failed repayment may still have reached the bank: no answer,
@@ -325,6 +326,9 @@ class _RepayLoanScreenState extends ConsumerState<RepayLoanScreen> {
 
   /// The key of the payment being confirmed.
   String? _key;
+
+  /// The confirm token for [_key]: a retry of the same payment brings it again.
+  ({String key, String token})? _confirmed;
   bool _busy = false;
   String? _error;
   String? _amountError;
@@ -389,12 +393,20 @@ class _RepayLoanScreenState extends ConsumerState<RepayLoanScreen> {
   Future<void> _pay(Loan loan) async {
     if (_busy) return; // a second tap while the first is on its way
     final l = context.l10n;
+    final key = _key!;
+    var token = _confirmed?.key == key ? _confirmed!.token : null;
+    if (token == null) {
+      // The sheet is modal: no second tap while it's up.
+      token = await askToConfirm(context, title: l.payConfirmTitle);
+      if (!mounted || token == null) return;
+      _confirmed = (key: key, token: token);
+    }
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final r = await ref.read(apiProvider).repayLoan(loan.id, _amountMinor!, idempotencyKey: _key!);
+      final r = await ref.read(apiProvider).repayLoan(loan.id, _amountMinor!, idempotencyKey: key, confirmToken: token);
       _refreshAfterPayment(loan);
       if (!mounted) return;
       if (r.status == RepaymentStatus.failed) {
@@ -411,6 +423,7 @@ class _RepayLoanScreenState extends ConsumerState<RepayLoanScreen> {
         _step = _Step.result;
       });
     } on ApiException catch (e) {
+      if (e.code == 'confirm_required') _confirmed = null; // too late, or used: ask again
       if (!mounted) return;
       if (!repaymentOutcomeUnknown(e)) {
         _refreshAfterPayment(loan);

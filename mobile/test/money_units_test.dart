@@ -168,8 +168,8 @@ void main() {
       final adapter = FakeAdapter((r) async => (status: 202, body: transferJson));
       final client = api(adapter);
       const req = TransferRequest(toAccountNumber: '0020000000032', amount: 1500000, note: 'Lunch');
-      final t = await client.sendTransfer('acc1', req, idempotencyKey: 'k-1');
-      await client.sendTransfer('acc1', req, idempotencyKey: 'k-1');
+      final t = await client.sendTransfer('acc1', req, idempotencyKey: 'k-1', confirmToken: 'c-1');
+      await client.sendTransfer('acc1', req, idempotencyKey: 'k-1', confirmToken: 'c-1');
 
       final seen = adapter.requests.first;
       expect(seen.method, 'POST');
@@ -177,6 +177,7 @@ void main() {
       expect(seen.headers['Idempotency-Key'], 'k-1');
       expect(seen.json, {'to_account_number': '0020000000032', 'amount': 1500000, 'note': 'Lunch'});
       expect(adapter.requests.last.headers['Idempotency-Key'], 'k-1');
+      expect(seen.headers['X-Confirm-Token'], 'c-1');
       expect(t.status, TransferStatus.pendingReview);
       expect(t.total, 1600000);
       expect(t.toName, 'Grace M.');
@@ -197,7 +198,12 @@ void main() {
         ),
       );
       final err = await api(adapter)
-          .sendTransfer('acc1', const TransferRequest(toAccountNumber: 'x', amount: 1), idempotencyKey: 'k')
+          .sendTransfer(
+            'acc1',
+            const TransferRequest(toAccountNumber: 'x', amount: 1),
+            idempotencyKey: 'k',
+            confirmToken: 'c',
+          )
           .then<ApiException?>((_) => null, onError: (Object e) => e as ApiException);
       expect(err!.fieldCodes, {'to_account_number': 'same_account'});
     });

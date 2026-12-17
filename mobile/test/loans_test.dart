@@ -92,6 +92,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(Key(key)));
     await tester.pumpAndSettle();
+    if (key == 'confirm-repay') await confirmPinIfAsked(tester);
   }
 
   String textOf(WidgetTester tester, String key) => tester.widget<Text>(find.byKey(Key(key))).data!;

@@ -6,6 +6,8 @@ import 'screens/accounts_screens.dart';
 import 'api/models.dart';
 import 'screens/auth_screens.dart';
 import 'screens/login_screens.dart';
+import 'screens/notifications_screen.dart';
+import 'screens/security_screen.dart';
 import 'screens/documents_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/kyc_screen.dart';
@@ -110,6 +112,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/documents', builder: (_, _) => const DocumentsScreen()),
       GoRoute(path: '/kyc', builder: (_, _) => const KycScreen()),
       GoRoute(path: '/settings', redirect: (_, _) => '/profile'),
+      GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),
+      GoRoute(path: '/security', builder: (_, _) => const SecurityScreen()),
       GoRoute(path: '/accounts', builder: (_, _) => const MyAccountsScreen()),
       GoRoute(path: '/accounts/open', builder: (_, _) => const OpenAccountScreen()),
       GoRoute(

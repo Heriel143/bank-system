@@ -1,5 +1,6 @@
 package tz.co.kilele.kilele_bank
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// A FragmentActivity: the fingerprint prompt (local_auth) needs one.
+class MainActivity : FlutterFragmentActivity()

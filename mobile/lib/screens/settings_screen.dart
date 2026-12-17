@@ -2,39 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../api/api_exception.dart';
 import '../state/providers.dart';
 import '../widgets/bot/bot.dart';
 import '../widgets/common.dart';
+import '../widgets/confirm_pin.dart';
 import 'profile_screen.dart';
 
 /// The Profile tab: who is signed in, their money and details, how BOT looks
 /// and speaks, and signing out. Only rows that work today are here.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
-
-  Future<void> _forgetPhone(BuildContext context, WidgetRef ref) async {
-    final l = context.l10n;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l.forgetPhoneConfirm),
-        content: Text(l.forgetPhoneBody),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
-          FilledButton(
-            key: const Key('confirm-forget-phone'),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l.forgetPhone),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    await ref.read(apiProvider).forgetDevice();
-    ref.read(sessionProvider)
-      ..forgotDevice()
-      ..signedOut();
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -45,6 +23,7 @@ class SettingsScreen extends ConsumerWidget {
     final customer = ref.watch(customerProvider).value;
     final name = customer == null ? '' : '${customer.details.firstName} ${customer.details.lastName}'.trim();
     final trusted = ref.watch(sessionProvider).device != null;
+    final bio = trusted ? ref.watch(biometricStateProvider).value : null;
 
     Widget group(String title, List<Widget> rows) => Padding(
       padding: const EdgeInsets.only(top: 20),
@@ -132,6 +111,29 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => context.push('/documents'),
               ),
             ]),
+            if (trusted)
+              group(l.profileSecurity, [
+                if (bio?.available == true)
+                  BotTile(
+                    key: const Key('fingerprint-row'),
+                    icon: Icons.fingerprint,
+                    title: l.fingerprintSignIn,
+                    subtitle: l.fingerprintSignInBody,
+                    trailing: Switch(
+                      key: const Key('fingerprint-switch'),
+                      value: bio!.on,
+                      onChanged: (on) => setFingerprint(context, ref, on),
+                    ),
+                  ),
+                BotTile(
+                  key: const Key('profile-security'),
+                  icon: Icons.lock_outline,
+                  title: l.pinAndPhones,
+                  subtitle: l.pinAndPhonesBody,
+                  trailing: chevron(),
+                  onTap: () => context.push('/security'),
+                ),
+              ]),
             group(l.appearance, [
               Padding(
                 padding: const EdgeInsets.all(8),
@@ -199,7 +201,7 @@ class SettingsScreen extends ConsumerWidget {
                       icon: Icons.phonelink_erase_outlined,
                       title: l.forgetPhone,
                       subtitle: l.forgetPhoneBody,
-                      onTap: () => _forgetPhone(context, ref),
+                      onTap: () => forgetThisPhone(context, ref),
                     ),
                 ],
               ),
@@ -209,4 +211,55 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Forgets this phone, after asking, and signs out: the phone check comes next.
+Future<void> forgetThisPhone(BuildContext context, WidgetRef ref) async {
+  final l = context.l10n;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(l.forgetPhoneConfirm),
+      content: Text(l.forgetPhoneBody),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
+        FilledButton(
+          key: const Key('confirm-forget-phone'),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(l.forgetPhone),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  await ref.read(apiProvider).forgetDevice();
+  ref.read(sessionProvider)
+    ..forgotDevice()
+    ..signedOut();
+}
+
+/// Turns fingerprint sign-in on (the fingerprint, then the PIN) or off.
+Future<void> setFingerprint(BuildContext context, WidgetRef ref, bool on) async {
+  final l = context.l10n;
+  final messenger = ScaffoldMessenger.of(context);
+  if (!on) {
+    try {
+      await ref.read(apiProvider).disableBiometric();
+    } on ApiException catch (e) {
+      if (context.mounted) showError(context, e);
+    }
+    ref.invalidate(biometricStateProvider);
+    messenger.showSnackBar(SnackBar(content: Text(l.fingerprintOff)));
+    return;
+  }
+  if (!await ref.read(biometricsProvider).check(l.fingerprintTurnOnTitle)) return;
+  if (!context.mounted) return;
+  final done = await askPinFor(
+    context,
+    title: l.fingerprintTurnOnTitle,
+    body: l.fingerprintTurnOnBody,
+    run: (ref, pin) => ref.read(apiProvider).enableBiometric(pin),
+  );
+  ref.invalidate(biometricStateProvider);
+  if (done) messenger.showSnackBar(SnackBar(content: Text(l.fingerprintOn)));
 }

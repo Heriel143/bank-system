@@ -336,21 +336,22 @@ void main() {
         (r) async => (status: 202, body: {'id': 'rp1', 'amount': 10000000, 'status': 'posting'}),
       );
       final client = api(adapter);
-      final r = await client.repayLoan('ln1', 10000000, idempotencyKey: 'k-1');
-      await client.repayLoan('ln1', 10000000, idempotencyKey: 'k-1');
+      final r = await client.repayLoan('ln1', 10000000, idempotencyKey: 'k-1', confirmToken: 'c-1');
+      await client.repayLoan('ln1', 10000000, idempotencyKey: 'k-1', confirmToken: 'c-1');
       final seen = adapter.requests.first;
       expect(seen.method, 'POST');
       expect(seen.path, '/v1/loans/ln1/repayments');
       expect(seen.headers['Idempotency-Key'], 'k-1');
       expect(seen.json, {'amount': 10000000});
       expect(adapter.requests.last.headers['Idempotency-Key'], 'k-1');
+      expect(seen.headers['X-Confirm-Token'], 'c-1');
       expect(r.status, RepaymentStatus.posting);
     });
 
     test('a refusal comes back with its code', () async {
       final adapter = FakeAdapter((r) async => error(422, 'more_than_owed', 'this is more than the payoff'));
       final err = await api(adapter)
-          .repayLoan('ln1', 1, idempotencyKey: 'k')
+          .repayLoan('ln1', 1, idempotencyKey: 'k', confirmToken: 'c')
           .then<ApiException?>((_) => null, onError: (Object e) => e as ApiException);
       expect(err!.code, 'more_than_owed');
       expect(repaymentOutcomeUnknown(err), isFalse);

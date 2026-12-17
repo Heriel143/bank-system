@@ -1160,3 +1160,99 @@ class PhoneChallenge {
   final String maskedPhone;
   final DateTime expiresAt, resendAt;
 }
+
+/// One of the customer's trusted phones, from GET /v1/auth/devices.
+class TrustedPhone {
+  const TrustedPhone({
+    required this.id,
+    required this.name,
+    required this.createdAt,
+    required this.lastUsedAt,
+    this.biometric = false,
+  });
+
+  factory TrustedPhone.fromJson(Map<String, dynamic> json) => TrustedPhone(
+    id: json['id'] as String,
+    name: json['name'] as String? ?? '',
+    createdAt: DateTime.parse(json['created_at'] as String),
+    lastUsedAt: DateTime.parse(json['last_used_at'] as String),
+    biometric: json['biometric'] as bool? ?? false,
+  );
+
+  final String id;
+  final String name;
+  final DateTime createdAt, lastUsedAt;
+
+  /// Fingerprint sign-in is on, on that phone.
+  final bool biometric;
+}
+
+/// What a notification is about: the inbox's filters.
+enum NoticeKind {
+  money('money'),
+  loans('loans'),
+  security('security');
+
+  const NoticeKind(this.wire);
+  final String wire;
+
+  static NoticeKind parse(String? s) =>
+      NoticeKind.values.firstWhere((k) => k.wire == s, orElse: () => NoticeKind.money);
+}
+
+/// A note in the inbox behind the bell, in English and Swahili.
+class Notice {
+  const Notice({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.body,
+    required this.titleSw,
+    required this.bodySw,
+    required this.at,
+    this.link = '',
+    this.readAt,
+  });
+
+  factory Notice.fromJson(Map<String, dynamic> json) => Notice(
+    id: json['id'] as String,
+    kind: NoticeKind.parse(json['kind'] as String?),
+    title: json['title'] as String? ?? '',
+    body: json['body'] as String? ?? '',
+    titleSw: json['title_sw'] as String? ?? '',
+    bodySw: json['body_sw'] as String? ?? '',
+    link: json['link'] as String? ?? '',
+    at: DateTime.parse(json['at'] as String),
+    readAt: json['read_at'] == null ? null : DateTime.parse(json['read_at'] as String),
+  );
+
+  final String id;
+  final NoticeKind kind;
+  final String title, body, titleSw, bodySw;
+
+  /// Where tapping it goes: `loan:ID`, `account:ID`, or nowhere.
+  final String link;
+  final DateTime at;
+  final DateTime? readAt;
+
+  bool get unread => readAt == null;
+
+  /// The title in the app's language; English if a Swahili one is missing.
+  String titleIn(String language) => language == 'sw' && titleSw.isNotEmpty ? titleSw : title;
+  String bodyIn(String language) => language == 'sw' && bodySw.isNotEmpty ? bodySw : body;
+}
+
+/// A page of the inbox, newest first.
+class NoticePage {
+  const NoticePage({required this.notices, this.nextCursor});
+
+  factory NoticePage.fromJson(Map<String, dynamic> json) => NoticePage(
+    notices: [
+      for (final e in (json['notifications'] as List<dynamic>? ?? const [])) Notice.fromJson(e as Map<String, dynamic>),
+    ],
+    nextCursor: json['next_cursor'] as String?,
+  );
+
+  final List<Notice> notices;
+  final String? nextCursor;
+}

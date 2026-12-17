@@ -6,6 +6,7 @@ import '../api/models.dart';
 import '../api/token_store.dart';
 export '../api/token_store.dart' show TrustedDevice;
 import '../config.dart';
+import '../security/biometrics.dart';
 import '../util/save_file.dart';
 
 /// Where tokens and settings are kept. Tests override it with a [MemoryStore].
@@ -198,3 +199,20 @@ Account? pickAccount(List<Account> accounts, String? chosen) {
   if (accounts.isEmpty) return null;
   return accounts.firstWhere((a) => a.id == chosen, orElse: () => accounts.first);
 }
+
+/// The phone's fingerprint check. Tests override it with a fake.
+final biometricsProvider = Provider<Biometrics>((ref) => DeviceBiometrics());
+
+/// Whether this phone can use a fingerprint, and whether BOT's fingerprint
+/// sign-in is on here.
+final biometricStateProvider = FutureProvider.autoDispose<({bool available, bool on})>((ref) async {
+  final available = await ref.watch(biometricsProvider).available();
+  final on = await ref.watch(apiProvider).biometricOn();
+  return (available: available, on: available && on);
+});
+
+/// The customer's trusted phones.
+final phonesProvider = FutureProvider.autoDispose<List<TrustedPhone>>((ref) => ref.watch(apiProvider).phones());
+
+/// What's unread behind the bell.
+final unreadNoticesProvider = FutureProvider.autoDispose<int>((ref) => ref.watch(apiProvider).unreadNotices());

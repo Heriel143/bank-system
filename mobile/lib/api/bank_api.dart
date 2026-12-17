@@ -57,6 +57,39 @@ abstract class BankApi {
   /// Keeps the customer's name for the PIN screen's greeting.
   Future<void> rememberName(String firstName, String lastName);
 
+  // Confirming payments, and the fingerprint.
+
+  /// A confirm token for one payment, after the customer's [pin]: wrong PINs
+  /// count against this phone, as at sign-in.
+  Future<String> confirmWithPin(String pin);
+
+  /// A confirm token, after the phone checked the customer's fingerprint.
+  Future<String> confirmWithBiometric();
+
+  /// Whether fingerprint sign-in is on, on this phone.
+  Future<bool> biometricOn();
+
+  /// Turns fingerprint sign-in on for this phone, after the PIN.
+  Future<void> enableBiometric(String pin);
+
+  /// Turns it off: on the server, and here.
+  Future<void> disableBiometric();
+
+  /// Signs in with the fingerprint, once the phone has checked it.
+  Future<void> biometricLogin();
+
+  /// The customer's trusted phones, the most recently used first.
+  Future<List<TrustedPhone>> phones();
+
+  /// Stops trusting one of the customer's other phones.
+  Future<void> forgetPhone(String id);
+
+  // The inbox behind the bell.
+
+  Future<NoticePage> notices({NoticeKind? kind, String? cursor, int limit});
+  Future<int> unreadNotices();
+  Future<void> markNoticesRead();
+
   Future<List<Branch>> branches();
 
   /// The customer's profile, or null if they haven't made one yet.
@@ -80,7 +113,12 @@ abstract class BankApi {
   /// Sends money. [idempotencyKey] is one per transfer the customer
   /// confirmed: sent again with the same key, the server answers with the
   /// first transfer rather than making a second.
-  Future<Transfer> sendTransfer(String fromAccountId, TransferRequest request, {required String idempotencyKey});
+  Future<Transfer> sendTransfer(
+    String fromAccountId,
+    TransferRequest request, {
+    required String idempotencyKey,
+    required String confirmToken,
+  });
 
   Future<TransferPage> transfers({String? cursor, int limit});
 
@@ -116,7 +154,12 @@ abstract class BankApi {
   /// Pays toward a loan from its repayment account. [idempotencyKey] is one
   /// per payment the customer confirmed: sent again with the same key, the
   /// server answers with the first payment rather than taking a second.
-  Future<Repayment> repayLoan(String loanId, int amount, {required String idempotencyKey});
+  Future<Repayment> repayLoan(
+    String loanId,
+    int amount, {
+    required String idempotencyKey,
+    required String confirmToken,
+  });
 }
 
 /// [BankApi] over HTTP, through the gateway. Every failure is an
@@ -395,15 +438,19 @@ class HttpBankApi implements BankApi {
   );
 
   @override
-  Future<Transfer> sendTransfer(String fromAccountId, TransferRequest request, {required String idempotencyKey}) =>
-      _call(
-        () => dio.post<dynamic>(
-          '${_account(fromAccountId)}/transfers',
-          data: request.toJson(),
-          options: Options(headers: {'Idempotency-Key': idempotencyKey}),
-        ),
-        (d) => Transfer.fromJson(_map(d)),
-      );
+  Future<Transfer> sendTransfer(
+    String fromAccountId,
+    TransferRequest request, {
+    required String idempotencyKey,
+    required String confirmToken,
+  }) => _call(
+    () => dio.post<dynamic>(
+      '${_account(fromAccountId)}/transfers',
+      data: request.toJson(),
+      options: Options(headers: {'Idempotency-Key': idempotencyKey, confirmHeader: confirmToken}),
+    ),
+    (d) => Transfer.fromJson(_map(d)),
+  );
 
   @override
   Future<TransferPage> transfers({String? cursor, int limit = 20}) => _call(
@@ -502,12 +549,128 @@ class HttpBankApi implements BankApi {
       _call(() => dio.get<dynamic>('${_loan(id)}/payoff'), (d) => LoanPayoff.fromJson(_map(d)));
 
   @override
-  Future<Repayment> repayLoan(String loanId, int amount, {required String idempotencyKey}) => _call(
+  Future<Repayment> repayLoan(
+    String loanId,
+    int amount, {
+    required String idempotencyKey,
+    required String confirmToken,
+  }) => _call(
     () => dio.post<dynamic>(
       '${_loan(loanId)}/repayments',
       data: {'amount': amount},
-      options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+      options: Options(headers: {'Idempotency-Key': idempotencyKey, confirmHeader: confirmToken}),
     ),
     (d) => Repayment.fromJson(_map(d)),
   );
+
+  /// The header a payment's confirm token goes in.
+  static const confirmHeader = 'X-Confirm-Token';
+
+  /// This phone's id, or device_not_trusted.
+  Future<String> _deviceId() async {
+    final device = await tokens.readDevice();
+    if (device == null) {
+      throw const ApiException(code: 'device_not_trusted', message: 'this phone is not trusted', status: 422);
+    }
+    return device.id;
+  }
+
+  /// Posts to confirm, and forgets what the answer says is gone.
+  Future<String> _confirm(Map<String, dynamic> body) async {
+    try {
+      return await _call(
+        () => dio.post<dynamic>('/v1/auth/confirm', data: body),
+        (d) => _map(d)['confirm_token'] as String,
+      );
+    } on ApiException catch (e) {
+      if (e.code == 'device_not_trusted') await tokens.clearDevice();
+      if (e.code == 'biometric_off') await tokens.clearBiometric();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<String> confirmWithPin(String pin) async => _confirm({'device_id': await _deviceId(), 'pin': pin});
+
+  @override
+  Future<String> confirmWithBiometric() async {
+    final secret = await tokens.readBiometricSecret();
+    if (secret == null) throw const ApiException(code: 'biometric_off', message: 'fingerprint is off', status: 422);
+    return _confirm({'device_id': await _deviceId(), 'biometric_secret': secret});
+  }
+
+  @override
+  Future<bool> biometricOn() async => await tokens.readDevice() != null && await tokens.readBiometricSecret() != null;
+
+  @override
+  Future<void> enableBiometric(String pin) async {
+    final id = await _deviceId();
+    try {
+      final secret = await _call(
+        () => dio.post<dynamic>('/v1/auth/devices/$id/biometric', data: {'pin': pin}),
+        (d) => _map(d)['biometric_secret'] as String,
+      );
+      await tokens.saveBiometricSecret(secret);
+    } on ApiException catch (e) {
+      if (e.code == 'device_not_trusted') await tokens.clearDevice();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> disableBiometric() async {
+    final id = await _deviceId();
+    await tokens.clearBiometric();
+    try {
+      await dio.delete<dynamic>('/v1/auth/devices/$id/biometric');
+    } on DioException {
+      // Off here all the same: without its secret, nobody can use it.
+    }
+  }
+
+  @override
+  Future<void> biometricLogin() async {
+    final device = await tokens.readDevice();
+    final secret = await tokens.readDeviceSecret();
+    final bio = await tokens.readBiometricSecret();
+    if (device == null || secret == null) {
+      throw const ApiException(code: 'device_not_trusted', message: 'this phone is not trusted', status: 422);
+    }
+    if (bio == null) throw const ApiException(code: 'biometric_off', message: 'fingerprint is off', status: 422);
+    try {
+      await _postDeviceLogin('/v1/auth/biometric-login', {
+        'device_id': device.id,
+        'device_secret': secret,
+        'biometric_secret': bio,
+      });
+    } on ApiException catch (e) {
+      if (e.code == 'device_not_trusted') await tokens.clearDevice();
+      if (e.code == 'biometric_off') await tokens.clearBiometric();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<List<TrustedPhone>> phones() =>
+      _call(() => dio.get<dynamic>('/v1/auth/devices'), (d) => _list(d, 'devices', TrustedPhone.fromJson));
+
+  @override
+  Future<void> forgetPhone(String id) => _call(() => dio.delete<dynamic>('/v1/auth/devices/$id'), (_) {});
+
+  @override
+  Future<NoticePage> notices({NoticeKind? kind, String? cursor, int limit = 20}) => _call(
+    () => dio.get<dynamic>(
+      '/v1/notifications',
+      queryParameters: {'limit': limit, 'kind': ?kind?.wire, 'cursor': ?cursor},
+    ),
+    (d) => NoticePage.fromJson(_map(d)),
+  );
+
+  @override
+  Future<int> unreadNotices() =>
+      _call(() => dio.get<dynamic>('/v1/notifications/unread-count'), (d) => (_map(d)['unread'] as num?)?.toInt() ?? 0);
+
+  @override
+  Future<void> markNoticesRead() =>
+      _call(() => dio.post<dynamic>('/v1/notifications/read', data: {'all': true}), (_) {});
 }

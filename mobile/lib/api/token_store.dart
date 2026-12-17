@@ -62,6 +62,7 @@ class TokenStore {
   static const deviceSecretKey = 'device_secret';
   static const firstNameKey = 'device_first_name';
   static const lastNameKey = 'device_last_name';
+  static const biometricKey = 'biometric_secret';
 
   final KeyValueStore store;
   final DateTime Function() _now;
@@ -108,6 +109,13 @@ class TokenStore {
     await store.write(deviceSecretKey, secret);
   }
 
+  /// The fingerprint secret: read only after the phone checked the finger.
+  Future<String?> readBiometricSecret() => store.read(biometricKey);
+
+  Future<void> saveBiometricSecret(String secret) => store.write(biometricKey, secret);
+
+  Future<void> clearBiometric() => store.delete(biometricKey);
+
   /// The name the PIN screen greets.
   Future<void> saveName(String firstName, String lastName) async {
     await store.write(firstNameKey, firstName);
@@ -116,7 +124,7 @@ class TokenStore {
 
   /// BOT no longer trusts this phone: the phone check comes next.
   Future<void> clearDevice() async {
-    for (final k in [deviceIdKey, deviceSecretKey, firstNameKey, lastNameKey]) {
+    for (final k in [deviceIdKey, deviceSecretKey, firstNameKey, lastNameKey, biometricKey]) {
       await store.delete(k);
     }
   }
