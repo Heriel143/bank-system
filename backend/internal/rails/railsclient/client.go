@@ -83,6 +83,24 @@ type Biller struct {
 	GivesToken bool   `json:"gives_token"`
 }
 
+// Agent is a place that pays cash out: an agent's shop, or an ATM.
+type Agent struct {
+	ID     string `json:"id"`
+	Kind   string `json:"kind"` // agent or atm
+	Name   string `json:"name"`
+	Area   string `json:"area"`
+	Region string `json:"region"`
+}
+
+// Agents lists the agents and ATMs whose name or place has q in it; all,
+// for an empty q.
+func (c *Client) Agents(ctx context.Context, q string) ([]Agent, error) {
+	var out struct {
+		Agents []Agent `json:"agents"`
+	}
+	return out.Agents, c.do(ctx, http.MethodGet, "/v1/agents?q="+url.QueryEscape(q), nil, &out)
+}
+
 // Institutions lists the banks and wallets on TIPS.
 func (c *Client) Institutions(ctx context.Context) ([]Institution, error) {
 	var out struct {

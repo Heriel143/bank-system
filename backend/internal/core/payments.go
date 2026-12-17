@@ -67,6 +67,7 @@ type Rails interface {
 	Billers(ctx context.Context) ([]railsclient.Biller, error)
 	LookupBiller(ctx context.Context, code, reference string) (name, ref string, err error)
 	PayBiller(ctx context.Context, ref, code, reference string, amount int64) (railsclient.Receipt, error)
+	Agents(ctx context.Context, q string) ([]railsclient.Agent, error)
 }
 
 // WithRails connects the payments to the outside world.
@@ -86,7 +87,7 @@ var (
 	ErrBillTooMuch     = apperr.FieldError("amount", "more_than_due", "this is more than the bill still asks for")
 	ErrBillerAmount    = apperr.FieldError("amount", "biller_amount", "this biller doesn't take this amount")
 	ErrUnknownBiller   = fmt.Errorf("biller %w", apperr.ErrNotFound)
-	ErrInvalidChannel  = apperr.FieldError("channel", "invalid_channel", "must be transfer, tips or bill")
+	ErrInvalidChannel  = apperr.FieldError("channel", "invalid_channel", "must be transfer, tips, bill or cash")
 	ErrLimitAboveMax   = apperr.FieldError("limit", "above_max", "can't be more than the account's own daily limit")
 	errRailsDown       = httpx.NewError(http.StatusServiceUnavailable, "rails_unavailable",
 		"the payment network can't be reached now: try again in a minute")
@@ -931,13 +932,25 @@ func (s *Service) Limits(ctx context.Context, userID, accountID uuid.UUID) ([]Li
 	if product.BillFee != nil {
 		channels = append(channels, ChannelBill)
 	}
-	out := make([]Limit, len(channels))
+	out := make([]Limit, len(channels), len(channels)+1)
 	for i, ch := range channels {
 		l, ok := set[ch]
 		if !ok {
 			l = product.DailyTransferLimit
 		}
 		out[i] = Limit{Channel: ch, Limit: l, Max: product.DailyTransferLimit, Used: spent[ch], Own: ok}
+	}
+	// Cash has a limit of its own: the product's daily withdrawal limit.
+	if product.CashFee != nil {
+		cash, err := cashToday(ctx, s.q, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		l, ok := set[ChannelCash]
+		if !ok {
+			l = product.DailyWithdrawalLimit
+		}
+		out = append(out, Limit{Channel: ChannelCash, Limit: l, Max: product.DailyWithdrawalLimit, Used: cash, Own: ok})
 	}
 	return out, nil
 }
@@ -965,7 +978,7 @@ func (s *Service) myAccountProduct(ctx context.Context, userID, accountID uuid.U
 // always allowed; raising it is like moving money, so confirm, which checks
 // the PIN or fingerprint the app sent, is asked first.
 func (s *Service) SetLimit(ctx context.Context, userID, accountID uuid.UUID, channel string, limit int64, confirm func() error) ([]Limit, error) {
-	if channel != ChannelTransfer && channel != ChannelTIPS && channel != ChannelBill {
+	if channel != ChannelTransfer && channel != ChannelTIPS && channel != ChannelBill && channel != ChannelCash {
 		return nil, ErrInvalidChannel
 	}
 	if limit < 0 {

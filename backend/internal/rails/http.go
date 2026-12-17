@@ -2,12 +2,14 @@ package rails
 
 import (
 	_ "embed"
+	"errors"
 	"html/template"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/Heriel143/bank-system/backend/internal/platform/apperr"
 	"github.com/Heriel143/bank-system/backend/internal/platform/httpx"
 	"github.com/Heriel143/bank-system/backend/internal/platform/mtls"
 )
@@ -65,6 +67,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("POST /v1/billers/{code}/lookup", core(h.billerLookup))
 	mux.Handle("POST /v1/billers/{code}/pay", core(h.payBiller))
 	mux.Handle("GET /v1/totals", core(h.totals))
+	mux.Handle("GET /v1/agents", core(h.agents))
 
 	// For people: issue a bill, see what was paid. Simulated data only.
 	mux.Handle("GET /dev/gepg", httpx.HandlerFunc(h.devPage))
@@ -72,6 +75,10 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("GET /dev/gepg/bills", httpx.HandlerFunc(h.devBills))
 	mux.Handle("POST /dev/gepg/bills", httpx.HandlerFunc(h.devIssue))
 	mux.Handle("GET /dev/totals", httpx.HandlerFunc(h.totals))
+	// An agent or ATM paying a cash code out: the form, and JSON for scripts.
+	mux.Handle("POST /dev/cash", httpx.HandlerFunc(h.devPayOutForm))
+	mux.Handle("POST /dev/payouts", httpx.HandlerFunc(h.devPayOut))
+	mux.Handle("GET /dev/agents", httpx.HandlerFunc(h.agents))
 }
 
 func (h *Handler) institutions(w http.ResponseWriter, r *http.Request) error {
@@ -175,6 +182,58 @@ func (h *Handler) payBiller(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (h *Handler) agents(w http.ResponseWriter, r *http.Request) error {
+	list, err := h.s.Agents(r.Context(), r.URL.Query().Get("q"))
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, map[string][]Agent{"agents": list})
+	return nil
+}
+
+// devPayOut pays a code out from JSON: for scripts.
+func (h *Handler) devPayOut(w http.ResponseWriter, r *http.Request) error {
+	var req struct {
+		Agent  string `json:"agent"`
+		Phone  string `json:"phone"`
+		Code   string `json:"code"`
+		Amount int64  `json:"amount"`
+	}
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	p, err := h.s.PayOut(r.Context(), req.Agent, req.Phone, req.Code, req.Amount)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, p)
+	return nil
+}
+
+// devPayOutForm pays a code out from the dev page, in shillings, and shows
+// the page again with the bank's answer.
+func (h *Handler) devPayOutForm(w http.ResponseWriter, r *http.Request) error {
+	if err := r.ParseForm(); err != nil {
+		return httpx.NewError(http.StatusBadRequest, "invalid_form", "the form didn't parse")
+	}
+	amount, _ := strconv.ParseInt(strings.ReplaceAll(r.PostFormValue("amount"), ",", ""), 10, 64)
+	form := map[string]string{"agent": r.PostFormValue("agent"), "phone": r.PostFormValue("phone")}
+	p, err := h.s.PayOut(r.Context(), form["agent"], form["phone"], strings.TrimSpace(r.PostFormValue("code")), amount*100)
+	result := map[string]string{}
+	var rule *apperr.RuleError
+	switch {
+	case err == nil:
+		result["ok"] = "Pay out " + tsh(p.Amount) + " to " + p.PayTo + "."
+	case errors.As(err, &rule):
+		result["error"] = "The bank said no: " + rule.Message + "."
+	case errors.Is(err, ErrNoBank):
+		result["error"] = "The bank can't be reached: try again."
+	default:
+		return err
+	}
+	return h.render(w, r, form, result)
+}
+
 func (h *Handler) totals(w http.ResponseWriter, r *http.Request) error {
 	t, err := h.s.Totals(r.Context())
 	if err != nil {
@@ -241,11 +300,26 @@ func (h *Handler) devIssueForm(w http.ResponseWriter, r *http.Request) error {
 var devHTML string
 
 var devTemplate = template.Must(template.New("dev").Funcs(template.FuncMap{
-	"tsh": func(minor int64) string { return tsh(minor) },
-	"day": func(t time.Time) string { return t.Format("2 Jan 2006") },
+	"tsh":  func(minor int64) string { return tsh(minor) },
+	"day":  func(t time.Time) string { return t.Format("2 Jan 2006") },
+	"when": func(t time.Time) string { return t.In(eat).Format("2 Jan 15:04") },
 }).Parse(devHTML))
 
 func (h *Handler) devPage(w http.ResponseWriter, r *http.Request) error {
+	return h.render(w, r, map[string]string{"agent": "AG-001"}, nil)
+}
+
+// render draws the dev page, with the cash form as it was sent and the
+// bank's answer to it.
+func (h *Handler) render(w http.ResponseWriter, r *http.Request, form, result map[string]string) error {
+	agents, err := h.s.Agents(r.Context(), "")
+	if err != nil {
+		return err
+	}
+	payouts, err := h.s.RecentPayouts(r.Context())
+	if err != nil {
+		return err
+	}
 	bills, err := h.s.RecentBills(r.Context())
 	if err != nil {
 		return err
@@ -256,7 +330,8 @@ func (h *Handler) devPage(w http.ResponseWriter, r *http.Request) error {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	return devTemplate.Execute(w, map[string]any{"Bills": bills, "Totals": totals})
+	return devTemplate.Execute(w, map[string]any{"Bills": bills, "Totals": totals, "Agents": agents,
+		"Payouts": payouts, "Form": form, "Result": result})
 }
 
 // tsh is an amount in shillings, with thousands separators: TSh 150,000.

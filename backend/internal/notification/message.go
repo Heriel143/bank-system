@@ -117,6 +117,30 @@ func compose(evt events.Event) (Message, bool, error) {
 			m.Body = "Hello " + p.Account.FirstName + ",\n\n" + p.TargetName + " didn't take your payment. The " +
 				amount + ", and its fee, are back in account " + masked(p.Account.Number) + "."
 		}
+	case coreevents.WithdrawalUsed, coreevents.WithdrawalReturned:
+		var w coreevents.Withdrawal
+		if err := json.Unmarshal(evt.Data, &w); err != nil {
+			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
+		}
+		m.UserID = w.Account.UserID
+		// Cash out is emailed, like at the counter; a code given back is
+		// only in the inbox.
+		if evt.Type == coreevents.WithdrawalUsed {
+			amount := money(w.Amount, w.Currency)
+			m.Subject = amount + " withdrawn with a cash code"
+			m.Body = "Hello " + w.Account.FirstName + ",\n\n" + amount + " in cash came out of account " +
+				masked(w.Account.Number) + " at " + w.UsedBy + ", with a code from the app. If this wasn't you, call us at once."
+		}
+	case coreevents.WithdrawalCodesLocked:
+		var c coreevents.CodesLocked
+		if err := json.Unmarshal(evt.Data, &c); err != nil {
+			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
+		}
+		m.UserID = c.UserID
+		m.Subject = "We cancelled your cash codes"
+		m.Body = "Hello " + c.FirstName + ",\n\nSomeone tried wrong cash codes with your phone number at an agent " +
+			"or ATM, so we cancelled the codes you had waiting. The money is back in your account. " +
+			"Make a new code when you're at the agent, and never share it with anyone else."
 	case coreevents.CashDeposited, coreevents.CashWithdrawn:
 		var c coreevents.Cash
 		if err := json.Unmarshal(evt.Data, &c); err != nil {

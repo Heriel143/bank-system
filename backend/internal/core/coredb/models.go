@@ -61,6 +61,7 @@ type AccountProduct struct {
 	DailyTransferLimit   int64
 	TipsFee              *int64
 	BillFee              *int64
+	CashFee              *int64
 }
 
 type AuditLog struct {
@@ -393,4 +394,31 @@ type Vault struct {
 	BranchID        uuid.UUID
 	Currency        string
 	LedgerAccountID uuid.UUID
+}
+
+type Withdrawal struct {
+	ID            uuid.UUID
+	Seq           int64
+	CustomerID    uuid.UUID
+	ClientKey     string
+	AccountID     uuid.UUID
+	Place         string
+	Amount        int64
+	Fee           int64
+	Currency      string
+	CodeHash      []byte
+	ExpiresAt     time.Time
+	Status        string
+	UsedBy        string
+	UsedByName    string
+	FailureReason string
+	LedgerTxID    *uuid.UUID
+	SettleTxID    *uuid.UUID
+	CreatedAt     time.Time
+	FinishedAt    *time.Time
+}
+
+type WithdrawalMiss struct {
+	Phone string
+	At    time.Time
 }

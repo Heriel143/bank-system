@@ -21,6 +21,7 @@ type Config struct {
 	DBMaxConns      int
 	TLSDir          string  // our certificate and key, and our CA's
 	FailRate        float64 // the share of payments the other side declines: to show refunds
+	CoreURL         string  // core's internal port, over mTLS: agents ask it to pay codes out
 }
 
 func loadConfig(env *config.Env) (Config, error) {
@@ -34,6 +35,7 @@ func loadConfig(env *config.Env) (Config, error) {
 		DatabaseURL:     env.Required("RAILS_DATABASE_URL"),
 		DBMaxConns:      env.Int("RAILS_DB_MAX_CONNS", 5),
 		TLSDir:          env.String("RAILS_TLS_DIR", "secrets/tls/rails"),
+		CoreURL:         env.String("RAILS_CORE_URL", "https://localhost:9096"),
 	}
 	c.FailRate = config.Parse(env, "RAILS_FAIL_RATE", 0.0, parseRate)
 

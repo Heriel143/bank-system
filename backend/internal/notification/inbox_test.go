@@ -69,7 +69,12 @@ func TestNotesInBothLanguages(t *testing.T) {
 			Currency: "TZS", Receipt: "TIPS123456789012"},
 		coreevents.PaymentRefunded: coreevents.Payment{ID: uuid.New(), Account: acc, Kind: "biller", Target: "DAWASA",
 			TargetName: "DAWASA", Reference: "12345678", Amount: 3000000, Currency: "TZS", Reason: "declined"},
-		coreevents.KYCSubmitted: coreevents.Customer{UserID: user}, coreevents.KYCApproved: coreevents.Customer{UserID: user},
+		coreevents.WithdrawalUsed: coreevents.Withdrawal{ID: uuid.New(), Account: acc, Place: "agent", Amount: 10000000,
+			Fee: 100000, Currency: "TZS", UsedBy: "Mama Upendo Shop", Status: "used"},
+		coreevents.WithdrawalReturned: coreevents.Withdrawal{ID: uuid.New(), Account: acc, Place: "atm", Amount: 5000000,
+			Fee: 100000, Currency: "TZS", Status: "expired"},
+		coreevents.WithdrawalCodesLocked: coreevents.CodesLocked{UserID: user, FirstName: "Baraka", Cancelled: 2},
+		coreevents.KYCSubmitted:          coreevents.Customer{UserID: user}, coreevents.KYCApproved: coreevents.Customer{UserID: user},
 		coreevents.KYCMoreInfo: coreevents.Customer{UserID: user, Reason: "A clearer photo"},
 		coreevents.KYCRejected: coreevents.Customer{UserID: user, Reason: "Not readable"},
 	}
@@ -129,5 +134,26 @@ func TestPaymentNotes(t *testing.T) {
 		TargetName: "TRA", Amount: 15000000, Currency: "TZS", Receipt: "EC1234567890"})
 	if n.Title != "Government bill paid" || n.BodySw != "TSh 150,000 kwa TRA, namba ya malipo 991234567890. Risiti EC1234567890." {
 		t.Errorf("GePG: %+v", n)
+	}
+}
+
+// A cash code's money back is the amount and the fee; only cash out is
+// emailed.
+func TestWithdrawalNotes(t *testing.T) {
+	acc := coreevents.Account{ID: uuid.New(), Number: "0010000000025", UserID: uuid.New(), Currency: "TZS"}
+	w := coreevents.Withdrawal{ID: uuid.New(), Account: acc, Amount: 10000000, Fee: 100000, Currency: "TZS", Status: "cancelled"}
+	if n := withdrawalNote(coreevents.WithdrawalReturned, w); n.Title != "Cash code cancelled" ||
+		n.Body != "TSh 101,000 is back in ****0025." {
+		t.Errorf("cancelled: %+v", n)
+	}
+	evt, _ := events.New(coreevents.WithdrawalReturned, uuid.New(), w)
+	if m, ok, err := compose(evt); err != nil || !ok || m.Subject != "" || m.Note == nil {
+		t.Errorf("returned: %+v, %v, %v", m, ok, err)
+	}
+	w.Status, w.UsedBy = "used", "BOT ATM, Mlimani City"
+	evt, _ = events.New(coreevents.WithdrawalUsed, uuid.New(), w)
+	if m, _, _ := compose(evt); m.Subject != "100000.00 TZS withdrawn with a cash code" ||
+		m.Note.Body != "TSh 100,000 from ****0025 at BOT ATM, Mlimani City. Not you? Call us." {
+		t.Errorf("used: %+v %+v", m, m.Note)
 	}
 }

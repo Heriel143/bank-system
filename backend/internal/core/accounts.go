@@ -48,6 +48,7 @@ type Product struct {
 	TransferFee          int64     `json:"transfer_fee"` // to another customer; free between one's own accounts
 	TipsFee              *int64    `json:"tips_fee"`     // to another bank or wallet; null: not offered
 	BillFee              *int64    `json:"bill_fee"`     // to pay a bill; null: not offered
+	CashFee              *int64    `json:"cash_fee"`     // cash at an agent or ATM, without a card; null: not offered
 	InterestRateBps      int32     `json:"interest_rate_bps"`
 }
 
@@ -55,7 +56,7 @@ func toProduct(p coredb.AccountProduct) Product {
 	return Product{
 		ID: p.ID, Code: p.Code, Name: p.Name, Type: p.Type, Currency: p.Currency,
 		MinBalance: p.MinBalance, DailyWithdrawalLimit: p.DailyWithdrawalLimit, DailyTransferLimit: p.DailyTransferLimit,
-		MonthlyFee: p.MonthlyFee, TransferFee: p.TransferFee, TipsFee: p.TipsFee, BillFee: p.BillFee,
+		MonthlyFee: p.MonthlyFee, TransferFee: p.TransferFee, TipsFee: p.TipsFee, BillFee: p.BillFee, CashFee: p.CashFee,
 		InterestRateBps: p.InterestRateBps,
 	}
 }

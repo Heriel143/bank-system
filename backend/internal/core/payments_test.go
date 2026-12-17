@@ -139,6 +139,23 @@ func (f *fakeRails) PayBiller(_ context.Context, ref, code, reference string, am
 	return rc, err
 }
 
+func (f *fakeRails) Agents(_ context.Context, q string) ([]railsclient.Agent, error) {
+	if f.down.Load() {
+		return nil, errDown
+	}
+	all := []railsclient.Agent{
+		{ID: "AG-001", Kind: "agent", Name: "Mama Upendo Shop", Area: "Kariakoo", Region: "Dar es Salaam"},
+		{ID: "ATM-01", Kind: "atm", Name: "BOT ATM, Samora Avenue", Area: "Posta", Region: "Dar es Salaam"},
+	}
+	var out []railsclient.Agent
+	for _, a := range all {
+		if q == "" || strings.Contains(strings.ToLower(a.Name+" "+a.Area), strings.ToLower(q)) {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeRails) took(ref uuid.UUID) (int64, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -393,8 +410,10 @@ func TestLimits(t *testing.T) {
 	confirm := func() error { asked++; return nil }
 
 	limits, err := e.svc.Limits(t.Context(), c.UserID, a.ID)
-	if err != nil || len(limits) != 3 || limits[0].Channel != core.ChannelTransfer || limits[0].Max != tzs(5_000_000) ||
-		limits[2].Limit != tzs(5_000_000) || limits[2].Own {
+	// Savings pay out cash too, within the daily withdrawal limit.
+	if err != nil || len(limits) != 4 || limits[0].Channel != core.ChannelTransfer || limits[0].Max != tzs(5_000_000) ||
+		limits[2].Limit != tzs(5_000_000) || limits[2].Own || limits[3].Channel != core.ChannelCash ||
+		limits[3].Max != tzs(2_000_000) {
 		t.Fatalf("limits = %+v, %v", limits, err)
 	}
 	// Lowering: no PIN.
@@ -422,7 +441,7 @@ func TestLimits(t *testing.T) {
 	if _, err := e.svc.SetLimit(t.Context(), c.UserID, a.ID, core.ChannelTIPS, tzs(6_000_000), confirm); !isField(err, "limit", "above_max") {
 		t.Fatalf("above the product's: %v", err)
 	}
-	if _, err := e.svc.SetLimit(t.Context(), c.UserID, a.ID, "cash", 1, confirm); !isField(err, "channel", "invalid_channel") {
+	if _, err := e.svc.SetLimit(t.Context(), c.UserID, a.ID, "crypto", 1, confirm); !isField(err, "channel", "invalid_channel") {
 		t.Fatalf("no such channel: %v", err)
 	}
 	// Her transfer limit holds too.

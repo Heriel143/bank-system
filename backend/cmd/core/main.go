@@ -168,7 +168,8 @@ func main() {
 	}}
 	svc := core.NewService(pool, docs, core.NewGRPCLedger(wallet)).
 		WithRisk(cfg.Risk, risk.NewVelocity(rdb, cfg.Risk.CountWindow, cfg.Risk.AmountWindow), rates).
-		WithRails(rails)
+		WithRails(rails).
+		WithCardlessKey([]byte(cfg.CardlessKey))
 	// Only in development may an admin run jobs as of another day.
 	svc.TimeTravel = cfg.Env == "development"
 	api := http.NewServeMux()
@@ -186,6 +187,11 @@ func main() {
 	handler.RegisterInternal(internal)
 	internal.HandleFunc("/", httpx.NotFound)
 	mux.Handle("/internal/customers/", mtls.Allow("auth")(httpx.Routes(internal)))
+	// A cash code paid out, over mTLS: only rails, the agents and ATMs, may ask.
+	fromRails := http.NewServeMux()
+	handler.RegisterRails(fromRails)
+	fromRails.HandleFunc("/", httpx.NotFound)
+	mux.Handle("/internal/withdrawals/", mtls.Allow("rails")(httpx.Routes(fromRails)))
 	mux.HandleFunc("/", httpx.NotFound)
 
 	srv := &http.Server{

@@ -35,6 +35,8 @@ type Service struct {
 	velocity *risk.Velocity // nil: unknown, so transfers that need it go to review
 	rates    fx.Provider    // for measuring every currency in the rules' US cents
 	rails    Rails          // the outside world: TIPS, GePG and billers; nil, payments wait
+	// cardlessKey hashes cash codes: they are kept nowhere in the clear.
+	cardlessKey []byte
 	// TimeTravel lets an admin run jobs as of another moment: development only.
 	TimeTravel bool
 	// Now is the clock, for ages and retries: tests set it.

@@ -120,8 +120,48 @@ func note(evt events.Event) (*Note, error) {
 			return nil, err
 		}
 		return paymentNote(evt.Type, p), nil
+	case coreevents.WithdrawalUsed, coreevents.WithdrawalReturned:
+		var w coreevents.Withdrawal
+		if err := decode(&w); err != nil {
+			return nil, err
+		}
+		return withdrawalNote(evt.Type, w), nil
+	case coreevents.WithdrawalCodesLocked:
+		var c coreevents.CodesLocked
+		if err := decode(&c); err != nil {
+			return nil, err
+		}
+		return &Note{Kind: KindSecurity, Link: "withdraw",
+			Title: "Cash codes cancelled", TitleSw: "Namba za kutoa pesa zimefutwa",
+			Body:   "Someone tried wrong codes with your phone number. Your waiting codes were cancelled and the money is back.",
+			BodySw: "Mtu amejaribu namba zisizo sahihi kwa namba yako ya simu. Namba zako zimefutwa na pesa zimerudi.",
+		}, nil
 	}
 	return nil, nil
+}
+
+// withdrawalNote is a cash code: paid out at an agent or ATM, or its money
+// back. Tapping it opens the account.
+func withdrawalNote(typ string, w coreevents.Withdrawal) *Note {
+	n := &Note{Kind: KindMoney, Link: "account:" + w.Account.ID.String()}
+	acc := masked(w.Account.Number)
+	if typ == coreevents.WithdrawalUsed {
+		n.Title, n.TitleSw = "Cash out", "Pesa taslimu imetolewa"
+		n.Body = tsh(w.Amount, w.Currency) + " from " + acc + " at " + w.UsedBy + ". Not you? Call us."
+		n.BodySw = tsh(w.Amount, w.Currency) + " kutoka " + acc + " kwa " + w.UsedBy + ". Si wewe? Tupigie simu."
+		return n
+	}
+	back := tsh(w.Amount+w.Fee, w.Currency)
+	if w.Status == "expired" {
+		n.Title, n.TitleSw = "Cash code expired", "Namba ya kutoa pesa imeisha muda"
+		n.Body = "It wasn't used in 30 minutes. " + back + " is back in " + acc + "."
+		n.BodySw = "Haikutumika ndani ya dakika 30. " + back + " zimerudi kwenye " + acc + "."
+	} else {
+		n.Title, n.TitleSw = "Cash code cancelled", "Namba ya kutoa pesa imefutwa"
+		n.Body = back + " is back in " + acc + "."
+		n.BodySw = back + " zimerudi kwenye " + acc + "."
+	}
+	return n
 }
 
 // paymentNote is a payment out of the bank: over TIPS, or a bill. Tapping

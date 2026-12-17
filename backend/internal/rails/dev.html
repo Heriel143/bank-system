@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rails: GePG bills (simulated)</title>
+<title>Rails: GePG bills and agents (simulated)</title>
 <style>
   body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #F3EEE6; color: #181512; }
   main { max-width: 960px; margin: 0 auto; padding: 32px 20px; }
@@ -18,12 +18,14 @@
   th, td { text-align: left; padding: 8px; border-bottom: 1px solid #EDE6DB; }
   td.num { text-align: right; font-variant-numeric: tabular-nums; }
   code { font-size: 15px; letter-spacing: 0.04em; }
+  .result { margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; font-weight: 600; }
+  .result.ok { background: #E3F0E1; color: #23512C; } .result.no { background: #F7E1DA; color: #A3361F; }
   .open { color: #23512C; } .paid { color: #5B2D6B; } .expired { color: #A3361F; }
 </style>
 </head>
 <body>
 <main>
-  <h1>GePG bills</h1>
+  <h1>GePG bills and agents</h1>
   <p class="note">Simulated: nothing here is real. Issue a bill, then pay it in BOT with its control number.</p>
 
   <section aria-labelledby="new">
@@ -54,9 +56,35 @@
     </table>
   </section>
 
+  <section aria-labelledby="cash">
+    <h2 id="cash">An agent or ATM pays out</h2>
+    <p class="note">The customer makes a code in BOT under Pay, Withdraw. Enter it here as the agent would, with their phone and the amount.</p>
+    <form method="post" action="/dev/cash">
+      <label>Agent or ATM
+        <select name="agent">
+        {{range .Agents}}<option value="{{.ID}}"{{if eq .ID (index $.Form "agent")}} selected{{end}}>{{.Name}}, {{.Area}} ({{.Region}})</option>{{end}}
+        </select>
+      </label>
+      <label>Customer's phone <input name="phone" required placeholder="0712 345 678" value="{{index .Form "phone"}}"></label>
+      <label>Code <input name="code" required inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="off"></label>
+      <label>Amount, TSh <input name="amount" required inputmode="numeric" placeholder="100000"></label>
+      <button type="submit">Pay out</button>
+    </form>
+    {{with .Result}}{{if .ok}}<p class="result ok" role="status">{{.ok}}</p>{{else}}<p class="result no" role="alert">{{.error}}</p>{{end}}{{end}}
+    {{if .Payouts}}
+    <table style="margin-top:16px">
+      <thead><tr><th>When</th><th>Agent or ATM</th><th>Paid to</th><th class="num">Amount</th></tr></thead>
+      <tbody>
+      {{range .Payouts}}<tr><td>{{when .At}}</td><td>{{.AgentName}}</td><td>{{.PayTo}}</td><td class="num">{{tsh .Amount}}</td></tr>{{end}}
+      </tbody>
+    </table>
+    {{end}}
+  </section>
+
   <section aria-labelledby="totals">
     <h2 id="totals">Paid in, by rail</h2>
     <p>TIPS {{tsh (index .Totals "tips")}} · GePG {{tsh (index .Totals "gepg")}} · Billers {{tsh (index .Totals "biller")}}</p>
+    <p>Cash paid out by agents and ATMs: {{tsh (index .Totals "cash")}}</p>
   </section>
 </main>
 </body>

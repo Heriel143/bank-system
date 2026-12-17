@@ -61,6 +61,14 @@ type Service struct {
 	// failRate is the share of payments the receiving side declines, decided
 	// by the reference: to show the bank's refunds. 0 in tests.
 	failRate float64
+	// bank pays cash codes out: core. nil, and agents can't pay out.
+	bank Redeemer
+}
+
+// WithBank sets who agents ask before paying cash out.
+func (s *Service) WithBank(b Redeemer) *Service {
+	s.bank = b
+	return s
 }
 
 // New returns a Service. failRate, between 0 and 1, is the share of TIPS
@@ -597,6 +605,10 @@ func (s *Service) Totals(ctx context.Context) (map[string]int64, error) {
 	out := map[string]int64{RailTIPS: 0, RailGePG: 0, RailBiller: 0}
 	for _, r := range rows {
 		out[r.Rail] = r.Total
+	}
+	// Cash the other way: agents paid it out, and the bank owes it them.
+	if out["cash"], err = s.q.PayoutTotal(ctx); err != nil {
+		return nil, fmt.Errorf("payout total: %w", err)
 	}
 	return out, nil
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +18,8 @@ import '../util/money.dart';
 import '../widgets/bot/bot.dart';
 import '../widgets/common.dart';
 import '../widgets/confirm_pin.dart';
+
+part 'cash_screens.dart';
 
 // The Pay tab, and paying out of the bank: to another bank or a phone
 // wallet over TIPS, a government bill by its GePG control number, and the
@@ -71,8 +75,8 @@ class PayScreen extends StatelessWidget {
       (
         l.paySectionCash,
         [
-          _Tile('withdraw', l.payTileWithdraw, Icons.south, _Tone.ink),
-          _Tile('agents', l.payTileAgents, Icons.place_outlined, _Tone.sage),
+          _Tile('withdraw', l.payTileWithdraw, Icons.south, _Tone.ink, route: '/withdraw'),
+          _Tile('agents', l.payTileAgents, Icons.place_outlined, _Tone.sage, route: '/agents'),
           _Tile('standing', l.payTileStanding, Icons.autorenew, _Tone.sage),
           _Tile('limits', l.payTileLimits, Icons.bar_chart, _Tone.sage, route: '/limits'),
         ],
@@ -298,7 +302,7 @@ class _Attempt {
 /// Asks with the amount, then the PIN or fingerprint, then [send]s, under a
 /// key kept for retries: a payment that did go isn't made twice. Null when
 /// the customer stops.
-Future<Payment?> _pay(
+Future<T?> _pay<T>(
   BuildContext context,
   _Attempt attempt, {
   required String title,
@@ -307,7 +311,7 @@ Future<Payment?> _pay(
   required List<(String, String)> rows,
   required String confirmLabel,
   String? note,
-  required Future<Payment> Function(String key, String token) send,
+  required Future<T> Function(String key, String token) send,
 }) async {
   if (attempt.key == null) {
     final ok = await showConfirmSheet(
@@ -1701,6 +1705,7 @@ class _LimitsScreenState extends ConsumerState<LimitsScreen> {
       LimitChannel.transfer => l.limitTransfer,
       LimitChannel.tips => l.limitTips,
       LimitChannel.bill => l.limitBill,
+      LimitChannel.cash => l.limitCash,
     };
     final steps = d.max ~/ unit;
     return Padding(

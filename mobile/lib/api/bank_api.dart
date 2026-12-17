@@ -159,6 +159,25 @@ abstract class BankApi {
 
   /// An account's daily limits, and changing one. Raising one needs a
   /// [confirmToken]; lowering never does.
+  /// A cash code for [amount] at an agent or ATM: the amount and fee are
+  /// held at once. One idempotency key per code.
+  Future<Withdrawal> createWithdrawal(
+    String fromAccountId, {
+    required CashPlace place,
+    required int amount,
+    required String idempotencyKey,
+    required String confirmToken,
+  });
+
+  /// Cash codes: waiting ones first, then recent.
+  Future<List<Withdrawal>> withdrawals();
+
+  /// Gives a waiting code's money back.
+  Future<Withdrawal> cancelWithdrawal(String id);
+
+  /// Agents and ATMs whose name or place has [query] in it.
+  Future<List<CashAgent>> agents([String query = '']);
+
   Future<List<DailyLimit>> limits(String accountId);
   Future<List<DailyLimit>> setLimit(String accountId, LimitChannel channel, int limit, {String? confirmToken});
 
@@ -568,6 +587,38 @@ class HttpBankApi implements BankApi {
   @override
   Future<Payment> payment(String id) =>
       _call(() => dio.get<dynamic>('/v1/payments/${Uri.encodeComponent(id)}'), (d) => Payment.fromJson(_map(d)));
+
+  @override
+  Future<Withdrawal> createWithdrawal(
+    String fromAccountId, {
+    required CashPlace place,
+    required int amount,
+    required String idempotencyKey,
+    required String confirmToken,
+  }) => _call(
+    () => dio.post<dynamic>(
+      '${_account(fromAccountId)}/withdrawals',
+      data: {'place': place.wire, 'amount': amount},
+      options: Options(headers: {'Idempotency-Key': idempotencyKey, confirmHeader: confirmToken}),
+    ),
+    (d) => Withdrawal.fromJson(_map(d)),
+  );
+
+  @override
+  Future<List<Withdrawal>> withdrawals() =>
+      _call(() => dio.get<dynamic>('/v1/withdrawals'), (d) => _list(d, 'withdrawals', Withdrawal.fromJson));
+
+  @override
+  Future<Withdrawal> cancelWithdrawal(String id) => _call(
+    () => dio.delete<dynamic>('/v1/withdrawals/${Uri.encodeComponent(id)}'),
+    (d) => Withdrawal.fromJson(_map(d)),
+  );
+
+  @override
+  Future<List<CashAgent>> agents([String query = '']) => _call(
+    () => dio.get<dynamic>('/v1/agents', queryParameters: {'q': query}),
+    (d) => _list(d, 'agents', CashAgent.fromJson),
+  );
 
   @override
   Future<List<DailyLimit>> limits(String accountId) =>

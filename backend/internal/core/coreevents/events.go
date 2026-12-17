@@ -44,6 +44,10 @@ const (
 
 	PaymentSent     = "core.payment.sent.v1"     // a TIPS payment or a bill, taken by the rail
 	PaymentRefunded = "core.payment.refunded.v1" // the rail said no: the money is back
+
+	WithdrawalUsed        = "core.withdrawal.used.v1"         // a cash code paid out at an agent or ATM
+	WithdrawalReturned    = "core.withdrawal.returned.v1"     // a code cancelled or expired: the money is back
+	WithdrawalCodesLocked = "core.withdrawal.codes_locked.v1" // too many wrong codes: the phone's codes were given back
 )
 
 // Subject is the subject events of type t are published on, like
@@ -161,4 +165,26 @@ type Loan struct {
 	DueDate     string    `json:"due_date,omitempty"`    // YYYY-MM-DD
 	Outstanding int64     `json:"outstanding,omitempty"` // still owed after it
 	Reason      string    `json:"reason,omitempty"`      // a decline's
+}
+
+// Withdrawal is the data of a withdrawal.used or withdrawal.returned event:
+// a cash code without a card.
+type Withdrawal struct {
+	ID       uuid.UUID `json:"id"`
+	Account  Account   `json:"account"`
+	Place    string    `json:"place"` // agent or atm
+	Amount   int64     `json:"amount"`
+	Fee      int64     `json:"fee"`
+	Currency string    `json:"currency"`
+	UsedBy   string    `json:"used_by,omitempty"` // the agent or ATM's name
+	Status   string    `json:"status"`            // used, cancelled or expired
+	Reason   string    `json:"reason,omitempty"`  // cancelled, too_many_tries
+}
+
+// CodesLocked is the data of a withdrawal.codes_locked event.
+type CodesLocked struct {
+	CustomerID uuid.UUID `json:"customer_id"`
+	UserID     uuid.UUID `json:"user_id"`
+	FirstName  string    `json:"first_name"`
+	Cancelled  int       `json:"cancelled"`
 }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kilele_bank/api/api_exception.dart';
 import 'package:kilele_bank/api/bank_api.dart';
 import 'package:kilele_bank/api/models.dart';
+import 'package:kilele_bank/util/fees.dart';
 import 'package:kilele_bank/api/token_store.dart';
 import 'package:kilele_bank/main.dart';
 import 'package:kilele_bank/screens/documents_screen.dart';
@@ -41,6 +42,7 @@ class FakeBankApi implements BankApi {
       interestRateBps: 350,
       tipsFee: 150000,
       billFee: 50000,
+      cashFee: 100000,
     ),
   ];
 
@@ -759,6 +761,106 @@ class FakeBankApi implements BankApi {
 
   @override
   Future<Payment> payment(String id) async => paymentList.firstWhere((p) => p.id == id);
+
+  // Cash codes.
+
+  final withdrawalList = <Withdrawal>[];
+
+  /// Thrown by the next code made, then cleared.
+  ApiException? nextWithdrawalError;
+
+  /// When codes are made: their expiry is 30 minutes on.
+  DateTime cashNow = DateTime.now();
+
+  static const agentList = [
+    CashAgent(id: 'AG-001', isAtm: false, name: 'Mama Upendo Shop', area: 'Kariakoo', region: 'Dar es Salaam'),
+    CashAgent(id: 'ATM-001', isAtm: true, name: 'BOT ATM, Samora Avenue', area: 'Posta', region: 'Dar es Salaam'),
+    CashAgent(id: 'AG-005', isAtm: false, name: 'Kilimanjaro Traders', area: 'Central Market', region: 'Arusha'),
+  ];
+
+  @override
+  Future<Withdrawal> createWithdrawal(
+    String fromAccountId, {
+    required CashPlace place,
+    required int amount,
+    required String idempotencyKey,
+    required String confirmToken,
+  }) async {
+    _useConfirm(confirmToken, idempotencyKey);
+    calls.add('withdraw:$fromAccountId:${place.wire}:$amount');
+    final e = nextWithdrawalError;
+    if (e != null) {
+      nextWithdrawalError = null;
+      throw e;
+    }
+    final from = accountsList.firstWhere((a) => a.id == fromAccountId);
+    final w = Withdrawal(
+      id: 'w${withdrawalList.length + 1}',
+      accountId: from.id,
+      place: place,
+      amount: amount,
+      fee: cashFee(from) ?? 0,
+      currency: 'TZS',
+      status: WithdrawalStatus.open,
+      code: '482915',
+      expiresAt: cashNow.add(const Duration(minutes: 30)),
+      createdAt: cashNow,
+    );
+    withdrawalList.insert(0, w);
+    return w;
+  }
+
+  /// As the server lists them: the code isn't shown again.
+  @override
+  Future<List<Withdrawal>> withdrawals() async => [
+    for (final w in withdrawalList)
+      Withdrawal(
+        id: w.id,
+        accountId: w.accountId,
+        place: w.place,
+        amount: w.amount,
+        fee: w.fee,
+        currency: w.currency,
+        status: w.status,
+        expiresAt: w.expiresAt,
+        usedBy: w.usedBy,
+        createdAt: w.createdAt,
+      ),
+  ];
+
+  @override
+  Future<Withdrawal> cancelWithdrawal(String id) async {
+    calls.add('cancelWithdrawal:$id');
+    final i = withdrawalList.indexWhere((w) => w.id == id);
+    final w = withdrawalList[i];
+    if (!w.waiting) {
+      throw const ApiException(
+        code: 'code_not_open',
+        message: 'this code was used, cancelled or has expired',
+        status: 422,
+      );
+    }
+    return withdrawalList[i] = Withdrawal(
+      id: w.id,
+      accountId: w.accountId,
+      place: w.place,
+      amount: w.amount,
+      fee: w.fee,
+      currency: w.currency,
+      status: WithdrawalStatus.cancelled,
+      expiresAt: w.expiresAt,
+      createdAt: w.createdAt,
+    );
+  }
+
+  @override
+  Future<List<CashAgent>> agents([String query = '']) async {
+    final q = query.trim().toLowerCase();
+    return [
+      for (final a in agentList)
+        if (q.isEmpty || '${a.name} ${a.area} ${a.region}'.toLowerCase().contains(q)) a,
+    ];
+  }
 
   @override
   Future<List<DailyLimit>> limits(String accountId) async =>

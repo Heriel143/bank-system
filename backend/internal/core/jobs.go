@@ -24,6 +24,7 @@ const (
 	JobMonthEnd       = "month-end"
 	JobDormancy       = "dormancy"
 	JobLoanCollection = "loan-collections"
+	JobExpireCodes    = "expire-cash-codes"
 )
 
 // ScheduledJobs are the core's jobs, for a jobs.Runner.
@@ -52,6 +53,8 @@ func (s *Service) runJob(ctx context.Context, name string, at time.Time) (any, e
 		return map[string]int{"dormant": n}, err
 	case JobLoanCollection:
 		return s.CollectLoans(ctx, at)
+	case JobExpireCodes:
+		return s.ExpireCodes(ctx, at)
 	}
 	return nil, fmt.Errorf("%w: no job %q", apperr.ErrNotFound, name)
 }

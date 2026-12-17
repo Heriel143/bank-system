@@ -7,7 +7,9 @@ package railsdb
 
 import (
 	"context"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -70,6 +72,23 @@ func (q *Queries) GetAccountName(ctx context.Context, arg GetAccountNameParams) 
 	var name string
 	err := row.Scan(&name)
 	return name, err
+}
+
+const getAgent = `-- name: GetAgent :one
+SELECT id, kind, name, area, region FROM agents WHERE id = $1
+`
+
+func (q *Queries) GetAgent(ctx context.Context, id string) (Agent, error) {
+	row := q.db.QueryRow(ctx, getAgent, id)
+	var i Agent
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Name,
+		&i.Area,
+		&i.Region,
+	)
+	return i, err
 }
 
 const getBill = `-- name: GetBill :one
@@ -260,6 +279,63 @@ func (q *Queries) InsertCredit(ctx context.Context, arg InsertCreditParams) (Cre
 	return i, err
 }
 
+const insertPayout = `-- name: InsertPayout :exec
+INSERT INTO payouts (id, agent_id, amount, pay_to) VALUES ($1, $2, $3, $4)
+ON CONFLICT (id) DO NOTHING
+`
+
+type InsertPayoutParams struct {
+	ID      uuid.UUID
+	AgentID string
+	Amount  int64
+	PayTo   string
+}
+
+func (q *Queries) InsertPayout(ctx context.Context, arg InsertPayoutParams) error {
+	_, err := q.db.Exec(ctx, insertPayout,
+		arg.ID,
+		arg.AgentID,
+		arg.Amount,
+		arg.PayTo,
+	)
+	return err
+}
+
+const listAgents = `-- name: ListAgents :many
+SELECT id, kind, name, area, region FROM agents
+WHERE $1::text = ''
+   OR name ILIKE '%' || $1 || '%' OR area ILIKE '%' || $1 || '%'
+   OR region ILIKE '%' || $1 || '%'
+ORDER BY region, kind, name
+`
+
+// Agents and ATMs whose name, area or region has q in it; all, for ”.
+func (q *Queries) ListAgents(ctx context.Context, q_ string) ([]Agent, error) {
+	rows, err := q.db.Query(ctx, listAgents, q_)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Agent
+	for rows.Next() {
+		var i Agent
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Name,
+			&i.Area,
+			&i.Region,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBillers = `-- name: ListBillers :many
 SELECT code, category, name, ref_label, ref_label_sw, ref_pattern, min_amount, max_amount, gives_token, sort FROM billers ORDER BY sort, code
 `
@@ -343,6 +419,60 @@ func (q *Queries) ListRecentBills(ctx context.Context) ([]GepgBill, error) {
 			&i.PayType,
 			&i.DueDate,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const payoutTotal = `-- name: PayoutTotal :one
+SELECT coalesce(sum(amount), 0)::bigint FROM payouts
+`
+
+// All the cash agents and ATMs paid out: core's agent settlement account
+// should owe the same.
+func (q *Queries) PayoutTotal(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, payoutTotal)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const recentPayouts = `-- name: RecentPayouts :many
+SELECT p.id, p.agent_id, p.amount, p.pay_to, p.created_at, a.name AS agent_name FROM payouts p JOIN agents a ON a.id = p.agent_id
+ORDER BY p.created_at DESC LIMIT 20
+`
+
+type RecentPayoutsRow struct {
+	ID        uuid.UUID
+	AgentID   string
+	Amount    int64
+	PayTo     string
+	CreatedAt time.Time
+	AgentName string
+}
+
+func (q *Queries) RecentPayouts(ctx context.Context) ([]RecentPayoutsRow, error) {
+	rows, err := q.db.Query(ctx, recentPayouts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecentPayoutsRow
+	for rows.Next() {
+		var i RecentPayoutsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentID,
+			&i.Amount,
+			&i.PayTo,
+			&i.CreatedAt,
+			&i.AgentName,
 		); err != nil {
 			return nil, err
 		}

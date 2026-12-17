@@ -83,7 +83,11 @@ func main() {
 	mux.Handle("GET /metrics", promhttp.Handler())
 	// One set of routes on both ports. The API lets only core through, and
 	// only over mTLS: on the plain port it answers 403.
-	rails.NewHandler(rails.New(pool, cfg.FailRate, nil)).Register(mux)
+	bank := &rails.CoreClient{BaseURL: cfg.CoreURL, HTTP: &http.Client{
+		Timeout:   10 * time.Second,
+		Transport: &http.Transport{TLSClientConfig: certs.Client("core")},
+	}}
+	rails.NewHandler(rails.New(pool, cfg.FailRate, nil).WithBank(bank)).Register(mux)
 	mux.HandleFunc("/", httpx.NotFound)
 
 	srv := &http.Server{

@@ -43,3 +43,27 @@ RETURNING *;
 -- What each rail took in, accepted: for reconciling with the bank's
 -- settlement accounts.
 SELECT rail, coalesce(sum(amount), 0)::bigint AS total FROM credits WHERE accepted GROUP BY rail ORDER BY rail;
+
+-- name: ListAgents :many
+-- Agents and ATMs whose name, area or region has q in it; all, for ''.
+SELECT * FROM agents
+WHERE sqlc.arg(q)::text = ''
+   OR name ILIKE '%' || sqlc.arg(q) || '%' OR area ILIKE '%' || sqlc.arg(q) || '%'
+   OR region ILIKE '%' || sqlc.arg(q) || '%'
+ORDER BY region, kind, name;
+
+-- name: GetAgent :one
+SELECT * FROM agents WHERE id = $1;
+
+-- name: InsertPayout :exec
+INSERT INTO payouts (id, agent_id, amount, pay_to) VALUES ($1, $2, $3, $4)
+ON CONFLICT (id) DO NOTHING;
+
+-- name: RecentPayouts :many
+SELECT p.*, a.name AS agent_name FROM payouts p JOIN agents a ON a.id = p.agent_id
+ORDER BY p.created_at DESC LIMIT 20;
+
+-- name: PayoutTotal :one
+-- All the cash agents and ATMs paid out: core's agent settlement account
+-- should owe the same.
+SELECT coalesce(sum(amount), 0)::bigint FROM payouts;

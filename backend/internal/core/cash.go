@@ -366,9 +366,9 @@ func (s *Service) counter(ctx context.Context, teller authn.User, kind string, r
 			if err != nil {
 				return fmt.Errorf("get product: %w", err)
 			}
-			today, err := q.WithdrawnToday(ctx, &a.ID)
+			today, err := cashToday(ctx, q, a.ID)
 			if err != nil {
-				return fmt.Errorf("withdrawn today: %w", err)
+				return err
 			}
 			if today+r.Amount > product.DailyWithdrawalLimit {
 				return ErrDailyLimit
@@ -878,6 +878,18 @@ func (s *Service) RetryPostings(ctx context.Context) (int, error) {
 	done, err := s.retryTransfers(ctx)
 	if err != nil {
 		return done, err
+	}
+	codes, err := s.retryWithdrawals(ctx)
+	done += codes
+	if err != nil {
+		return done, err
+	}
+	// Cash codes not used in time give their money back, within seconds:
+	// every replica may try, and each code is taken by one.
+	if expired, err := s.ExpireCodes(ctx, s.Now()); err != nil {
+		return done, err
+	} else {
+		done += expired["expired"]
 	}
 	payments, err := s.retryPayments(ctx)
 	done += payments

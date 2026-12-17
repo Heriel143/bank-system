@@ -156,6 +156,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/payments/:id',
         builder: (_, state) => PaymentReceiptScreen(id: state.pathParameters['id']!),
       ),
+      GoRoute(path: '/withdraw', builder: (_, _) => const WithdrawScreen()),
+      GoRoute(path: '/agents', builder: (_, _) => const AgentsScreen()),
       GoRoute(
         path: '/limits',
         builder: (_, state) => LimitsScreen(accountId: state.uri.queryParameters['account']),

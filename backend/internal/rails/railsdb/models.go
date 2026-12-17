@@ -7,8 +7,17 @@ package railsdb
 import (
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type Agent struct {
+	ID     string
+	Kind   string
+	Name   string
+	Area   string
+	Region string
+}
 
 type Biller struct {
 	Code       string
@@ -59,4 +68,12 @@ type InstitutionAccount struct {
 	Institution string
 	Account     string
 	Name        string
+}
+
+type Payout struct {
+	ID        uuid.UUID
+	AgentID   string
+	Amount    int64
+	PayTo     string
+	CreatedAt time.Time
 }

@@ -148,7 +148,8 @@ func New(cfg Config) http.Handler {
 	mux.Handle("GET /v1/accounts/{id}/statement", slow(documentTimeout, private(documentTimeout, core)))
 	mux.Handle("GET /v1/staff/accounts/{id}/statement", slow(documentTimeout, staff(documentTimeout, core)))
 	// Payments out of the bank, over TIPS and to bills: core asks the rails.
-	for _, p := range []string{"tips", "gepg", "billers", "payments"} {
+	// Cash codes, and the agents and ATMs that pay them out.
+	for _, p := range []string{"tips", "gepg", "billers", "payments", "withdrawals", "agents"} {
 		mux.Handle("/v1/"+p, private(coreTimeout, core))
 		mux.Handle("/v1/"+p+"/", private(coreTimeout, core))
 	}

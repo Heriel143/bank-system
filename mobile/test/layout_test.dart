@@ -123,11 +123,19 @@ void main() {
           ('pay-tile-luku', 'Pay: LUKU'),
           ('pay-tile-water', 'Pay: water billers'),
           ('pay-tile-limits', 'Limits'),
+          ('pay-tile-agents', 'Agents and ATMs'),
           ('pay-payments', 'Payments'),
         ]) {
           await visit(tester, tile, where);
           await back(tester);
         }
+        await visit(tester, 'pay-tile-withdraw', 'Withdraw');
+        await visit(tester, 'withdraw-get', 'Withdraw: confirm');
+        await visit(tester, 'confirm-button', 'Withdraw: the PIN');
+        await confirmPinIfAsked(tester);
+        expect(find.byKey(const Key('withdraw-code')), findsOneWidget, reason: 'Withdraw: the code');
+        expect(tester.takeException(), isNull, reason: 'Withdraw: the code');
+        await back(tester);
         await visit(tester, 'tab-loans', 'Loans');
         await visit(tester, 'borrow', 'Calculator');
         await back(tester);

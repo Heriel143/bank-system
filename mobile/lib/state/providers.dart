@@ -234,6 +234,14 @@ final limitsProvider = FutureProvider.autoDispose.family<List<DailyLimit>, Strin
   (ref, accountId) => ref.watch(apiProvider).limits(accountId),
 );
 
+/// The customer's cash codes.
+final withdrawalsProvider = FutureProvider.autoDispose<List<Withdrawal>>((ref) => ref.watch(apiProvider).withdrawals());
+
+/// Agents and ATMs, by what's searched for.
+final agentsProvider = FutureProvider.autoDispose.family<List<CashAgent>, String>(
+  (ref, q) => ref.watch(apiProvider).agents(q),
+);
+
 /// A payment's receipt.
 final paymentProvider = FutureProvider.autoDispose.family<Payment, String>(
   (ref, id) => ref.watch(apiProvider).payment(id),

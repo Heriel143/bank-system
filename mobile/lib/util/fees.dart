@@ -29,3 +29,9 @@ int? tipsFee(Account from) => from.product.tipsFee ?? tipsTariff[from.product.co
 
 /// The fee to pay a bill from [from], or null if it can't.
 int? billFee(Account from) => from.product.billFee ?? billTariff[from.product.code];
+
+/// What each product charges for cash at an agent or ATM, with a code.
+const cashTariff = {'SAV-TZS': 100000, 'CUR-TZS': 70000};
+
+/// The fee for a cash code from [from], or null if it can't.
+int? cashFee(Account from) => from.product.cashFee ?? cashTariff[from.product.code];

@@ -75,6 +75,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   }
 
   void _open(Notice n) {
+    if (n.link == 'withdraw') {
+      context.push('/withdraw'); // cash codes cancelled: make a new one there
+      return;
+    }
     final parts = n.link.split(':');
     if (parts.length != 2 || parts[1].isEmpty) return;
     switch (parts[0]) {

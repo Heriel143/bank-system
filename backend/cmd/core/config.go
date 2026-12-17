@@ -30,6 +30,7 @@ type Config struct {
 	TLSDir          string // our certificate and key, and our CA's: for mTLS
 	InternalAddr    string // the internal routes, over mTLS
 	RailsURL        string // the outside world, simulated: TIPS, GePG and billers, over mTLS
+	CardlessKey     string // hashes cash codes; a fixed one in development
 }
 
 // loadConfig reads the configuration. Everything has a sensible default except
@@ -62,6 +63,7 @@ func loadConfig(env *config.Env) (Config, error) {
 		TLSDir:       env.String("CORE_TLS_DIR", "secrets/tls/core"),
 		InternalAddr: env.String("CORE_INTERNAL_ADDR", ":9096"),
 		RailsURL:     env.String("CORE_RAILS_URL", "https://localhost:9087"),
+		CardlessKey:  env.String("CORE_CARDLESS_KEY", ""),
 	}
 
 	// Text logs for humans in development, JSON for log collectors in production.
@@ -73,6 +75,12 @@ func loadConfig(env *config.Env) (Config, error) {
 
 	if c.DBMaxConns < 1 || c.DBMaxConns > 100 {
 		env.Invalid("CORE_DB_MAX_CONNS", "must be between 1 and 100")
+	}
+	switch {
+	case c.CardlessKey == "" && c.Env == "development":
+		c.CardlessKey = "development only: not a secret"
+	case len(c.CardlessKey) < 32:
+		env.Invalid("CORE_CARDLESS_KEY", "must be at least 32 characters, outside development")
 	}
 	if c.NATSReplicas < 1 || c.NATSReplicas > 5 {
 		env.Invalid("CORE_NATS_REPLICAS", "must be between 1 and 5")

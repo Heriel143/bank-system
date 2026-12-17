@@ -275,6 +275,7 @@ services:
       RAILS_DATABASE_URL: postgres://rails_app:rails_app@postgres:5432/rails?sslmode=disable
       RAILS_TLS_DIR: /run/secrets/rails_tls
       RAILS_FAIL_RATE: ${RAILS_FAIL_RATE:-0} # e.g. 0.2: some payments declined, to show refunds
+      RAILS_CORE_URL: https://core:9096 # agents and ATMs paying cash codes out
     secrets: [rails_tls]
     ports: ["8087:8087"]
     depends_on:

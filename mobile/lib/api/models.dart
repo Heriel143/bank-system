@@ -235,6 +235,7 @@ class Product {
     this.transferFee,
     this.tipsFee,
     this.billFee,
+    this.cashFee,
   });
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
@@ -249,6 +250,7 @@ class Product {
     transferFee: (json['transfer_fee'] as num?)?.toInt(),
     tipsFee: (json['tips_fee'] as num?)?.toInt(),
     billFee: (json['bill_fee'] as num?)?.toInt(),
+    cashFee: (json['cash_fee'] as num?)?.toInt(),
   );
 
   final String id;
@@ -268,6 +270,10 @@ class Product {
   /// a bill; null when this account can't (US dollar accounts).
   final int? tipsFee;
   final int? billFee;
+
+  /// The fee to take cash out at an agent or ATM with a code; null when
+  /// this account can't.
+  final int? cashFee;
 }
 
 class Account {
@@ -1506,7 +1512,8 @@ class PaymentPage {
 enum LimitChannel {
   transfer('transfer'),
   tips('tips'),
-  bill('bill');
+  bill('bill'),
+  cash('cash');
 
   const LimitChannel(this.wire);
   final String wire;
@@ -1535,4 +1542,105 @@ class DailyLimit {
   final LimitChannel channel;
   final int limit, max, used; // minor units
   final bool own; // the customer set it
+}
+
+/// Where a cash code is used.
+enum CashPlace {
+  agent('agent'),
+  atm('atm');
+
+  const CashPlace(this.wire);
+  final String wire;
+
+  static CashPlace parse(String? s) => values.firstWhere((v) => v.wire == s, orElse: () => agent);
+}
+
+enum WithdrawalStatus {
+  holding('holding'),
+  open('open'),
+  paying('paying'),
+  used('used'),
+  cancelling('cancelling'),
+  cancelled('cancelled'),
+  expiring('expiring'),
+  expired('expired'),
+  failed('failed'),
+  unknown('');
+
+  const WithdrawalStatus(this.wire);
+  final String wire;
+
+  static WithdrawalStatus parse(String? s) => values.firstWhere((v) => v.wire == s, orElse: () => unknown);
+}
+
+/// A cash code, for taking money out at an agent or ATM without a card. The
+/// code itself comes once, in the answer that made it.
+class Withdrawal {
+  const Withdrawal({
+    required this.id,
+    required this.accountId,
+    required this.place,
+    required this.amount,
+    required this.fee,
+    required this.currency,
+    required this.status,
+    this.code = '',
+    required this.expiresAt,
+    this.usedBy = '',
+    this.reason = '',
+    required this.createdAt,
+  });
+
+  factory Withdrawal.fromJson(Map<String, dynamic> json) => Withdrawal(
+    id: json['id'] as String,
+    accountId: json['account_id'] as String? ?? '',
+    place: CashPlace.parse(json['place'] as String?),
+    amount: (json['amount'] as num).toInt(),
+    fee: (json['fee'] as num?)?.toInt() ?? 0,
+    currency: json['currency'] as String? ?? 'TZS',
+    status: WithdrawalStatus.parse(json['status'] as String?),
+    code: json['code'] as String? ?? '',
+    expiresAt: DateTime.parse(json['expires_at'] as String),
+    usedBy: json['used_by'] as String? ?? '',
+    reason: json['reason'] as String? ?? '',
+    createdAt: DateTime.parse(json['created_at'] as String),
+  );
+
+  final String id;
+  final String accountId;
+  final CashPlace place;
+  final int amount, fee; // minor units
+  final String currency;
+  final WithdrawalStatus status;
+  final String code;
+  final DateTime expiresAt;
+  final String usedBy; // the agent or ATM that paid it
+  final String reason;
+  final DateTime createdAt;
+
+  /// Waiting for an agent: the money is held.
+  bool get waiting => status == WithdrawalStatus.open || status == WithdrawalStatus.holding;
+}
+
+/// A place that pays cash codes out.
+class CashAgent {
+  const CashAgent({
+    required this.id,
+    required this.isAtm,
+    required this.name,
+    required this.area,
+    required this.region,
+  });
+
+  factory CashAgent.fromJson(Map<String, dynamic> json) => CashAgent(
+    id: json['id'] as String,
+    isAtm: json['kind'] == 'atm',
+    name: json['name'] as String,
+    area: json['area'] as String? ?? '',
+    region: json['region'] as String? ?? '',
+  );
+
+  final String id;
+  final bool isAtm;
+  final String name, area, region;
 }
