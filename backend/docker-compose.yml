@@ -214,6 +214,7 @@ services:
       CORE_TLS_DIR: /run/secrets/core_tls
       CORE_DOCS_DIR: /home/nonroot/kyc-documents
       CORE_RAILS_URL: https://rails:9087 # TIPS, GePG and billers, simulated: over mTLS
+      CORE_VAULT_URL: https://vault:9089 # card numbers: over mTLS
     secrets: [auth_public_key, core_tls]
     volumes:
       - kycdocs:/home/nonroot
@@ -287,6 +288,30 @@ services:
     environment:
       <<: *rails-env
       RAILS_DATABASE_URL: postgres://rails_owner:rails_owner@postgres:5432/rails?sslmode=disable
+
+  # Card numbers, sealed, kept apart from everything else. Its API (9089)
+  # answers only core, over mTLS, and isn't published to the host: nothing
+  # outside the stack may ask it for a card.
+  vault:
+    <<: *service
+    build: {context: ., args: {SERVICE: vault, VERSION: "${VERSION:-dev}"}}
+    image: payments/vault
+    environment: &vault-env
+      <<: *env
+      VAULT_DATABASE_URL: postgres://vault_app:vault_app@postgres:5432/vault?sslmode=disable
+      VAULT_TLS_DIR: /run/secrets/vault_tls
+      VAULT_KEY: ${VAULT_KEY:-}
+      VAULT_CVK: ${VAULT_CVK:-}
+    secrets: [vault_tls]
+    depends_on:
+      vault-migrate: {condition: service_completed_successfully}
+
+  vault-migrate:
+    <<: *migrate
+    image: payments/vault
+    environment:
+      <<: *vault-env
+      VAULT_DATABASE_URL: postgres://vault_owner:vault_owner@postgres:5432/vault?sslmode=disable
 
   # The only one that faces the internet. 9080 is its metrics and probes port.
   gateway:
@@ -378,3 +403,5 @@ secrets:
     file: secrets/tls/core
   rails_tls:
     file: secrets/tls/rails
+  vault_tls:
+    file: secrets/tls/vault

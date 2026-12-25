@@ -117,3 +117,12 @@ sql:
         out: internal/rails/railsdb
         sql_package: pgx/v5
         overrides: *overrides
+  - engine: postgresql
+    schema: db/vault/migrations
+    queries: db/vault/queries
+    gen:
+      go:
+        package: vaultdb
+        out: internal/vault/vaultdb
+        sql_package: pgx/v5
+        overrides: *overrides

@@ -16,3 +16,5 @@ CREATE ROLE core_owner LOGIN PASSWORD 'core_owner';
 CREATE ROLE core_app LOGIN PASSWORD 'core_app';
 CREATE ROLE rails_owner LOGIN PASSWORD 'rails_owner';
 CREATE ROLE rails_app LOGIN PASSWORD 'rails_app';
+CREATE ROLE vault_owner LOGIN PASSWORD 'vault_owner';
+CREATE ROLE vault_app LOGIN PASSWORD 'vault_app';

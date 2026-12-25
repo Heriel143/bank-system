@@ -126,6 +126,7 @@ services:
       CORE_TLS_DIR: /run/secrets/tls
       CORE_DOCS_DIR: /data/kyc-documents
       CORE_RAILS_URL: https://rails:9087
+      CORE_VAULT_URL: https://vault:9089
     resources:
       requests: {cpu: 50m, memory: 32Mi}
       limits: {memory: 256Mi}
@@ -139,6 +140,18 @@ services:
     files: {tls: rails-tls}
     env:
       RAILS_TLS_DIR: /run/secrets/tls
+    resources:
+      requests: {cpu: 25m, memory: 32Mi}
+      limits: {memory: 128Mi}
+
+  # Card numbers, sealed. Its API answers only core, over mTLS.
+  vault:
+    replicas: 1
+    ports: {http: 8089, internal: 9089}
+    database: vault-db
+    files: {tls: vault-tls}
+    env:
+      VAULT_TLS_DIR: /run/secrets/tls
     resources:
       requests: {cpu: 25m, memory: 32Mi}
       limits: {memory: 128Mi}
