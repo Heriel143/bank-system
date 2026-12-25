@@ -138,6 +138,18 @@ func note(evt events.Event) (*Note, error) {
 			return nil, err
 		}
 		return requestNote(evt.Type, m), nil
+	case coreevents.CardReady, coreevents.CardPINBlocked:
+		var c coreevents.Card
+		if err := decode(&c); err != nil {
+			return nil, err
+		}
+		return cardNote(evt.Type, c), nil
+	case coreevents.CardAuthorized, coreevents.CardDeclined, coreevents.CardReleased, coreevents.CardRefunded:
+		var p coreevents.CardPayment
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return cardPaymentNote(evt.Type, p), nil
 	case coreevents.WithdrawalCodesLocked:
 		var c coreevents.CodesLocked
 		if err := decode(&c); err != nil {
@@ -150,6 +162,89 @@ func note(evt events.Event) (*Note, error) {
 		}, nil
 	}
 	return nil, nil
+}
+
+// cardNote is a physical card at its branch, or its PIN blocked. Tapping
+// it opens the card.
+func cardNote(typ string, c coreevents.Card) *Note {
+	n := &Note{Kind: KindMoney, Link: "card:" + c.ID.String()}
+	if typ == coreevents.CardPINBlocked {
+		n.Kind = KindSecurity
+		n.Title, n.TitleSw = "Card PIN blocked", "PIN ya kadi imefungwa"
+		n.Body = "Three wrong PINs in a row on card •••• " + c.Last4 + ". Online payments still work: set a new PIN in Cards."
+		n.BodySw = "PIN zisizo sahihi mara tatu mfululizo kwenye kadi •••• " + c.Last4 +
+			". Malipo ya mtandaoni bado yanafanya kazi: weka PIN mpya kwenye Kadi."
+		return n
+	}
+	n.Title, n.TitleSw = "Your card is ready", "Kadi yako iko tayari"
+	n.Body = "Collect card •••• " + c.Last4 + " at " + c.Branch + ", then switch it on in Cards."
+	n.BodySw = "Chukua kadi •••• " + c.Last4 + " katika " + c.Branch + ", kisha iwashe kwenye Kadi."
+	return n
+}
+
+// cardPaymentNote is a card payment: approved, declined with why, given
+// back, or refunded. Tapping it opens the card.
+func cardPaymentNote(typ string, p coreevents.CardPayment) *Note {
+	n := &Note{Kind: KindMoney, Link: "card:" + p.CardID.String()}
+	amount := tsh(p.Amount, p.Currency)
+	if p.ShopCurrency != "" {
+		amount += " (" + tsh(p.ShopAmount, p.ShopCurrency) + ")"
+	}
+	card := "card •••• " + p.Last4
+	acc := masked(p.Account.Number)
+	switch typ {
+	case coreevents.CardAuthorized:
+		if p.Entry == "atm" {
+			n.Title, n.TitleSw = "Cash out by card", "Pesa taslimu kwa kadi"
+			n.Body = amount + " at " + p.Merchant + ", " + card + ". Not you? Freeze the card in Cards."
+			n.BodySw = amount + " katika " + p.Merchant + ", kadi •••• " + p.Last4 + ". Si wewe? Zuia kadi kwenye Kadi."
+			return n
+		}
+		n.Title, n.TitleSw = "Card payment", "Malipo kwa kadi"
+		n.Body = amount + " at " + p.Merchant + ", " + card + ". Not you? Freeze the card in Cards."
+		n.BodySw = amount + " kwa " + p.Merchant + ", kadi •••• " + p.Last4 + ". Si wewe? Zuia kadi kwenye Kadi."
+	case coreevents.CardDeclined:
+		why, whySw := declineWords(p.Reason)
+		n.Title, n.TitleSw = "Card declined", "Kadi imekataliwa"
+		n.Body = amount + " at " + p.Merchant + ": " + why + "."
+		n.BodySw = amount + " kwa " + p.Merchant + ": " + whySw + "."
+	case coreevents.CardReleased:
+		n.Title, n.TitleSw = "Card hold released", "Pesa za kadi zimeachiliwa"
+		n.Body = amount + " held for " + p.Merchant + " is back in " + acc + "."
+		n.BodySw = amount + " zilizozuiwa kwa " + p.Merchant + " zimerudi kwenye " + acc + "."
+	default:
+		n.Title, n.TitleSw = "Card refund", "Marejesho kwa kadi"
+		n.Body = p.Merchant + " gave back " + amount + ", to " + acc + "."
+		n.BodySw = p.Merchant + " amerudisha " + amount + ", kwenye " + acc + "."
+	}
+	return n
+}
+
+// declineWords say why a card was declined, in English and Swahili.
+func declineWords(reason string) (string, string) {
+	if w, ok := map[string][2]string{
+		"card_closed":            {"the card is cancelled", "kadi imefutwa"},
+		"card_expired":           {"the card has expired", "kadi imeisha muda"},
+		"card_not_active":        {"the card isn't switched on yet", "kadi bado haijawashwa"},
+		"card_frozen":            {"the card is frozen", "kadi imezuiwa"},
+		"online_off":             {"online payments are off", "malipo ya mtandaoni yamezimwa"},
+		"contactless_off":        {"tap to pay is off", "kugusa kulipa kumezimwa"},
+		"abroad_off":             {"use abroad is off", "matumizi nje ya nchi yamezimwa"},
+		"virtual_online_only":    {"a virtual card pays online only", "kadi pepe hulipa mtandaoni tu"},
+		"cvv_wrong":              {"the security code was wrong", "namba ya usalama si sahihi"},
+		"expiry_wrong":           {"the expiry date was wrong", "tarehe ya mwisho si sahihi"},
+		"pin_required":           {"the card PIN is needed", "PIN ya kadi inahitajika"},
+		"pin_wrong":              {"the PIN was wrong", "PIN si sahihi"},
+		"pin_blocked":            {"the card PIN is blocked", "PIN ya kadi imefungwa"},
+		"insufficient_funds":     {"not enough money", "pesa hazitoshi"},
+		"limit_exceeded":         {"over the card's daily limit", "zaidi ya kikomo cha kadi cha siku"},
+		"risk_declined":          {"stopped by our checks, to keep you safe", "imezuiwa na ukaguzi wetu, kwa usalama wako"},
+		"currency_not_supported": {"this currency isn't taken", "sarafu hii haipokelewi"},
+		"account_not_active":     {"the account can't pay", "akaunti haiwezi kulipa"},
+	}[reason]; ok {
+		return w[0], w[1]
+	}
+	return "the bank declined it", "benki imeikataa"
 }
 
 // orderNote is a standing order's payment, or why it didn't go. Tapping it

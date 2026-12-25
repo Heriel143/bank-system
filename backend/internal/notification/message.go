@@ -147,6 +147,25 @@ func compose(evt events.Event) (Message, bool, error) {
 		if evt.Type == coreevents.RequestMade {
 			m.UserID = r.Payer.UserID
 		}
+	case coreevents.CardReady, coreevents.CardPINBlocked:
+		var c coreevents.Card
+		if err := json.Unmarshal(evt.Data, &c); err != nil {
+			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
+		}
+		m.UserID = c.Account.UserID
+		// A blocked PIN is worth an email: someone may have the card.
+		if evt.Type == coreevents.CardPINBlocked {
+			m.Subject = "Your card PIN is blocked"
+			m.Body = "Hello " + c.Account.FirstName + ",\n\nThe PIN on card •••• " + c.Last4 + " was entered wrong three " +
+				"times in a row, so it's blocked. If this wasn't you, freeze the card in the app at once. " +
+				"Otherwise, set a new PIN in Cards."
+		}
+	case coreevents.CardAuthorized, coreevents.CardDeclined, coreevents.CardReleased, coreevents.CardRefunded:
+		var p coreevents.CardPayment
+		if err := json.Unmarshal(evt.Data, &p); err != nil {
+			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
+		}
+		m.UserID = p.Account.UserID // the inbox and a push: card payments are many
 	case coreevents.WithdrawalCodesLocked:
 		var c coreevents.CodesLocked
 		if err := json.Unmarshal(evt.Data, &c); err != nil {

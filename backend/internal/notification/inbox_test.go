@@ -77,6 +77,8 @@ func TestNotesInBothLanguages(t *testing.T) {
 		coreevents.WithdrawalReturned: coreevents.Withdrawal{ID: uuid.New(), Account: acc, Place: "atm", Amount: 5000000,
 			Fee: 100000, Currency: "TZS", Status: "expired"},
 		coreevents.WithdrawalCodesLocked: coreevents.CodesLocked{UserID: user, FirstName: "Baraka", Cancelled: 2},
+		coreevents.CardReady:             coreevents.Card{ID: uuid.New(), Account: acc, Kind: "physical", Last4: "7703", Branch: "Main Branch"},
+		coreevents.CardPINBlocked:        coreevents.Card{ID: uuid.New(), Account: acc, Kind: "physical", Last4: "7703"},
 		coreevents.StandingOrderRan:      order,
 		coreevents.StandingOrderFailed:   order,
 		coreevents.StandingOrderPaused:   order,
@@ -93,6 +95,10 @@ func TestNotesInBothLanguages(t *testing.T) {
 		data[typ] = coreevents.MoneyRequest{ID: uuid.New(), Amount: 2000000, Currency: "TZS", Status: "pending",
 			Requester: coreevents.Person{UserID: user, MaskedName: "Grace M."},
 			Payer:     coreevents.Person{UserID: user, MaskedName: "Baraka K."}}
+	}
+	for _, typ := range []string{coreevents.CardAuthorized, coreevents.CardDeclined, coreevents.CardReleased, coreevents.CardRefunded} {
+		data[typ] = coreevents.CardPayment{ID: uuid.New(), CardID: uuid.New(), Account: acc, Last4: "4821",
+			Merchant: "Zanzi Online Store", Country: "TZ", Amount: 6450000, Currency: "TZS", Entry: "online", Reason: "abroad_off"}
 	}
 	for _, typ := range []string{authevents.PhoneTrusted, authevents.PhoneUntrusted, authevents.PINReset,
 		authevents.PINChanged, authevents.BiometricOn} {
@@ -195,5 +201,30 @@ func TestRequestNotes(t *testing.T) {
 	}
 	if n := requestNote(coreevents.RequestDeclined, m); n.Title != "Request declined" {
 		t.Errorf("declined: %+v", n)
+	}
+}
+
+// Card notes: the shop, the card, and in dollars too when the shop was.
+func TestCardNotes(t *testing.T) {
+	acc := coreevents.Account{ID: uuid.New(), Number: "0010000000017", UserID: uuid.New(), Currency: "TZS"}
+	p := coreevents.CardPayment{ID: uuid.New(), CardID: uuid.New(), Account: acc, Last4: "4821", Merchant: "Zanzi Online Store",
+		Country: "TZ", Amount: 6450000, Currency: "TZS", Entry: "online"}
+	if n := cardPaymentNote(coreevents.CardAuthorized, p); n.Body != "TSh 64,500 at Zanzi Online Store, card •••• 4821. Not you? Freeze the card in Cards." ||
+		n.Link != "card:"+p.CardID.String() {
+		t.Errorf("authorized = %+v", n)
+	}
+	p.Merchant, p.Country, p.ShopAmount, p.ShopCurrency, p.Amount, p.Reason = "Safari Gear Ltd", "KE", 1000, "USD", 2563000, "abroad_off"
+	if n := cardPaymentNote(coreevents.CardDeclined, p); n.Body != "TSh 25,630 (10 USD) at Safari Gear Ltd: use abroad is off." ||
+		n.BodySw != "TSh 25,630 (10 USD) kwa Safari Gear Ltd: matumizi nje ya nchi yamezimwa." {
+		t.Errorf("declined = %q / %q", n.Body, n.BodySw)
+	}
+	c := coreevents.Card{ID: uuid.New(), Account: acc, Last4: "7703"}
+	evt, _ := events.New(coreevents.CardPINBlocked, uuid.New(), c)
+	if m, _, _ := compose(evt); m.Subject == "" || m.Note.Kind != KindSecurity {
+		t.Errorf("pin blocked = %+v", m)
+	}
+	evt, _ = events.New(coreevents.CardAuthorized, uuid.New(), p)
+	if m, _, _ := compose(evt); m.Subject != "" {
+		t.Errorf("card payments aren't emailed: %q", m.Subject)
 	}
 }
