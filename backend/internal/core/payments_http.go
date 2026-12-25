@@ -25,6 +25,7 @@ func (h *Handler) registerPayments(mux *http.ServeMux) {
 	h.registerCardless(mux)
 	h.registerStandingOrders(mux)
 	h.registerRequests(mux)
+	h.registerCards(mux)
 }
 
 func (h *Handler) institutions(w http.ResponseWriter, r *http.Request) error {

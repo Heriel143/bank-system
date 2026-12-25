@@ -34,6 +34,7 @@ import (
 	"github.com/Heriel143/bank-system/backend/internal/platform/redis"
 	"github.com/Heriel143/bank-system/backend/internal/platform/telemetry"
 	"github.com/Heriel143/bank-system/backend/internal/rails/railsclient"
+	"github.com/Heriel143/bank-system/backend/internal/vault/vaultclient"
 	"github.com/Heriel143/bank-system/backend/internal/transfer/risk"
 	"github.com/Heriel143/bank-system/backend/internal/wallet/walletclient"
 	"github.com/nats-io/nats.go/jetstream"
@@ -166,9 +167,15 @@ func main() {
 		Timeout:   10 * time.Second,
 		Transport: otelhttp.NewTransport(&http.Transport{TLSClientConfig: certs.Client("rails")}),
 	}}
+	// Card numbers, over mTLS: cards can't be issued or used while it's down.
+	cardVault := &vaultclient.Client{BaseURL: cfg.VaultURL, HTTP: &http.Client{
+		Timeout:   5 * time.Second,
+		Transport: otelhttp.NewTransport(&http.Transport{TLSClientConfig: certs.Client("vault")}),
+	}}
 	svc := core.NewService(pool, docs, core.NewGRPCLedger(wallet)).
 		WithRisk(cfg.Risk, risk.NewVelocity(rdb, cfg.Risk.CountWindow, cfg.Risk.AmountWindow), rates).
 		WithRails(rails).
+		WithCardVault(cardVault).
 		WithCardlessKey([]byte(cfg.CardlessKey))
 	// Only in development may an admin run jobs as of another day.
 	svc.TimeTravel = cfg.Env == "development"

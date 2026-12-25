@@ -31,10 +31,11 @@ type Service struct {
 	ledger Ledger
 	cash   cashAccounts
 	// The risk rules every transfer passes, and what they need to know.
-	risk     *risk.Engine
-	velocity *risk.Velocity // nil: unknown, so transfers that need it go to review
-	rates    fx.Provider    // for measuring every currency in the rules' US cents
-	rails    Rails          // the outside world: TIPS, GePG and billers; nil, payments wait
+	risk      *risk.Engine
+	velocity  *risk.Velocity // nil: unknown, so transfers that need it go to review
+	rates     fx.Provider    // for measuring every currency in the rules' US cents
+	rails     Rails          // the outside world: TIPS, GePG and billers; nil, payments wait
+	cardVault CardVault      // card numbers; nil, no cards
 	// cardlessKey hashes cash codes: they are kept nowhere in the clear.
 	cardlessKey []byte
 	// TimeTravel lets an admin run jobs as of another moment: development only.

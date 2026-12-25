@@ -30,6 +30,7 @@ type Config struct {
 	TLSDir          string // our certificate and key, and our CA's: for mTLS
 	InternalAddr    string // the internal routes, over mTLS
 	RailsURL        string // the outside world, simulated: TIPS, GePG and billers, over mTLS
+	VaultURL        string // card numbers, over mTLS
 	CardlessKey     string // hashes cash codes; a fixed one in development
 }
 
@@ -63,6 +64,7 @@ func loadConfig(env *config.Env) (Config, error) {
 		TLSDir:       env.String("CORE_TLS_DIR", "secrets/tls/core"),
 		InternalAddr: env.String("CORE_INTERNAL_ADDR", ":9096"),
 		RailsURL:     env.String("CORE_RAILS_URL", "https://localhost:9087"),
+		VaultURL:     env.String("CORE_VAULT_URL", "https://localhost:9089"),
 		CardlessKey:  env.String("CORE_CARDLESS_KEY", ""),
 	}
 

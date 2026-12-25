@@ -220,7 +220,7 @@ func TestCardless(t *testing.T) {
 		t.Errorf("past my own limit: %v", err)
 	}
 	limits, err := e.svc.Limits(t.Context(), c.UserID, a.ID)
-	if err != nil || limits[len(limits)-1].Channel != core.ChannelCash || limits[len(limits)-1].Limit != tzs(5_000) {
+	if err != nil || len(limits) < 4 || limits[3].Channel != core.ChannelCash || limits[3].Limit != tzs(5_000) {
 		t.Errorf("limits = %+v, %v", limits, err)
 	}
 

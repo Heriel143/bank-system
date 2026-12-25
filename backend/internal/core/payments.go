@@ -952,6 +952,18 @@ func (s *Service) Limits(ctx context.Context, userID, accountID uuid.UUID) ([]Li
 		}
 		out = append(out, Limit{Channel: ChannelCash, Limit: l, Max: product.DailyWithdrawalLimit, Used: cash, Own: ok})
 	}
+	// Cards: at shops and ATMs, within the product's transfer limit.
+	if product.CardFee != nil {
+		card, err := cardToday(ctx, s.q, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		l, ok := set[ChannelCard]
+		if !ok {
+			l = min(defaultCardLimit, product.DailyTransferLimit)
+		}
+		out = append(out, Limit{Channel: ChannelCard, Limit: l, Max: product.DailyTransferLimit, Used: card, Own: ok})
+	}
 	return out, nil
 }
 
@@ -978,7 +990,7 @@ func (s *Service) myAccountProduct(ctx context.Context, userID, accountID uuid.U
 // always allowed; raising it is like moving money, so confirm, which checks
 // the PIN or fingerprint the app sent, is asked first.
 func (s *Service) SetLimit(ctx context.Context, userID, accountID uuid.UUID, channel string, limit int64, confirm func() error) ([]Limit, error) {
-	if channel != ChannelTransfer && channel != ChannelTIPS && channel != ChannelBill && channel != ChannelCash {
+	if channel != ChannelTransfer && channel != ChannelTIPS && channel != ChannelBill && channel != ChannelCash && channel != ChannelCard {
 		return nil, ErrInvalidChannel
 	}
 	if limit < 0 {

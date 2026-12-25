@@ -411,9 +411,11 @@ func TestLimits(t *testing.T) {
 
 	limits, err := e.svc.Limits(t.Context(), c.UserID, a.ID)
 	// Savings pay out cash too, within the daily withdrawal limit.
-	if err != nil || len(limits) != 4 || limits[0].Channel != core.ChannelTransfer || limits[0].Max != tzs(5_000_000) ||
+	// And cards, within TSh 1,000,000 until she says otherwise.
+	if err != nil || len(limits) != 5 || limits[0].Channel != core.ChannelTransfer || limits[0].Max != tzs(5_000_000) ||
 		limits[2].Limit != tzs(5_000_000) || limits[2].Own || limits[3].Channel != core.ChannelCash ||
-		limits[3].Max != tzs(2_000_000) {
+		limits[3].Max != tzs(2_000_000) || limits[4].Channel != core.ChannelCard || limits[4].Limit != tzs(1_000_000) ||
+		limits[4].Max != tzs(5_000_000) {
 		t.Fatalf("limits = %+v, %v", limits, err)
 	}
 	// Lowering: no PIN.

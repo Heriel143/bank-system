@@ -62,6 +62,7 @@ type AccountProduct struct {
 	TipsFee              *int64
 	BillFee              *int64
 	CashFee              *int64
+	CardFee              *int64
 }
 
 type AuditLog struct {
@@ -96,6 +97,34 @@ type Branch struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	Number    int32
+}
+
+type Card struct {
+	ID          uuid.UUID
+	Seq         int64
+	CustomerID  uuid.UUID
+	AccountID   uuid.UUID
+	ClientKey   string
+	Kind        string
+	VaultToken  uuid.UUID
+	Last4       string
+	ExpMonth    int32
+	ExpYear     int32
+	Status      string
+	Frozen      bool
+	Online      bool
+	Contactless bool
+	Abroad      bool
+	PinSet      bool
+	PinBlocked  bool
+	BranchID    *uuid.UUID
+	ReadyOn     pgtype.Date
+	Fee         int64
+	FeeTxID     *uuid.UUID
+	Replaces    *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	ClosedAt    *time.Time
 }
 
 type CashTransaction struct {

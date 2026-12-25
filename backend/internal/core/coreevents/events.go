@@ -56,6 +56,13 @@ const (
 	RequestMade     = "core.request.made.v1"     // someone asks a customer for money
 	RequestPaid     = "core.request.paid.v1"     // the payer paid it
 	RequestDeclined = "core.request.declined.v1" // the payer said no
+
+	CardReady      = "core.card.ready.v1"       // a physical card reached its branch
+	CardPINBlocked = "core.card.pin_blocked.v1" // three wrong card PINs in a row
+	CardAuthorized = "core.card.authorized.v1"  // a shop's payment approved: the money is held
+	CardDeclined   = "core.card.declined.v1"    // a shop's payment refused
+	CardReleased   = "core.card.released.v1"    // a hold given back: reversed, or never settled
+	CardRefunded   = "core.card.refunded.v1"    // a shop gave money back
 )
 
 // Subject is the subject events of type t are published on, like
@@ -231,4 +238,31 @@ type MoneyRequest struct {
 	Currency  string    `json:"currency"`
 	Note      string    `json:"note,omitempty"`
 	Status    string    `json:"status"`
+}
+
+// Card is the data of a card.ready or card.pin_blocked event.
+type Card struct {
+	ID      uuid.UUID `json:"id"`
+	Account Account   `json:"account"`
+	Kind    string    `json:"kind"` // virtual or physical
+	Last4   string    `json:"last4"`
+	Branch  string    `json:"branch,omitempty"` // where a physical card waits
+}
+
+// CardPayment is the data of a card payment event: a hold, its release, a
+// refund, or a decline.
+type CardPayment struct {
+	ID       uuid.UUID `json:"id"`
+	CardID   uuid.UUID `json:"card_id"`
+	Account  Account   `json:"account"`
+	Last4    string    `json:"last4"`
+	Merchant string    `json:"merchant"`
+	Country  string    `json:"country"`
+	Amount   int64     `json:"amount"` // in the account's currency
+	Currency string    `json:"currency"`
+	// What the shop asked, when it isn't the account's currency.
+	ShopAmount   int64  `json:"shop_amount,omitempty"`
+	ShopCurrency string `json:"shop_currency,omitempty"`
+	Entry        string `json:"entry"`            // online, contactless, chip or atm
+	Reason       string `json:"reason,omitempty"` // a decline's: online_off, insufficient_funds
 }
