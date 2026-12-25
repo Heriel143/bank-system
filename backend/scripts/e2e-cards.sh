@@ -124,7 +124,7 @@ run card-deliveries "$(TZ=Africa/Dar_es_Salaam date -d '+2 days' +%FT07:00:00+03
 check "  at the branch, by the job" ready "$(call GET /v1/cards/$PC "$TOKEN" >/dev/null; body .status)"
 WRONG4=$(printf '%04d' $(( (10#$PL4 + 1) % 10000 )))
 check "  the wrong last 4" "422 last4_wrong" "$(s=$(call POST /v1/cards/$PC/activate "$TOKEN" "{\"last4\":\"$WRONG4\",\"pin\":\"2580\"}" "" "$(confirm "$TOKEN" "$DEVICE")"); echo "$s $(body .error.code)")"
-check "  a PIN too easy to guess" "400 weak_pin" "$(s=$(call POST /v1/cards/$PC/activate "$TOKEN" "{\"last4\":\"$PL4\",\"pin\":\"1234\"}" "" "$(confirm "$TOKEN" "$DEVICE")"); echo "$s $(body .error.field_codes.pin)")"
+check "  a PIN too easy to guess" "422 weak_pin" "$(s=$(call POST /v1/cards/$PC/activate "$TOKEN" "{\"last4\":\"$PL4\",\"pin\":\"1234\"}" "" "$(confirm "$TOKEN" "$DEVICE")"); echo "$s $(body .error.field_codes.pin)")"
 check "  switched on, with its PIN" "200 active true" "$(s=$(call POST /v1/cards/$PC/activate "$TOKEN" "{\"last4\":\"$PL4\",\"pin\":\"2580\"}" "" "$(confirm "$TOKEN" "$DEVICE")"); echo "$s $(body .status) $(body .pin_set)")"
 call POST /v1/cards/$PC/reveal "$TOKEN" "" "" "$(confirm "$TOKEN" "$DEVICE")" >/dev/null; PPAN=$(body .pan)
 check "  on BIN 983402" 983402 "${PPAN:0:6}"

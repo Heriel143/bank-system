@@ -1445,7 +1445,7 @@ class FakeBankApi implements BankApi {
       throw const ApiException(
         code: 'validation_failed',
         message: 'invalid request',
-        status: 400,
+        status: 422,
         fields: {'pin': 'too easy to guess'},
         fieldCodes: {'pin': 'weak_pin'},
       );
