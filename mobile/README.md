@@ -10,8 +10,9 @@ bank from the Pay tab: other banks and phone wallets over TIPS, government
 bills by GePG control number, LUKU, water, TV, airtime and other billers, with
 receipts and a payments history, and daily limits they set themselves; take
 cash out at an agent or ATM with a one-time code, set up standing orders,
-scan a merchant's QR code to pay, and ask other BOT customers for money. In
-English and Kiswahili, light and dark.
+scan a merchant's QR code to pay, and ask other BOT customers for money; and
+have debit cards, virtual and physical, from Profile → Cards. In English and
+Kiswahili, light and dark.
 
 TIPS, GePG and the billers are simulated by the backend's `rails` service.
 `make seed-demo` gives each demo customer a GePG bill; issue more at
@@ -19,6 +20,9 @@ TIPS, GePG and the billers are simulated by the backend's `rails` service.
 no one, and bank accounts ending `999` are closed, to see a payment refused
 and refunded. The same page pays out cash codes as an agent would, and draws
 merchant QR codes to scan; with no camera, Scan QR takes a pasted code.
+Its card section is a shop on the card network: type a card's number (from
+Show details) and pay at a till, online, abroad in dollars or at an ATM, then
+settle, reverse or refund it there.
 
 The app is called **BOT**; the bank behind it is still Kilele Bank. Its look
 follows the BOT design canvas: a sand ground, a peach and lilac glow behind the
@@ -261,6 +265,13 @@ lib/
 - **Files.** A statement's PDF goes through `FileSaver`
   (`lib/util/save_file.dart`): a browser download on the web, the share sheet
   on a phone, from which the customer opens or saves it.
+- **Cards.** The app never keeps a card's number. Show details asks for the
+  PIN or fingerprint, shows the number, expiry and CVV for 30 seconds, and
+  drops them sooner if the app leaves the screen. Freezing and switching
+  things off take a tap; unfreezing and switching things on take the PIN.
+  A switch is drawn as changed at once and put back if the server says no.
+  Card activity lists held payments first, then settled ones, refunds and
+  declines with the reason in words.
 - **Validation.** `lib/util/validation.dart` mirrors the server's rules
   (`backend/internal/auth/service.go`, `backend/internal/core/customers.go`)
   so mistakes show before anything is sent; the server checks again.

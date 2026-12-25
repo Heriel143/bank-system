@@ -78,7 +78,7 @@ check "a meter number too short" "422 invalid_reference" "$(s=$(call POST /v1/bi
 check "TSh 20,000 of power: a 20-digit token" "201 sent 20" "$(s=$(call POST /v1/accounts/$ACCT/bills "$TOKEN" '{"biller":"LUKU","reference":"04123456789","amount":2000000}' "e2e-$n-8" "$(confirm)"); echo "$s $(body .status) $(body '.token | length')")"
 
 # --- Her own limits.
-check "four channels (cash too), each up to the product's TSh 20M" "200 4 2000000000" "$(s=$(call GET /v1/accounts/$ACCT/limits "$TOKEN"); echo "$s $(body '.limits | length') $(body '.limits[1].max')")"
+check "five channels (cash and card too), each up to the product's TSh 20M" "200 5 2000000000" "$(s=$(call GET /v1/accounts/$ACCT/limits "$TOKEN"); echo "$s $(body '.limits | length') $(body '.limits[1].max')")"
 check "  today's TIPS counted, not the refused one" 5000000 "$(body '.limits[1].used')"
 check "lowering TIPS to TSh 60,000: no PIN" 200 "$(call PUT /v1/accounts/$ACCT/limits "$TOKEN" '{"channel":"tips","limit":6000000}')"
 check "then TSh 20,000 more is over it" "422 own_limit" "$(s=$(call POST /v1/accounts/$ACCT/tips "$TOKEN" '{"institution":"MPESA","account":"0754123456","amount":2000000}' "e2e-$n-9" "$(confirm)"); echo "$s $(body .error.code)")"

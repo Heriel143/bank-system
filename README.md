@@ -2,7 +2,7 @@
 
 A core banking system for a two-branch bank in Tanzania, built as a portfolio project: a Go backend of services around a double-entry ledger, a Flutter app for customers, and a React portal for bank staff.
 
-> **Status:** Phases 1–4 are done: staff identity, branches and KYC; accounts, tellers and cash; transfers, interest, fees, month-end and statements; and loans, with the Flutter app and the React staff portal. Phase 5 is in progress: 5a gave the customer app its new look as **BOT**, with sign-in by a 4-digit PIN on a trusted phone; 5b added confirming payments with the PIN or a fingerprint, and the notification inbox; 5c-1 added paying out of the bank: other banks and phone wallets over TIPS, government bills by GePG control number, billers like LUKU, and the customer's own daily limits; 5c-2 added cash without a card at agents and ATMs, standing orders, Scan QR for merchants, and asking another customer for money.
+> **Status:** Phases 1–4 are done: staff identity, branches and KYC; accounts, tellers and cash; transfers, interest, fees, month-end and statements; and loans, with the Flutter app and the React staff portal. Phase 5 is in progress: 5a gave the customer app its new look as **BOT**, with sign-in by a 4-digit PIN on a trusted phone; 5b added confirming payments with the PIN or a fingerprint, and the notification inbox; 5c-1 added paying out of the bank: other banks and phone wallets over TIPS, government bills by GePG control number, billers like LUKU, and the customer's own daily limits; 5c-2 added cash without a card at agents and ATMs, standing orders, Scan QR for merchants, and asking another customer for money; 5d added debit cards, virtual and physical, with their numbers kept in a vault service and shops on a simulated card network.
 
 ## Repository layout
 
@@ -25,7 +25,8 @@ Go services in one module, each with its own PostgreSQL database, talking over H
 | notification | 8084 | Emails and the in-app inbox (English and Swahili) from events, idempotent consumers, a dead-letter queue |
 | webhook | 8085 | Signed webhook deliveries with retries and replay |
 | core | 8086 | Branches, customers and KYC; accounts, tills and cash; transfers, interest, fees and statements; loans; payments out and daily limits; with an audit trail |
-| rails | 8087 | The outside world, simulated: other banks and wallets on TIPS, GePG government bills, billers such as LUKU, agents and ATMs, and merchant QR codes. Core calls it over mTLS, and it calls core to pay out cash codes; a dev page at http://localhost:8087/dev/gepg issues bills, pays out codes and draws QR codes |
+| rails | 8087 | The outside world, simulated: other banks and wallets on TIPS, GePG government bills, billers such as LUKU, agents and ATMs, merchant QR codes, and a card network with shops that take BOT cards. Core calls it over mTLS, and it calls core to pay out cash codes and to authorize, settle, reverse and refund card payments; a dev page at http://localhost:8087/dev/gepg issues bills, pays out codes, takes cards and draws QR codes |
+| vault | none (mTLS 9089 inside Docker) | Card numbers, encrypted with AES-256-GCM and looked up by HMAC; CVVs derived from a key, never stored; card PINs hashed with argon2id, blocked after 3 wrong. Only core may call it, and every reveal is logged |
 
 Rules the code never breaks:
 - Money is an `int64` count of minor units, never a float.
@@ -52,7 +53,7 @@ cp .env.example .env
 make admin
 ```
 
-Then send the requests in [`backend/api/`](backend/api) with the VS Code REST Client extension: `staff.http` (the admin creates staff), then `customers.http` (a customer onboards and a KYC officer approves them). `make seed-demo` adds staff, customers, money and loans, and a GePG bill for each customer to pay; `teller.http`, `transfers-bank.http`, `payments.http`, `cash.http`, `month-end.http` and `loans.http` walk through the rest. The original payments walkthroughs start with `gateway.http`.
+Then send the requests in [`backend/api/`](backend/api) with the VS Code REST Client extension: `staff.http` (the admin creates staff), then `customers.http` (a customer onboards and a KYC officer approves them). `make seed-demo` adds staff, customers, money and loans, and a GePG bill for each customer to pay; `teller.http`, `transfers-bank.http`, `payments.http`, `cash.http`, `cards.http`, `month-end.http` and `loans.http` walk through the rest. The original payments walkthroughs start with `gateway.http`.
 
 | UI | URL |
 |---|---|
@@ -88,6 +89,7 @@ Built in this project, on top of it:
 - Payments confirmed with the PIN or a fingerprint, the notification inbox behind the bell, and PIN and trusted-phone settings (Phase 5b; there are no push notifications: the app checks for news)
 - Paying out of the bank from the app's Pay hub: other banks and phone wallets over TIPS with the payee's name confirmed first, government bills by GePG control number, LUKU and other billers, a payments history with receipts, and daily limits per channel that the customer sets (Phase 5c-1; TIPS, GePG and the billers are simulated by the rails service, and a refused payment is refunded with its fee)
 - Cash without a card: a one-time code, held with its fee for 30 minutes, paid out by an agent or ATM against the customer's phone and the exact amount, or given back when cancelled or expired, and every code cancelled after 5 wrong tries; standing orders, weekly or monthly, to a BOT account, a bank or wallet, or a biller, run each morning once per due date and paused after 3 failures; Scan QR for BOT merchants, with an EMVCo-style payload and its CRC checked; and money requests, paid once by a transfer that claims the request (Phase 5c-2)
+- Debit cards: a free virtual card for paying online and a physical one, ordered for TSh 5,000 and collected at a branch, switched on with its last 4 digits and a card PIN; numbers on a BIN no real network uses, with a Luhn check, kept only in the vault service; show details for 30 seconds after the PIN; freeze, and switches for online, tap to pay and use abroad; card payments held, then settled for what the shop takes, reversed or refunded, with holds given back after 7 days; foreign shops in their currency with a 2.5% fee; and a daily card limit (Phase 5d; the card network and its shops are simulated by the rails service)
 
 ## License
 
