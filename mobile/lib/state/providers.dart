@@ -238,6 +238,8 @@ final limitsProvider = FutureProvider.autoDispose.family<List<DailyLimit>, Strin
 final cameraScannerProvider = Provider<bool>((_) => true);
 
 /// The customer's cash codes.
+final cardsProvider = FutureProvider.autoDispose<List<BankCard>>((ref) => ref.watch(apiProvider).cards());
+final cardProvider = FutureProvider.autoDispose.family<CardView, String>((ref, id) => ref.watch(apiProvider).card(id));
 final withdrawalsProvider = FutureProvider.autoDispose<List<Withdrawal>>((ref) => ref.watch(apiProvider).withdrawals());
 
 /// Agents and ATMs, by what's searched for.

@@ -21,6 +21,7 @@ import '../widgets/bot/bot.dart';
 import '../widgets/common.dart';
 import '../widgets/confirm_pin.dart';
 
+part 'card_screens.dart';
 part 'cash_screens.dart';
 part 'order_screens.dart';
 part 'request_screens.dart';
@@ -1741,6 +1742,7 @@ class _LimitsScreenState extends ConsumerState<LimitsScreen> {
       LimitChannel.tips => l.limitTips,
       LimitChannel.bill => l.limitBill,
       LimitChannel.cash => l.limitCash,
+      LimitChannel.card => l.limitCard,
     };
     final steps = d.max ~/ unit;
     return Padding(

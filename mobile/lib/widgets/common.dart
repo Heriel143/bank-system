@@ -142,6 +142,18 @@ String errorText(AppLocalizations l, Object error) {
         return l.errOrderStatus;
       case 'code_not_open':
         return l.errCodeNotOpen;
+      case 'card_not_offered':
+        return l.errCardNotOffered;
+      case 'card_exists':
+        return l.errCardExists;
+      case 'card_not_ready':
+        return l.errCardNotReady;
+      case 'card_closed':
+        return l.errCardClosed;
+      case 'last4_wrong':
+        return l.errLast4Wrong;
+      case 'cards_unavailable':
+        return l.errCardsUnavailable;
       case 'not_offered':
         return l.errNotOffered;
       case 'payment_review':

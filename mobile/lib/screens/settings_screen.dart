@@ -94,6 +94,13 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => context.push('/transfers'),
               ),
               BotTile(
+                key: const Key('profile-cards'),
+                icon: Icons.credit_card,
+                title: l.cardsTitle,
+                trailing: chevron(),
+                onTap: () => context.push('/cards'),
+              ),
+              BotTile(
                 key: const Key('profile-payments'),
                 icon: Icons.receipt_long_outlined,
                 title: l.paymentsTitle,

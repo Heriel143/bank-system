@@ -236,6 +236,7 @@ class Product {
     this.tipsFee,
     this.billFee,
     this.cashFee,
+    this.cardFee,
   });
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
@@ -251,6 +252,7 @@ class Product {
     tipsFee: (json['tips_fee'] as num?)?.toInt(),
     billFee: (json['bill_fee'] as num?)?.toInt(),
     cashFee: (json['cash_fee'] as num?)?.toInt(),
+    cardFee: (json['card_fee'] as num?)?.toInt(),
   );
 
   final String id;
@@ -274,6 +276,9 @@ class Product {
   /// The fee to take cash out at an agent or ATM with a code; null when
   /// this account can't.
   final int? cashFee;
+
+  /// What a physical card costs; null when this account can't have cards.
+  final int? cardFee;
 }
 
 class Account {
@@ -1521,7 +1526,8 @@ enum LimitChannel {
   transfer('transfer'),
   tips('tips'),
   bill('bill'),
-  cash('cash');
+  cash('cash'),
+  card('card');
 
   const LimitChannel(this.wire);
   final String wire;
@@ -1893,4 +1899,232 @@ class MoneyRequest {
     expiresAt: expiresAt,
     createdAt: createdAt,
   );
+}
+
+enum CardKind {
+  virtual('virtual'),
+  physical('physical');
+
+  const CardKind(this.wire);
+  final String wire;
+
+  static CardKind parse(String? s) => values.firstWhere((v) => v.wire == s, orElse: () => virtual);
+}
+
+enum CardStatus {
+  ordered('ordered'),
+  ready('ready'),
+  active('active'),
+  cancelled('cancelled'),
+  expired('expired'),
+  unknown('');
+
+  const CardStatus(this.wire);
+  final String wire;
+
+  static CardStatus parse(String? s) => values.firstWhere((v) => v.wire == s, orElse: () => unknown);
+}
+
+/// A debit card. The app never keeps its number: [CardDetails] shows it
+/// for a moment, after the PIN or fingerprint.
+class BankCard {
+  const BankCard({
+    required this.id,
+    required this.accountId,
+    this.accountNumber = '',
+    required this.kind,
+    required this.last4,
+    required this.expMonth,
+    required this.expYear,
+    this.name = '',
+    required this.status,
+    this.frozen = false,
+    this.online = true,
+    this.contactless = true,
+    this.abroad = false,
+    this.pinSet = false,
+    this.pinBlocked = false,
+    this.branch = '',
+    this.readyOn,
+    this.fee = 0,
+  });
+
+  factory BankCard.fromJson(Map<String, dynamic> json) => BankCard(
+    id: json['id'] as String,
+    accountId: json['account_id'] as String? ?? '',
+    accountNumber: json['account_number'] as String? ?? '',
+    kind: CardKind.parse(json['kind'] as String?),
+    last4: json['last4'] as String? ?? '',
+    expMonth: (json['exp_month'] as num?)?.toInt() ?? 1,
+    expYear: (json['exp_year'] as num?)?.toInt() ?? 2000,
+    name: json['name'] as String? ?? '',
+    status: CardStatus.parse(json['status'] as String?),
+    frozen: json['frozen'] as bool? ?? false,
+    online: json['online'] as bool? ?? true,
+    contactless: json['contactless'] as bool? ?? true,
+    abroad: json['abroad'] as bool? ?? false,
+    pinSet: json['pin_set'] as bool? ?? false,
+    pinBlocked: json['pin_blocked'] as bool? ?? false,
+    branch: json['branch'] as String? ?? '',
+    readyOn: json['ready_on'] == null ? null : DateTime.tryParse(json['ready_on'] as String),
+    fee: (json['fee'] as num?)?.toInt() ?? 0,
+  );
+
+  final String id, accountId, accountNumber;
+  final CardKind kind;
+  final String last4;
+  final int expMonth, expYear;
+  final String name; // as printed: BARAKA M.
+  final CardStatus status;
+  final bool frozen, online, contactless, abroad;
+  final bool pinSet, pinBlocked;
+  final String branch; // physical: where to collect it
+  final DateTime? readyOn; // physical: when it reaches the branch
+  final int fee;
+
+  bool get live => status != CardStatus.cancelled && status != CardStatus.expired;
+  bool get physical => kind == CardKind.physical;
+
+  /// 11/29.
+  String get expiry => '${expMonth.toString().padLeft(2, '0')}/${(expYear % 100).toString().padLeft(2, '0')}';
+
+  BankCard copyWith({bool? frozen, bool? online, bool? contactless, bool? abroad}) => BankCard(
+    id: id,
+    accountId: accountId,
+    accountNumber: accountNumber,
+    kind: kind,
+    last4: last4,
+    expMonth: expMonth,
+    expYear: expYear,
+    name: name,
+    status: status,
+    frozen: frozen ?? this.frozen,
+    online: online ?? this.online,
+    contactless: contactless ?? this.contactless,
+    abroad: abroad ?? this.abroad,
+    pinSet: pinSet,
+    pinBlocked: pinBlocked,
+    branch: branch,
+    readyOn: readyOn,
+    fee: fee,
+  );
+}
+
+/// A card's number, expiry and security code: shown, never kept.
+class CardDetails {
+  const CardDetails({
+    required this.pan,
+    required this.expMonth,
+    required this.expYear,
+    required this.cvv,
+    this.name = '',
+  });
+
+  factory CardDetails.fromJson(Map<String, dynamic> json) => CardDetails(
+    pan: json['pan'] as String,
+    expMonth: (json['exp_month'] as num).toInt(),
+    expYear: (json['exp_year'] as num).toInt(),
+    cvv: json['cvv'] as String,
+    name: json['name'] as String? ?? '',
+  );
+
+  final String pan;
+  final int expMonth, expYear;
+  final String cvv, name;
+
+  /// 9834 0123 4567 8901.
+  String get grouped =>
+      [for (var i = 0; i < pan.length; i += 4) pan.substring(i, (i + 4).clamp(0, pan.length))].join(' ');
+}
+
+enum CardPaymentStatus {
+  holding('holding'),
+  held('held'),
+  settling('settling'),
+  settled('settled'),
+  releasing('releasing'),
+  released('released'),
+  refunding('refunding'),
+  refunded('refunded'),
+  declined('declined'),
+  unknown('');
+
+  const CardPaymentStatus(this.wire);
+  final String wire;
+
+  static CardPaymentStatus parse(String? s) => values.firstWhere((v) => v.wire == s, orElse: () => unknown);
+}
+
+/// A payment on a card: at a shop, online, at an ATM, or a shop's refund.
+class CardPayment {
+  const CardPayment({
+    required this.id,
+    this.refund = false,
+    required this.merchant,
+    this.country = 'TZ',
+    this.entry = 'online',
+    required this.amount,
+    this.currency = 'TZS',
+    this.shopAmount = 0,
+    this.shopCurrency = 'TZS',
+    this.captured = 0,
+    this.refunded = 0,
+    required this.status,
+    this.reason = '',
+    required this.createdAt,
+  });
+
+  factory CardPayment.fromJson(Map<String, dynamic> json) => CardPayment(
+    id: json['id'] as String,
+    refund: json['kind'] == 'refund',
+    merchant: json['merchant'] as String? ?? '',
+    country: json['country'] as String? ?? 'TZ',
+    entry: json['entry'] as String? ?? 'online',
+    amount: (json['amount'] as num?)?.toInt() ?? 0,
+    currency: json['currency'] as String? ?? 'TZS',
+    shopAmount: (json['shop_amount'] as num?)?.toInt() ?? 0,
+    shopCurrency: json['shop_currency'] as String? ?? 'TZS',
+    captured: (json['captured'] as num?)?.toInt() ?? 0,
+    refunded: (json['refunded'] as num?)?.toInt() ?? 0,
+    status: CardPaymentStatus.parse(json['status'] as String?),
+    reason: json['reason'] as String? ?? '',
+    createdAt: DateTime.parse(json['created_at'] as String),
+  );
+
+  final String id;
+  final bool refund;
+  final String merchant, country, entry;
+  final int amount; // in the account's currency, any fx fee in it
+  final String currency;
+  final int shopAmount;
+  final String shopCurrency;
+  final int captured, refunded;
+  final CardPaymentStatus status;
+  final String reason; // a decline's
+  final DateTime createdAt;
+
+  bool get pending => status == CardPaymentStatus.held || status == CardPaymentStatus.holding;
+  bool get declined => status == CardPaymentStatus.declined;
+  bool get released => status == CardPaymentStatus.released || status == CardPaymentStatus.releasing;
+
+  /// What it cost in the end: what the shop took once settled, else what's held.
+  int get shown => status == CardPaymentStatus.settled ? captured : amount;
+}
+
+/// A card, with what it spent today and its recent payments.
+class CardView {
+  const CardView({required this.card, this.spentToday = 0, this.dailyLimit = 0, this.activity = const []});
+
+  factory CardView.fromJson(Map<String, dynamic> json) => CardView(
+    card: BankCard.fromJson(json),
+    spentToday: (json['spent_today'] as num?)?.toInt() ?? 0,
+    dailyLimit: (json['daily_limit'] as num?)?.toInt() ?? 0,
+    activity: [
+      for (final p in (json['activity'] as List<dynamic>? ?? [])) CardPayment.fromJson(p as Map<String, dynamic>),
+    ],
+  );
+
+  final BankCard card;
+  final int spentToday, dailyLimit;
+  final List<CardPayment> activity;
 }

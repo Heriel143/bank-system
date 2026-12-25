@@ -74,6 +74,51 @@ void main() {
         runs: [OrderRun(date: DateTime(2026, 12, 28), result: 'failed', reason: 'insufficient_funds')],
       ),
     )
+    ..cardList.addAll(const [
+      BankCard(
+        id: 'cv1',
+        accountId: 'acc1',
+        kind: CardKind.virtual,
+        last4: '4821',
+        expMonth: 11,
+        expYear: 2029,
+        name: 'AMINA J.',
+        status: CardStatus.active,
+      ),
+      BankCard(
+        id: 'cp1',
+        accountId: 'acc1',
+        kind: CardKind.physical,
+        last4: '7703',
+        expMonth: 11,
+        expYear: 2030,
+        name: 'AMINA J.',
+        status: CardStatus.ready,
+        branch: 'Main Branch',
+        fee: 500000,
+      ),
+    ])
+    ..cardSpent = 6450000
+    ..cardActivity['cv1'] = [
+      CardPayment(
+        id: 'cpy1',
+        merchant: 'Zanzi Online Store',
+        amount: 6450000,
+        status: CardPaymentStatus.held,
+        createdAt: DateTime(2026, 12, 17, 10),
+      ),
+      CardPayment(
+        id: 'cpy2',
+        merchant: 'Safari Gear Ltd',
+        country: 'KE',
+        amount: 2563000,
+        shopAmount: 1000,
+        shopCurrency: 'USD',
+        status: CardPaymentStatus.declined,
+        reason: 'abroad_off',
+        createdAt: DateTime(2026, 12, 17, 9),
+      ),
+    ]
     ..beneficiaryList.add(
       const Beneficiary(id: 'ben1', nickname: 'Grace', accountNumber: grace, name: 'Grace M.', currency: 'TZS'),
     )
@@ -206,6 +251,17 @@ void main() {
         await back(tester);
         await visit(tester, 'tab-statement', 'Statement');
         await visit(tester, 'tab-profile', 'Profile');
+        await visit(tester, 'profile-cards', 'Cards: virtual');
+        await reach(tester, 'card-payment-cpy2');
+        expect(tester.takeException(), isNull, reason: 'Cards: activity');
+        await tester.drag(find.byType(Scrollable).last, const Offset(0, 2000));
+        await tester.pumpAndSettle();
+        await visit(tester, 'card-kind-physical', 'Cards: physical, ready');
+        await visit(tester, 'card-activate', 'Switch a card on');
+        await back(tester);
+        await visit(tester, 'card-new', 'New card');
+        await back(tester);
+        await back(tester);
         await tester.drag(find.byType(Scrollable).last, const Offset(0, -2000));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'Profile, scrolled');

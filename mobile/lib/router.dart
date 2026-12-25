@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'screens/accounts_screens.dart';
 import 'api/models.dart';
+import 'screens/accounts_screens.dart';
 import 'screens/auth_screens.dart';
 import 'screens/login_screens.dart';
 import 'screens/notifications_screen.dart';
@@ -163,6 +163,23 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/withdraw', builder: (_, _) => const WithdrawScreen()),
       GoRoute(path: '/agents', builder: (_, _) => const AgentsScreen()),
       GoRoute(path: '/scan', builder: (_, _) => const ScanScreen()),
+      GoRoute(
+        path: '/cards',
+        builder: (_, state) => CardsScreen(cardId: state.uri.queryParameters['card']),
+      ),
+      GoRoute(
+        path: '/cards/new',
+        builder: (_, state) =>
+            NewCardScreen(kind: state.uri.queryParameters['kind'] == 'physical' ? CardKind.physical : CardKind.virtual),
+      ),
+      GoRoute(
+        path: '/cards/:id/activate',
+        builder: (_, state) => CardPinScreen(id: state.pathParameters['id']!, activate: true),
+      ),
+      GoRoute(
+        path: '/cards/:id/pin',
+        builder: (_, state) => CardPinScreen(id: state.pathParameters['id']!),
+      ),
       GoRoute(path: '/requests', builder: (_, _) => const RequestsScreen()),
       GoRoute(path: '/requests/new', builder: (_, _) => const NewRequestScreen()),
       GoRoute(

@@ -1308,6 +1308,195 @@ class FakeBankApi implements BankApi {
       prepaid: amount > due ? amount - due : 0,
     );
   }
+
+  // Cards.
+
+  final cardList = <BankCard>[];
+  final cardActivity = <String, List<CardPayment>>{};
+  int cardSpent = 0, cardLimit = 100000000;
+
+  /// Thrown by the next card change, then cleared.
+  ApiException? nextCardError;
+
+  static const _noConfirm = ApiException(code: 'confirm_required', message: 'confirm with your PIN', status: 403);
+
+  ApiException? _takeCardError() {
+    final e = nextCardError;
+    nextCardError = null;
+    return e;
+  }
+
+  int _cardSeq = 0;
+
+  BankCard _with(BankCard c, {CardStatus? status, bool? pinSet, bool? pinBlocked}) => BankCard(
+    id: c.id,
+    accountId: c.accountId,
+    accountNumber: c.accountNumber,
+    kind: c.kind,
+    last4: c.last4,
+    expMonth: c.expMonth,
+    expYear: c.expYear,
+    name: c.name,
+    status: status ?? c.status,
+    frozen: c.frozen,
+    online: c.online,
+    contactless: c.contactless,
+    abroad: c.abroad,
+    pinSet: pinSet ?? c.pinSet,
+    pinBlocked: pinBlocked ?? c.pinBlocked,
+    branch: c.branch,
+    readyOn: c.readyOn,
+    fee: c.fee,
+  );
+
+  void _put(BankCard c) => cardList[cardList.indexWhere((x) => x.id == c.id)] = c;
+
+  BankCard _issue(String accountId, CardKind kind, String? branchId) {
+    _cardSeq = (_cardSeq > cardList.length ? _cardSeq : cardList.length) + 1;
+    final physical = kind == CardKind.physical;
+    final acc = accountsList.where((a) => a.id == accountId).firstOrNull;
+    final c = BankCard(
+      id: 'c$_cardSeq',
+      accountId: accountId,
+      accountNumber: acc?.accountNumber ?? '',
+      kind: kind,
+      last4: (4820 + _cardSeq).toString(),
+      expMonth: 11,
+      expYear: physical ? 2030 : 2029,
+      name: 'BARAKA K.',
+      status: physical ? CardStatus.ordered : CardStatus.active,
+      branch: physical ? branchList.firstWhere((b) => b.id == branchId, orElse: () => branchList.first).name : '',
+      readyOn: physical ? DateTime(2026, 12, 27) : null,
+      fee: physical ? 500000 : 0,
+    );
+    cardList.insert(0, c);
+    return c;
+  }
+
+  @override
+  Future<List<BankCard>> cards() async => List.of(cardList);
+
+  @override
+  Future<CardView> card(String id) async => CardView(
+    card: cardList.firstWhere((c) => c.id == id),
+    spentToday: cardSpent,
+    dailyLimit: cardLimit,
+    activity: cardActivity[id] ?? const [],
+  );
+
+  @override
+  Future<BankCard> newCard({
+    required String accountId,
+    required CardKind kind,
+    String? branchId,
+    required String idempotencyKey,
+    required String confirmToken,
+  }) async {
+    calls.add('newCard:${kind.wire}:$accountId:${branchId ?? ''}');
+    if (_takeCardError() case final e?) throw e;
+    if (cardList.any((c) => c.live && c.accountId == accountId && c.kind == kind)) {
+      throw const ApiException(
+        code: 'card_exists',
+        message: 'this account has a card of this kind already',
+        status: 422,
+      );
+    }
+    return _issue(accountId, kind, branchId);
+  }
+
+  @override
+  Future<BankCard> setCardControls(
+    String id, {
+    bool? frozen,
+    bool? online,
+    bool? contactless,
+    bool? abroad,
+    String? confirmToken,
+  }) async {
+    calls.add(
+      'setCardControls:$id:${[if (frozen != null) 'frozen=$frozen', if (online != null) 'online=$online', if (contactless != null) 'contactless=$contactless', if (abroad != null) 'abroad=$abroad'].join(',')}',
+    );
+    if (_takeCardError() case final e?) throw e;
+    final on = frozen == false || online == true || contactless == true || abroad == true;
+    if (on && confirmToken == null) throw _noConfirm;
+    final c = cardList
+        .firstWhere((c) => c.id == id)
+        .copyWith(frozen: frozen, online: online, contactless: contactless, abroad: abroad);
+    _put(c);
+    return c;
+  }
+
+  @override
+  Future<CardDetails> revealCard(String id, {required String confirmToken}) async {
+    calls.add('revealCard:$id');
+    if (_takeCardError() case final e?) throw e;
+    final c = cardList.firstWhere((c) => c.id == id);
+    return CardDetails(
+      pan: '983401000000${c.last4}',
+      expMonth: c.expMonth,
+      expYear: c.expYear,
+      cvv: '714',
+      name: c.name,
+    );
+  }
+
+  void _checkCardPin(String pin) {
+    if (pin == '1234' || pin == '1111') {
+      throw const ApiException(
+        code: 'validation_failed',
+        message: 'invalid request',
+        status: 400,
+        fields: {'pin': 'too easy to guess'},
+        fieldCodes: {'pin': 'weak_pin'},
+      );
+    }
+  }
+
+  @override
+  Future<BankCard> activateCard(
+    String id, {
+    required String last4,
+    required String pin,
+    required String confirmToken,
+  }) async {
+    calls.add('activateCard:$id:$last4');
+    final c = cardList.firstWhere((c) => c.id == id);
+    if (c.status != CardStatus.ready) {
+      throw const ApiException(code: 'card_not_ready', message: 'not ready', status: 422);
+    }
+    if (last4 != c.last4) {
+      throw const ApiException(code: 'last4_wrong', message: 'those aren\'t the last four digits', status: 422);
+    }
+    _checkCardPin(pin);
+    final done = _with(c, status: CardStatus.active, pinSet: true);
+    _put(done);
+    return done;
+  }
+
+  @override
+  Future<BankCard> setCardPin(String id, {required String pin, required String confirmToken}) async {
+    calls.add('setCardPin:$id');
+    _checkCardPin(pin);
+    final c = _with(cardList.firstWhere((c) => c.id == id), pinSet: true, pinBlocked: false);
+    _put(c);
+    return c;
+  }
+
+  @override
+  Future<BankCard> replaceCard(String id, {required String idempotencyKey, required String confirmToken}) async {
+    calls.add('replaceCard:$id');
+    final old = cardList.firstWhere((c) => c.id == id);
+    _put(_with(old, status: CardStatus.cancelled));
+    return _issue(old.accountId, old.kind, null);
+  }
+
+  @override
+  Future<BankCard> cancelCard(String id) async {
+    calls.add('cancelCard:$id');
+    final c = _with(cardList.firstWhere((c) => c.id == id), status: CardStatus.cancelled);
+    _put(c);
+    return c;
+  }
 }
 
 /// Keeps the files the app saves, rather than downloading them.

@@ -175,6 +175,32 @@ abstract class BankApi {
   /// Gives a waiting code's money back.
   Future<Withdrawal> cancelWithdrawal(String id);
 
+  /// Debit cards. Getting one, revealing its number, switching it on, its
+  /// PIN, replacing it and unfreezing need a [confirmToken]; freezing and
+  /// the other switches don't.
+  Future<List<BankCard>> cards();
+  Future<CardView> card(String id);
+  Future<BankCard> newCard({
+    required String accountId,
+    required CardKind kind,
+    String? branchId,
+    required String idempotencyKey,
+    required String confirmToken,
+  });
+  Future<BankCard> setCardControls(
+    String id, {
+    bool? frozen,
+    bool? online,
+    bool? contactless,
+    bool? abroad,
+    String? confirmToken,
+  });
+  Future<CardDetails> revealCard(String id, {required String confirmToken});
+  Future<BankCard> activateCard(String id, {required String last4, required String pin, required String confirmToken});
+  Future<BankCard> setCardPin(String id, {required String pin, required String confirmToken});
+  Future<BankCard> replaceCard(String id, {required String idempotencyKey, required String confirmToken});
+  Future<BankCard> cancelCard(String id);
+
   /// Agents and ATMs whose name or place has [query] in it.
   Future<List<CashAgent>> agents([String query = '']);
 
@@ -641,6 +667,92 @@ class HttpBankApi implements BankApi {
     () => dio.delete<dynamic>('/v1/withdrawals/${Uri.encodeComponent(id)}'),
     (d) => Withdrawal.fromJson(_map(d)),
   );
+
+  String _card(String id) => '/v1/cards/${Uri.encodeComponent(id)}';
+
+  @override
+  Future<List<BankCard>> cards() =>
+      _call(() => dio.get<dynamic>('/v1/cards'), (d) => _list(d, 'cards', BankCard.fromJson));
+
+  @override
+  Future<CardView> card(String id) => _call(() => dio.get<dynamic>(_card(id)), (d) => CardView.fromJson(_map(d)));
+
+  @override
+  Future<BankCard> newCard({
+    required String accountId,
+    required CardKind kind,
+    String? branchId,
+    required String idempotencyKey,
+    required String confirmToken,
+  }) => _call(
+    () => dio.post<dynamic>(
+      '/v1/cards',
+      data: {'account_id': accountId, 'kind': kind.wire, 'branch_id': ?branchId},
+      options: Options(headers: {'Idempotency-Key': idempotencyKey, confirmHeader: confirmToken}),
+    ),
+    (d) => BankCard.fromJson(_map(d)),
+  );
+
+  @override
+  Future<BankCard> setCardControls(
+    String id, {
+    bool? frozen,
+    bool? online,
+    bool? contactless,
+    bool? abroad,
+    String? confirmToken,
+  }) => _call(
+    () => dio.patch<dynamic>(
+      _card(id),
+      data: {'frozen': ?frozen, 'online': ?online, 'contactless': ?contactless, 'abroad': ?abroad},
+      options: Options(headers: {confirmHeader: ?confirmToken}),
+    ),
+    (d) => BankCard.fromJson(_map(d)),
+  );
+
+  @override
+  Future<CardDetails> revealCard(String id, {required String confirmToken}) => _call(
+    () => dio.post<dynamic>('${_card(id)}/reveal', options: Options(headers: {confirmHeader: confirmToken})),
+    (d) => CardDetails.fromJson(_map(d)),
+  );
+
+  @override
+  Future<BankCard> activateCard(
+    String id, {
+    required String last4,
+    required String pin,
+    required String confirmToken,
+  }) => _call(
+    () => dio.post<dynamic>(
+      '${_card(id)}/activate',
+      data: {'last4': last4, 'pin': pin},
+      options: Options(headers: {confirmHeader: confirmToken}),
+    ),
+    (d) => BankCard.fromJson(_map(d)),
+  );
+
+  @override
+  Future<BankCard> setCardPin(String id, {required String pin, required String confirmToken}) => _call(
+    () => dio.put<dynamic>(
+      '${_card(id)}/pin',
+      data: {'pin': pin},
+      options: Options(headers: {confirmHeader: confirmToken}),
+    ),
+    (d) => BankCard.fromJson(_map(d)),
+  );
+
+  @override
+  Future<BankCard> replaceCard(String id, {required String idempotencyKey, required String confirmToken}) => _call(
+    () => dio.post<dynamic>(
+      '${_card(id)}/replace',
+      options: Options(headers: {'Idempotency-Key': idempotencyKey, confirmHeader: confirmToken}),
+    ),
+    (d) => BankCard.fromJson(_map(d)),
+  );
+
+  @override
+  Future<BankCard> cancelCard(String id) =>
+      _call(() => dio.delete<dynamic>(_card(id)), (d) => BankCard.fromJson(_map(d)));
 
   @override
   Future<List<CashAgent>> agents([String query = '']) => _call(

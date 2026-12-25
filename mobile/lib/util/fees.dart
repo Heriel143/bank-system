@@ -35,3 +35,9 @@ const cashTariff = {'SAV-TZS': 100000, 'CUR-TZS': 70000};
 
 /// The fee for a cash code from [from], or null if it can't.
 int? cashFee(Account from) => from.product.cashFee ?? cashTariff[from.product.code];
+
+/// What a physical card costs on each product; a virtual one is free.
+const cardTariff = {'SAV-TZS': 500000, 'CUR-TZS': 500000};
+
+/// The fee for a physical card on [from], or null if it can't have cards.
+int? cardFee(Account from) => from.product.cardFee ?? cardTariff[from.product.code];
