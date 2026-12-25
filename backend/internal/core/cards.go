@@ -667,11 +667,13 @@ func (s *Service) cardEvent(ctx context.Context, q *coredb.Queries, typ string, 
 	return enqueue(ctx, q, typ, c.ID, evt)
 }
 
-// CardView is a card with what it spent today, against its daily limit.
+// CardView is a card with what it spent today, against its daily limit,
+// and its recent payments.
 type CardView struct {
 	Card
-	SpentToday int64 `json:"spent_today"`
-	DailyLimit int64 `json:"daily_limit"`
+	SpentToday int64         `json:"spent_today"`
+	DailyLimit int64         `json:"daily_limit"`
+	Activity   []CardPayment `json:"activity"`
 }
 
 // CardView is one of the customer's cards, with today's spending.
@@ -690,11 +692,18 @@ func (s *Service) CardView(ctx context.Context, userID, id uuid.UUID) (CardView,
 			out.SpentToday, out.DailyLimit = l.Used, l.Limit
 		}
 	}
+	if out.Activity, err = s.CardActivity(ctx, c.ID); err != nil {
+		return CardView{}, err
+	}
 	return out, nil
 }
 
-// cardToday is what an account's cards spent today: held and settled, less
-// what was given back. Holds come with the card network.
+// cardToday is what an account's cards spent today: held, or settled with
+// any fx fee.
 func cardToday(ctx context.Context, q *coredb.Queries, accountID uuid.UUID) (int64, error) {
-	return 0, nil
+	n, err := q.CardSpentToday(ctx, accountID)
+	if err != nil {
+		return 0, fmt.Errorf("card spent today: %w", err)
+	}
+	return n, nil
 }

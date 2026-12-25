@@ -81,6 +81,13 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("POST /dev/cash", httpx.HandlerFunc(h.devPayOutForm))
 	mux.Handle("POST /dev/payouts", httpx.HandlerFunc(h.devPayOut))
 	mux.Handle("GET /dev/agents", httpx.HandlerFunc(h.agents))
+	// A shop taking a card: the form, and JSON for scripts.
+	mux.Handle("GET /dev/card-shops", httpx.HandlerFunc(h.cardShops))
+	mux.Handle("POST /dev/card", httpx.HandlerFunc(h.devCardForm))
+	mux.Handle("POST /dev/card/{ref}/{action}", httpx.HandlerFunc(h.devCardActionForm))
+	mux.Handle("POST /dev/cards/pay", httpx.HandlerFunc(h.devCardPay))
+	mux.Handle("POST /dev/cards/{ref}/{action}", httpx.HandlerFunc(h.devCardAction))
+	mux.Handle("GET /dev/cards", httpx.HandlerFunc(h.devCards))
 	// Merchant QR codes: a PNG to scan, or the payload as text.
 	mux.Handle("GET /dev/qr/{file}", httpx.HandlerFunc(h.devQR))
 }
@@ -337,13 +344,15 @@ func (h *Handler) devIssueForm(w http.ResponseWriter, r *http.Request) error {
 var devHTML string
 
 var devTemplate = template.Must(template.New("dev").Funcs(template.FuncMap{
-	"tsh":  func(minor int64) string { return tsh(minor) },
-	"day":  func(t time.Time) string { return t.Format("2 Jan 2006") },
-	"when": func(t time.Time) string { return t.In(eat).Format("2 Jan 15:04") },
+	"tsh":   func(minor int64) string { return tsh(minor) },
+	"money": money,
+	"list":  func(s ...string) []string { return s },
+	"day":   func(t time.Time) string { return t.Format("2 Jan 2006") },
+	"when":  func(t time.Time) string { return t.In(eat).Format("2 Jan 15:04") },
 }).Parse(devHTML))
 
 func (h *Handler) devPage(w http.ResponseWriter, r *http.Request) error {
-	form := map[string]string{"agent": "AG-001",
+	form := map[string]string{"agent": "AG-001", "auto": "on",
 		"qr_merchant": r.URL.Query().Get("qr_merchant"), "qr_amount": r.URL.Query().Get("qr_amount")}
 	return h.render(w, r, form, nil)
 }
@@ -369,8 +378,16 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, form, result ma
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	shops, err := h.s.CardShops(r.Context())
+	if err != nil {
+		return err
+	}
+	cards, err := h.s.RecentCardTxns(r.Context())
+	if err != nil {
+		return err
+	}
 	return devTemplate.Execute(w, map[string]any{"Bills": bills, "Totals": totals, "Agents": agents,
-		"Payouts": payouts, "Form": form, "Result": result})
+		"Payouts": payouts, "Form": form, "Result": result, "Shops": shops, "Cards": cards})
 }
 
 // tsh is an amount in shillings, with thousands separators: TSh 150,000.

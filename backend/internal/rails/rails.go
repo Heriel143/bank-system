@@ -63,6 +63,8 @@ type Service struct {
 	failRate float64
 	// bank pays cash codes out: core. nil, and agents can't pay out.
 	bank Redeemer
+	// issuer answers for BOT cards: core. nil, and no shop can take one.
+	issuer Issuer
 }
 
 // WithBank sets who agents ask before paying cash out.

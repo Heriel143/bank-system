@@ -127,6 +127,35 @@ type Card struct {
 	ClosedAt    *time.Time
 }
 
+type CardPayment struct {
+	ID           uuid.UUID
+	Seq          int64
+	NetworkRef   string
+	Kind         string
+	ParentID     *uuid.UUID
+	CardID       uuid.UUID
+	AccountID    uuid.UUID
+	CustomerID   uuid.UUID
+	Merchant     string
+	MerchantID   string
+	Country      string
+	Entry        string
+	ShopAmount   int64
+	ShopCurrency string
+	Amount       int64
+	FxFee        int64
+	Currency     string
+	Captured     int64
+	Refunded     int64
+	Status       string
+	Reason       string
+	HoldTxID     *uuid.UUID
+	SettleTxID   *uuid.UUID
+	ExpiresAt    time.Time
+	CreatedAt    time.Time
+	FinishedAt   *time.Time
+}
+
 type CashTransaction struct {
 	ID             uuid.UUID
 	Seq            int64

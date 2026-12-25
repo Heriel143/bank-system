@@ -81,6 +81,52 @@
     {{end}}
   </section>
 
+  <section aria-labelledby="cards">
+    <h2 id="cards">A shop takes a card</h2>
+    <p class="note">The card network, simulated. Use a BOT card's number from Cards, Show details, in the app. Online asks for the security code; the chip and an ATM ask for the card PIN, and so does a tap over TSh 100,000. Approved payments are held, and settled by the network after 10 minutes, or here.</p>
+    <form method="post" action="/dev/card">
+      <label>Shop
+        <select name="shop">
+        {{range .Shops}}<option value="{{.ID}}"{{if eq .ID (index $.Form "shop")}} selected{{end}}>{{.Name}}, {{.City}} ({{.Kind}}, {{.Currency}})</option>{{end}}
+        </select>
+      </label>
+      <label>How
+        <select name="entry">
+          <option value="">The shop's usual way</option>
+          {{range $e := (list "online" "contactless" "chip" "atm")}}<option value="{{$e}}"{{if eq $e (index $.Form "entry")}} selected{{end}}>{{$e}}</option>{{end}}
+        </select>
+      </label>
+      <label>Card number <input name="pan" required inputmode="numeric" autocomplete="off" placeholder="9834 01•• •••• ••••" value="{{index .Form "pan"}}"></label>
+      <label>Expiry <input name="expiry" required placeholder="MM/YY" maxlength="7" autocomplete="off" value="{{index .Form "expiry"}}"></label>
+      <label>Security code <input name="cvv" inputmode="numeric" maxlength="3" autocomplete="off"></label>
+      <label>Card PIN <input name="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+      <label>Amount, in the shop's currency <input name="amount" required inputmode="decimal" placeholder="64500" value="{{index .Form "amount"}}"></label>
+      <label><input type="checkbox" name="auto" {{if index .Form "auto"}}checked{{end}}> Settle by itself after 10 minutes</label>
+      <button type="submit">Take the card</button>
+    </form>
+    {{with .Result}}{{if .card_ok}}<p class="result ok" role="status">{{.card_ok}}</p>{{end}}{{if .card_error}}<p class="result no" role="alert">{{.card_error}}</p>{{end}}{{end}}
+    {{if .Cards}}
+    <table style="margin-top:16px">
+      <thead><tr><th>When</th><th>Shop</th><th>Card</th><th>How</th><th class="num">Amount</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {{range .Cards}}<tr>
+        <td>{{when .CreatedAt}}</td><td>{{.ShopName}}</td><td>•••• {{.Last4}}</td><td>{{.Entry}}</td>
+        <td class="num">{{money .Amount .Currency}}</td>
+        <td>{{.Status}}{{with .Reason}}: {{.}}{{end}}{{if .Refunded}}, {{money .Refunded .Currency}} refunded{{end}}</td>
+        <td>
+          {{if eq .Status "approved"}}
+          <form method="post" action="/dev/card/{{.NetworkRef}}/settle" style="display:inline"><input name="amount" size="7" placeholder="all" aria-label="Amount to settle"> <button type="submit">Settle</button></form>
+          <form method="post" action="/dev/card/{{.NetworkRef}}/reverse" style="display:inline"><button type="submit">Reverse</button></form>
+          {{else if eq .Status "settled"}}
+          <form method="post" action="/dev/card/{{.NetworkRef}}/refund" style="display:inline"><input name="amount" size="7" placeholder="all" aria-label="Amount to refund"> <button type="submit">Refund</button></form>
+          {{end}}
+        </td>
+      </tr>{{end}}
+      </tbody>
+    </table>
+    {{end}}
+  </section>
+
   <section aria-labelledby="qr">
     <h2 id="qr">Merchant QR codes</h2>
     <p class="note">Scan one with Scan QR in BOT. A code with an amount is for one payment; without, the customer types it.</p>

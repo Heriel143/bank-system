@@ -164,3 +164,77 @@ func (h *Handler) cancelCard(w http.ResponseWriter, r *http.Request) error {
 	httpx.WriteJSON(w, r, http.StatusOK, c)
 	return nil
 }
+
+// registerCardNetwork adds the card network's routes, for the internal port.
+func (h *Handler) registerCardNetwork(mux *http.ServeMux) {
+	mux.Handle("POST /internal/cards/authorize", httpx.HandlerFunc(h.authorizeCard))
+	mux.Handle("POST /internal/cards/{ref}/capture", httpx.HandlerFunc(h.captureCard))
+	mux.Handle("POST /internal/cards/{ref}/reverse", httpx.HandlerFunc(h.reverseCard))
+	mux.Handle("POST /internal/cards/{ref}/refund", httpx.HandlerFunc(h.refundCard))
+}
+
+func (h *Handler) authorizeCard(w http.ResponseWriter, r *http.Request) error {
+	var req struct {
+		NetworkRef string `json:"network_ref"`
+		PAN        string `json:"pan"`
+		ExpMonth   int    `json:"exp_month"`
+		ExpYear    int    `json:"exp_year"`
+		CVV        string `json:"cvv"`
+		PIN        string `json:"pin"`
+		MerchantID string `json:"merchant_id"`
+		Merchant   string `json:"merchant"`
+		Country    string `json:"country"`
+		Entry      string `json:"entry"`
+		Amount     int64  `json:"amount"`
+		Currency   string `json:"currency"`
+	}
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	a, err := h.svc.AuthorizeCard(r.Context(), CardAuthRequest(req))
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, a)
+	return nil
+}
+
+func (h *Handler) captureCard(w http.ResponseWriter, r *http.Request) error {
+	var req struct {
+		Amount int64 `json:"amount"`
+	}
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	p, err := h.svc.CaptureCard(r.Context(), r.PathValue("ref"), req.Amount)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, p)
+	return nil
+}
+
+func (h *Handler) reverseCard(w http.ResponseWriter, r *http.Request) error {
+	p, err := h.svc.ReverseCard(r.Context(), r.PathValue("ref"))
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, p)
+	return nil
+}
+
+func (h *Handler) refundCard(w http.ResponseWriter, r *http.Request) error {
+	var req struct {
+		RefundRef string `json:"refund_ref"`
+		Amount    int64  `json:"amount"`
+	}
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	p, err := h.svc.RefundCard(r.Context(), r.PathValue("ref"), req.RefundRef, req.Amount)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, r, http.StatusOK, p)
+	return nil
+}

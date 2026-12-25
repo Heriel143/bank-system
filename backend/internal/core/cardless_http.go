@@ -22,6 +22,7 @@ func (h *Handler) registerCardless(mux *http.ServeMux) {
 // port: an agent or ATM paying a code out.
 func (h *Handler) RegisterRails(mux *http.ServeMux) {
 	mux.Handle("POST /internal/withdrawals/redeem", httpx.HandlerFunc(h.redeemCode))
+	h.registerCardNetwork(mux)
 }
 
 func (h *Handler) makeCode(w http.ResponseWriter, r *http.Request) error {

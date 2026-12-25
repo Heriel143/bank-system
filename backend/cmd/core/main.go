@@ -199,6 +199,8 @@ func main() {
 	handler.RegisterRails(fromRails)
 	fromRails.HandleFunc("/", httpx.NotFound)
 	mux.Handle("/internal/withdrawals/", mtls.Allow("rails")(httpx.Routes(fromRails)))
+	// The card network, simulated by rails: authorize, settle, reverse, refund.
+	mux.Handle("/internal/cards/", mtls.Allow("rails")(httpx.Routes(fromRails)))
 	mux.HandleFunc("/", httpx.NotFound)
 
 	srv := &http.Server{

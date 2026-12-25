@@ -29,6 +29,7 @@ const (
 	JobExpireRequests = "expire-requests"
 	JobCardDeliveries = "card-deliveries"
 	JobExpireCards    = "expire-cards"
+	JobCardHolds      = "expire-card-holds"
 )
 
 // ScheduledJobs are the core's jobs, for a jobs.Runner.
@@ -50,6 +51,8 @@ func (s *Service) ScheduledJobs() []jobs.Job {
 			Run: func(ctx context.Context) (any, error) { return s.runJob(ctx, JobCardDeliveries, s.Now()) }},
 		{Name: JobExpireCards, Every: 24 * time.Hour, At: 21 * time.Hour, // 00:00
 			Run: func(ctx context.Context) (any, error) { return s.runJob(ctx, JobExpireCards, s.Now()) }},
+		{Name: JobCardHolds, Every: time.Hour,
+			Run: func(ctx context.Context) (any, error) { return s.runJob(ctx, JobCardHolds, s.Now()) }},
 	}
 }
 
@@ -75,6 +78,8 @@ func (s *Service) runJob(ctx context.Context, name string, at time.Time) (any, e
 		return s.DeliverCards(ctx, at)
 	case JobExpireCards:
 		return s.ExpireCards(ctx, at)
+	case JobCardHolds:
+		return s.ExpireCardHolds(ctx, at)
 	}
 	return nil, fmt.Errorf("%w: no job %q", apperr.ErrNotFound, name)
 }
@@ -95,7 +100,7 @@ func (s *Service) RunJob(ctx context.Context, admin authn.User, name string, asO
 		at = *asOf
 	}
 	if _, ok := map[string]bool{JobAccrueInterest: true, JobMonthEnd: true, JobDormancy: true, JobLoanCollection: true,
-		JobStandingOrders: true, JobExpireRequests: true, JobCardDeliveries: true, JobExpireCards: true}[name]; !ok {
+		JobStandingOrders: true, JobExpireRequests: true, JobCardDeliveries: true, JobExpireCards: true, JobCardHolds: true}[name]; !ok {
 		return nil, fmt.Errorf("%w: no job %q", apperr.ErrNotFound, name)
 	}
 	// In the jobs' history too, beside the scheduled runs, marked as by hand.

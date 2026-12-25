@@ -32,6 +32,32 @@ type Biller struct {
 	Sort       int32
 }
 
+type CardShop struct {
+	ID       string
+	Name     string
+	City     string
+	Country  string
+	Currency string
+	Kind     string
+}
+
+type CardTransaction struct {
+	NetworkRef string
+	ShopID     string
+	Last4      string
+	Entry      string
+	Amount     int64
+	Currency   string
+	Status     string
+	Reason     string
+	Settled    int64
+	Refunded   int64
+	Refunds    int32
+	AutoSettle bool
+	CreatedAt  time.Time
+	SettledAt  pgtype.Timestamptz
+}
+
 type Credit struct {
 	Ref       string
 	Rail      string

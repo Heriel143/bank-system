@@ -87,7 +87,8 @@ func main() {
 		Timeout:   10 * time.Second,
 		Transport: &http.Transport{TLSClientConfig: certs.Client("core")},
 	}}
-	rails.NewHandler(rails.New(pool, cfg.FailRate, nil).WithBank(bank)).Register(mux)
+	svc := rails.New(pool, cfg.FailRate, nil).WithBank(bank).WithIssuer(bank)
+	rails.NewHandler(svc).Register(mux)
 	mux.HandleFunc("/", httpx.NotFound)
 
 	srv := &http.Server{
@@ -120,6 +121,24 @@ func main() {
 		if !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("internal server failed", "err", err)
 			os.Exit(1)
+		}
+	}()
+
+	// The network settles approved card payments in batches, as real ones do.
+	go func() {
+		tick := time.NewTicker(30 * time.Second)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+				if n, err := svc.SettleDue(ctx); err != nil {
+					logger.Warn("card settlement", "settled", n, "err", err)
+				} else if n > 0 {
+					logger.Info("card payments settled", "count", n)
+				}
+			}
 		}
 	}()
 

@@ -63,7 +63,7 @@ func (v *memVault) get(token uuid.UUID) (*memCard, error) {
 	return c, nil
 }
 
-func (v *memVault) cvv(c *memCard) string { return c.pan[9:12] }
+func (v *memVault) cvv(c *memCard) string { return "7" + c.pan[14:] } // never 000
 
 func (v *memVault) Reveal(_ context.Context, token uuid.UUID) (vaultclient.Details, error) {
 	v.mu.Lock()
