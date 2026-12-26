@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { App as AntApp } from 'antd'
 import { describe, expect, it, vi } from 'vitest'
 import type { Account, Charge } from '../api/types'
 import { AccountMoney } from './AccountMoney'
@@ -33,12 +32,10 @@ const account = {
 function renderPanel() {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <AntApp>
         <TooltipProvider>
         <AccountMoney accounts={[account]} />
         <Toaster />
         </TooltipProvider>
-      </AntApp>
     </QueryClientProvider>,
   )
 }

@@ -2,7 +2,8 @@
 
 The bank's web app for its staff: KYC review, customers and accounts, the
 teller's counter and till, approvals, vaults, and staff and branch admin.
-Vite, React, TypeScript, Ant Design, React Router and TanStack Query.
+Vite, React, TypeScript, React Router and TanStack Query, with shadcn/ui
+(Radix and Tailwind CSS) in "Sand", the BOT app's look.
 
 ## Run it
 
@@ -36,7 +37,13 @@ password is `DEMO_STAFF_PASSWORD` in `backend/.env`.
 - Money is always an integer of minor units. `src/lib/money.ts` formats it
   ("TSh 1,250,000.00", "USD 20.00") and parses what people type without
   floating point.
-- `src/theme.ts` holds the bank's name and colours.
+- The look: `src/index.css` holds the Sand colours as CSS variables (the
+  same values as the app's `mobile/lib/theme/tokens.dart`) and the Plus
+  Jakarta Sans font. `src/components/ui/` are shadcn/ui components, copied
+  in and changed where the look needs it (pill buttons, white fields).
+  `src/components/kit.tsx`, `DataTable.tsx` and `forms.tsx` are the pieces
+  every screen is built from; forms use react-hook-form, with the API's
+  field errors put beside their fields. `src/theme.ts` holds the bank's name.
 
 ## Checks
 

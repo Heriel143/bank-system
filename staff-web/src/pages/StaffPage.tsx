@@ -1,16 +1,25 @@
-import { KeyOutlined, PlusOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd'
+import { KeyRound, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { Controller, useForm } from 'react-hook-form'
 import { api } from '../api'
 import { allRoles, type Role, type Staff } from '../api/types'
 import { useMe } from '../auth/context'
 import { roleLabels } from '../auth/roles'
+import { DataTable } from '../components/DataTable'
+import { Field, FormDialog } from '../components/forms'
+import { ConfirmButton, CopyText, ErrorAlert, Panel } from '../components/kit'
 import { PageHeader } from '../components/PageHeader'
-import { StatusTag } from '../components/StatusTag'
-import { applyFieldErrors, errorMessage } from '../lib/errors'
+import { Pill, StatusTag } from '../components/StatusTag'
+import { Button } from '../components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog'
+import { Input } from '../components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select'
+import { errorMessage, setServerErrors } from '../lib/errors'
 import { formatDate } from '../lib/format'
+import { fieldProps } from '../lib/forms'
 import { useBranches } from '../lib/hooks'
+import { notify } from '../lib/notify'
 
 const HEAD_OFFICE = 'head-office'
 
@@ -22,31 +31,42 @@ interface Values {
   status: string
 }
 
-/** The temporary password is shown once: the server keeps only its hash. */
-function showTemporaryPassword(modal: ReturnType<typeof App.useApp>['modal'], email: string, password: string) {
-  modal.success({
-    title: 'Temporary password',
-    width: 480,
-    content: (
-      <>
-        <Typography.Paragraph>
-          Give this to <strong>{email}</strong> in person. It is shown only now, and they must change it when they
-          first sign in.
-        </Typography.Paragraph>
-        <Typography.Paragraph code copyable style={{ fontSize: 18 }}>
-          {password}
-        </Typography.Paragraph>
-      </>
-    ),
-  })
+interface Temporary {
+  email: string
+  password: string
 }
 
-function StaffForm({ editing, onClose }: { editing: Staff | 'new'; onClose: () => void }) {
-  const { message, modal } = App.useApp()
+/** The temporary password is shown once: the server keeps only its hash. */
+function TemporaryPassword({ shown, onClose }: { shown: Temporary | null; onClose: () => void }) {
+  return (
+    <Dialog open={shown !== null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="rounded-lg">
+        <DialogHeader>
+          <DialogTitle>Temporary password</DialogTitle>
+          <DialogDescription>
+            Give this to <strong>{shown?.email}</strong> in person. It is shown only now, and they must change it when they first sign
+            in.
+          </DialogDescription>
+        </DialogHeader>
+        {shown && <CopyText text={shown.password} className="rounded-md bg-muted px-3 py-2 font-mono text-lg" />}
+        <DialogFooter>
+          <Button onClick={onClose}>Done</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function StaffForm({ editing, onClose, onTemporary }: { editing: Staff | 'new'; onClose: () => void; onTemporary: (t: Temporary) => void }) {
   const queryClient = useQueryClient()
   const branches = useBranches()
-  const [form] = Form.useForm<Values>()
   const isNew = editing === 'new'
+  const { control, register, handleSubmit, setError, formState } = useForm<Values>({
+    defaultValues: isNew
+      ? { email: '', full_name: '', roles: [], branch: HEAD_OFFICE, status: 'active' }
+      : { email: editing.email, full_name: editing.full_name, roles: editing.roles, branch: editing.branch_id ?? HEAD_OFFICE, status: editing.status },
+  })
+  const errors = formState.errors
 
   const save = useMutation({
     mutationFn: async (v: Values) => {
@@ -61,69 +81,118 @@ function StaffForm({ editing, onClose }: { editing: Staff | 'new'; onClose: () =
     onSuccess: ({ email, temporary }) => {
       void queryClient.invalidateQueries({ queryKey: ['staff'] })
       onClose()
-      if (temporary) showTemporaryPassword(modal, email, temporary)
-      else message.success('Saved')
+      if (temporary) onTemporary({ email, password: temporary })
+      else notify.success('Saved')
     },
-    onError: (err) => !applyFieldErrors(form, err, { branch_id: 'branch' }) && message.error(errorMessage(err)),
+    onError: (err) =>
+      !setServerErrors(setError, ['email', 'full_name', 'roles', 'branch', 'status'] as const, err, { branch_id: 'branch' }) &&
+      notify.error(errorMessage(err)),
   })
 
   return (
-    <Modal
+    <FormDialog
       open
+      onOpenChange={(o) => !o && onClose()}
       title={isNew ? 'New member of staff' : `Edit ${editing.full_name}`}
       okText={isNew ? 'Create' : 'Save'}
-      okButtonProps={{ loading: save.isPending }}
-      onOk={() => form.submit()}
-      onCancel={onClose}
-      destroyOnHidden
+      busy={save.isPending}
+      onSubmit={handleSubmit((v) => save.mutate(v))}
     >
-      <Form<Values>
-        form={form}
-        layout="vertical"
-        onFinish={(v) => save.mutate(v)}
-        initialValues={
-          isNew
-            ? { email: '', full_name: '', roles: [], branch: HEAD_OFFICE, status: 'active' }
-            : { email: editing.email, full_name: editing.full_name, roles: editing.roles, branch: editing.branch_id ?? HEAD_OFFICE, status: editing.status }
-        }
-      >
-        <Form.Item name="email" label="Email" rules={[{ required: true, type: 'email' }]}>
-          <Input disabled={!isNew} />
-        </Form.Item>
-        <Form.Item name="full_name" label="Full name" rules={[{ required: true, whitespace: true }]}>
-          <Input disabled={!isNew} />
-        </Form.Item>
-        <Form.Item name="roles" label="Roles" rules={[{ required: true, message: 'Give at least one role' }]}>
-          <Select mode="multiple" options={allRoles.map((r) => ({ value: r, label: roleLabels[r] }))} />
-        </Form.Item>
-        <Form.Item name="branch" label="Branch" extra="Head office staff see every branch.">
-          <Select
-            options={[
-              { value: HEAD_OFFICE, label: 'Head office' },
-              ...(branches.data ?? []).map((b) => ({ value: b.id, label: `${b.name} (${b.code})` })),
-            ]}
-          />
-        </Form.Item>
-        {!isNew && (
-          <Form.Item name="status" label="Status">
-            <Select options={[{ value: 'active', label: 'Active' }, { value: 'disabled', label: 'Disabled' }]} />
-          </Form.Item>
+      <Field id="staff-email" label="Email" error={errors.email?.message}>
+        <Input
+          type="email"
+          disabled={!isNew}
+          {...fieldProps('staff-email', errors.email?.message)}
+          {...register('email', { validate: (v) => !isNew || /^\S+@\S+\.\S+$/.test(v.trim()) || 'Enter an email address' })}
+        />
+      </Field>
+      <Field id="staff-name" label="Full name" error={errors.full_name?.message}>
+        <Input
+          disabled={!isNew}
+          {...fieldProps('staff-name', errors.full_name?.message)}
+          {...register('full_name', { validate: (v) => !isNew || v.trim() !== '' || 'Enter their full name' })}
+        />
+      </Field>
+      <Controller
+        control={control}
+        name="roles"
+        rules={{ validate: (v) => v.length > 0 || 'Give at least one role' }}
+        render={({ field, fieldState }) => (
+          <fieldset className="m-0 grid gap-1.5 border-0 p-0" aria-describedby={fieldState.error ? 'staff-roles-error' : undefined}>
+            <legend className="mb-1.5 text-[13px] font-semibold">Roles</legend>
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              {allRoles.map((r) => (
+                <label key={r} className="flex cursor-pointer items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-muted">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-[#181512]"
+                    checked={field.value.includes(r)}
+                    onChange={(e) => field.onChange(e.target.checked ? [...field.value, r] : field.value.filter((x) => x !== r))}
+                  />
+                  {roleLabels[r]}
+                </label>
+              ))}
+            </div>
+            {fieldState.error && (
+              <p id="staff-roles-error" role="alert" className="m-0 text-xs font-medium text-destructive">
+                {fieldState.error.message}
+              </p>
+            )}
+          </fieldset>
         )}
-      </Form>
-    </Modal>
+      />
+      <Controller
+        control={control}
+        name="branch"
+        render={({ field, fieldState }) => (
+          <Field id="staff-branch" label="Branch" hint="Head office staff see every branch." error={fieldState.error?.message}>
+            <Select value={field.value} onValueChange={field.onChange}>
+              <SelectTrigger id="staff-branch" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={HEAD_OFFICE}>Head office</SelectItem>
+                {(branches.data ?? []).map((b) => (
+                  <SelectItem key={b.id} value={b.id}>{`${b.name} (${b.code})`}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
+      />
+      {!isNew && (
+        <Controller
+          control={control}
+          name="status"
+          render={({ field }) => (
+            <Field id="staff-status" label="Status">
+              <Select value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger id="staff-status" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="disabled">Disabled</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
+        />
+      )}
+    </FormDialog>
   )
 }
 
 export function StaffPage() {
   const me = useMe()
-  const { message, modal } = App.useApp()
   const { branchName } = useBranches()
   const [editing, setEditing] = useState<Staff | 'new' | null>(null)
+  const [temporary, setTemporary] = useState<Temporary | null>(null)
   const { data, isLoading, error } = useQuery({ queryKey: ['staff'], queryFn: api.staff })
   const reset = useMutation({
     mutationFn: (s: Staff) => api.resetStaffPassword(s.id).then((r) => ({ s, r })),
-    onSuccess: ({ s, r }) => showTemporaryPassword(modal, s.email, r.temporary_password),
-    onError: (err) => message.error(errorMessage(err)),
+    onSuccess: ({ s, r }) => setTemporary({ email: s.email, password: r.temporary_password }),
+    onError: (err) => notify.error(errorMessage(err)),
   })
 
   return (
@@ -131,50 +200,79 @@ export function StaffPage() {
       <PageHeader
         title="Staff"
         subtitle="Everyone who can sign in to the portal"
-        extra={<Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing('new')}>New member of staff</Button>}
+        extra={
+          <Button onClick={() => setEditing('new')}>
+            <Plus aria-hidden="true" /> New member of staff
+          </Button>
+        }
       />
-      {error && <Alert type="error" showIcon title={errorMessage(error)} style={{ marginBottom: 16 }} />}
-      <Card>
-        <Table<Staff>
+      <ErrorAlert error={error} className="mb-4" />
+      <Panel>
+        <DataTable<Staff>
           rowKey="id"
           loading={isLoading}
-          dataSource={data ?? []}
-          pagination={{ pageSize: 25, hideOnSinglePage: true }}
+          rows={data ?? []}
+          pageSize={25}
           columns={[
-            { title: 'Name', render: (_, s) => <><Typography.Text strong>{s.full_name}</Typography.Text><br /><Typography.Text type="secondary">{s.email}</Typography.Text></> },
-            { title: 'Roles', render: (_, s) => s.roles.map((r) => <Tag key={r} color="green">{roleLabels[r]}</Tag>) },
-            { title: 'Branch', render: (_, s) => branchName(s.branch_id) },
             {
-              title: 'Status',
-              render: (_, s) => (
-                <Space size={4}>
-                  <StatusTag value={s.status} />
-                  {s.must_change_password && <Tag color="gold">Temporary password</Tag>}
-                </Space>
+              title: 'Name',
+              render: (s) => (
+                <>
+                  <div className="font-semibold">{s.full_name}</div>
+                  <div className="text-xs text-muted-foreground">{s.email}</div>
+                </>
               ),
             },
-            { title: 'Since', render: (_, s) => formatDate(s.created_at) },
+            {
+              title: 'Roles',
+              wrap: true,
+              render: (s) => (
+                <span className="flex flex-wrap gap-1">
+                  {s.roles.map((r) => (
+                    <Pill key={r} tone="neutral">{roleLabels[r]}</Pill>
+                  ))}
+                </span>
+              ),
+            },
+            { title: 'Branch', render: (s) => branchName(s.branch_id) },
+            {
+              title: 'Status',
+              render: (s) => (
+                <span className="flex flex-wrap gap-1">
+                  <StatusTag value={s.status} />
+                  {s.must_change_password && <Pill tone="wait">Temporary password</Pill>}
+                </span>
+              ),
+            },
+            { title: 'Since', render: (s) => formatDate(s.created_at) },
             {
               title: '',
               align: 'right',
-              render: (_, s) => (
-                <Space>
-                  <Button size="small" onClick={() => setEditing(s)} disabled={s.id === me.id}>Edit</Button>
-                  <Popconfirm
+              render: (s) => (
+                <div className="flex justify-end gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setEditing(s)} disabled={s.id === me.id}>
+                    Edit
+                  </Button>
+                  <ConfirmButton
+                    size="sm"
+                    variant="outline"
                     title={`Give ${s.full_name} a new temporary password?`}
                     description="Their current password stops working."
-                    okText="Reset"
+                    confirmLabel="Reset"
+                    disabled={s.id === me.id}
+                    loading={reset.isPending && reset.variables?.id === s.id}
                     onConfirm={() => reset.mutateAsync(s).catch(() => undefined)}
                   >
-                    <Button size="small" icon={<KeyOutlined />} disabled={s.id === me.id}>Reset password</Button>
-                  </Popconfirm>
-                </Space>
+                    <KeyRound aria-hidden="true" /> Reset password
+                  </ConfirmButton>
+                </div>
               ),
             },
           ]}
         />
-      </Card>
-      {editing && <StaffForm editing={editing} onClose={() => setEditing(null)} />}
+      </Panel>
+      {editing && <StaffForm editing={editing} onClose={() => setEditing(null)} onTemporary={setTemporary} />}
+      <TemporaryPassword shown={temporary} onClose={() => setTemporary(null)} />
     </>
   )
 }

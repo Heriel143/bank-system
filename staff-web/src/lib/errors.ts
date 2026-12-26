@@ -1,4 +1,3 @@
-import type { FormInstance } from 'antd'
 import { ApiError } from '../api/client'
 
 /**
@@ -40,29 +39,6 @@ export function errorMessage(err: unknown): string {
 /** errorCode is the API's code for a refusal, or undefined for anything else. */
 export function errorCode(err: unknown): string | undefined {
   return err instanceof ApiError ? err.code : undefined
-}
-
-/**
- * applyFieldErrors puts the API's per-field problems beside the form's
- * fields, and says whether there were any. Field names are the API's.
- * byCode turns a field's stable code into the portal's words, where it has some.
- */
-export function applyFieldErrors(
-  form: FormInstance,
-  err: unknown,
-  rename: Record<string, string> = {},
-  byCode: (field: string, code: string) => string | undefined = () => undefined,
-): boolean {
-  if (!(err instanceof ApiError) || Object.keys(err.fields).length === 0) return false
-  const known = new Set(Object.keys(form.getFieldsValue(true)))
-  const fields = Object.entries(err.fields)
-    .map(([name, problem]) => {
-      const code = err.fieldCodes[name]
-      return { name: rename[name] ?? name, errors: [(code && byCode(name, code)) || problem] }
-    })
-    .filter((f) => known.has(f.name))
-  form.setFields(fields)
-  return fields.length > 0
 }
 
 /**

@@ -1,13 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, Card, Flex, Table, Tag, Typography } from 'antd'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api'
 import type { CaseStatus, SupportCase } from '../api/types'
+import { DataTable } from '../components/DataTable'
+import { ErrorAlert, LoadingButton, Panel } from '../components/kit'
 import { PageHeader } from '../components/PageHeader'
 import { CaseStatusTag, CustomerRef } from '../components/SupportBits'
-import { errorMessage } from '../lib/errors'
+import { Button } from '../components/ui/button'
 import { formatDateTime } from '../lib/format'
 import { caseStatuses } from '../lib/support'
+import { cn } from '../lib/utils'
 
 const chips: { value: CaseStatus | ''; label: string }[] = [{ value: '', label: 'All' }, ...caseStatuses]
 
@@ -27,55 +29,62 @@ export function SupportQueuePage() {
       <PageHeader
         title="Support"
         subtitle="Customers who tapped Person in BOT's chat. Waiting ones come first, oldest first; your reply reaches their chat."
-        extra={<Button onClick={() => void refetch()} loading={isFetching}>Refresh</Button>}
+        extra={
+          <LoadingButton variant="outline" onClick={() => void refetch()} loading={isFetching}>
+            Refresh
+          </LoadingButton>
+        }
       />
-      <Flex gap={8} wrap style={{ marginBottom: 16 }} role="group" aria-label="Filter by status">
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter by status">
         {chips.map((c) => (
-          <Tag.CheckableTag
+          <button
             key={c.value || 'all'}
-            checked={status === c.value}
-            onChange={() => setParams(c.value ? { status: c.value } : {})}
-            style={{ padding: '4px 12px', fontSize: 14 }}
+            type="button"
+            aria-pressed={status === c.value}
+            onClick={() => setParams(c.value ? { status: c.value } : {})}
+            className={cn(
+              'rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors',
+              status === c.value ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-muted',
+            )}
           >
             {c.label}
-          </Tag.CheckableTag>
+          </button>
         ))}
-      </Flex>
-      {error && <Alert type="error" showIcon title={errorMessage(error)} style={{ marginBottom: 16 }} />}
-      <Card>
-        <Table<SupportCase>
+      </div>
+      <ErrorAlert error={error} className="mb-4" />
+      <Panel>
+        <DataTable<SupportCase>
           rowKey="id"
           loading={isLoading}
-          dataSource={data ?? []}
-          pagination={{ pageSize: 20, hideOnSinglePage: true }}
-          locale={{ emptyText: status === 'open' || status === '' ? 'Nobody is waiting for a person.' : 'No cases here.' }}
+          rows={data ?? []}
+          pageSize={20}
+          empty={status === 'open' || status === '' ? 'Nobody is waiting for a person.' : 'No cases here.'}
           columns={[
             {
               title: 'Subject',
-              render: (_, c) => (
-                <Link to={`/support/${c.id}`}>
-                  {c.subject || <Typography.Text type="secondary" italic>No subject</Typography.Text>}
+              wrap: true,
+              render: (c) => (
+                <Link className="font-semibold" to={`/support/${c.id}`}>
+                  {c.subject || <span className="font-normal text-muted-foreground italic">No subject</span>}
                 </Link>
               ),
             },
-            { title: 'Customer', render: (_, c) => <CustomerRef id={c.customer_id} /> },
-            { title: 'Status', render: (_, c) => <CaseStatusTag status={c.status} /> },
-            { title: 'Opened', render: (_, c) => formatDateTime(c.opened_at) },
-            { title: 'Last activity', render: (_, c) => formatDateTime(c.updated_at) },
+            { title: 'Customer', render: (c) => <CustomerRef id={c.customer_id} /> },
+            { title: 'Status', render: (c) => <CaseStatusTag status={c.status} /> },
+            { title: 'Opened', render: (c) => formatDateTime(c.opened_at) },
+            { title: 'Last activity', render: (c) => formatDateTime(c.updated_at) },
             {
               title: '',
               align: 'right',
-              render: (_, c) => (
-                <Link to={`/support/${c.id}`}>
-                  <Button type={c.status === 'open' ? 'primary' : 'default'} size="small">
-                    {c.status === 'closed' ? 'View' : 'Answer'}
-                  </Button>
-                </Link>
+              render: (c) => (
+                <Button asChild size="sm" variant={c.status === 'open' ? 'default' : 'outline'}>
+                  <Link to={`/support/${c.id}`}>{c.status === 'closed' ? 'View' : 'Answer'}</Link>
+                </Button>
               ),
             },
           ]}
         />
-      </Card>
+      </Panel>
     </>
   )
 }

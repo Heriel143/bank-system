@@ -1,7 +1,7 @@
-import { Spin } from 'antd'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import type { Role } from '../api/types'
+import { Spinner } from '../components/kit'
 import { useAuth } from './context'
 import { hasAnyRole } from './roles'
 
@@ -9,8 +9,8 @@ const Forbidden = lazy(() => import('../pages/StatusPages').then((m) => ({ defau
 
 export function FullPageSpin() {
   return (
-    <div style={{ display: 'grid', placeItems: 'center', height: '100vh' }}>
-      <Spin size="large" />
+    <div className="grid h-screen place-items-center bg-background">
+      <Spinner label="Signing you in" />
     </div>
   )
 }

@@ -1,5 +1,4 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { App as AntApp } from 'antd'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -32,7 +31,6 @@ function renderAs(roles: Role[], path = '/') {
   const auth = { status: 'signedIn' as const, me: staff(roles), login: vi.fn(), logout: vi.fn() }
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <AntApp>
         <TooltipProvider>
         <AuthContext.Provider value={auth}>
           <MemoryRouter initialEntries={[path]}>
@@ -46,7 +44,6 @@ function renderAs(roles: Role[], path = '/') {
         </AuthContext.Provider>
         <Toaster />
         </TooltipProvider>
-      </AntApp>
     </QueryClientProvider>,
   )
 }
