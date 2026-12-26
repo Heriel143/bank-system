@@ -98,6 +98,7 @@ func main() {
 			Webhooks:      cfg.WebhookURL,
 			WalletAPI:     cfg.WalletURL,
 			Notifications: cfg.NotificationURL,
+			Assistant:     cfg.AssistantURL,
 			Wallet:        wallet,
 			Verifier:      authn.NewVerifier(pub, authn.Audience),
 			StaffVerifier: authn.NewVerifier(pub, authn.StaffAudience),

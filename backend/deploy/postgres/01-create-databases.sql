@@ -9,10 +9,11 @@ CREATE DATABASE webhook OWNER webhook_owner;
 CREATE DATABASE core OWNER core_owner;
 CREATE DATABASE rails OWNER rails_owner; -- the outside world, simulated
 CREATE DATABASE vault OWNER vault_owner; -- card numbers, kept apart
+CREATE DATABASE assistant OWNER assistant_owner; -- support chats
 
 -- Every role may connect to every database, by default. Not here: each
 -- service connects to its own database, and only to its own.
-REVOKE CONNECT ON DATABASE wallet, auth, transfer, notification, webhook, core, rails, vault FROM PUBLIC;
+REVOKE CONNECT ON DATABASE wallet, auth, transfer, notification, webhook, core, rails, vault, assistant FROM PUBLIC;
 GRANT CONNECT ON DATABASE wallet TO wallet_app;
 GRANT CONNECT ON DATABASE auth TO auth_app;
 GRANT CONNECT ON DATABASE transfer TO transfer_app;
@@ -21,6 +22,7 @@ GRANT CONNECT ON DATABASE webhook TO webhook_app;
 GRANT CONNECT ON DATABASE core TO core_app;
 GRANT CONNECT ON DATABASE rails TO rails_app;
 GRANT CONNECT ON DATABASE vault TO vault_app;
+GRANT CONNECT ON DATABASE assistant TO assistant_app;
 
 -- Every table an owner creates, now or in a later migration, its app role may
 -- read and write: data, never schema.
@@ -48,3 +50,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE rails_owner IN SCHEMA public
 \connect vault
 ALTER DEFAULT PRIVILEGES FOR ROLE vault_owner IN SCHEMA public
     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vault_app;
+\connect assistant
+ALTER DEFAULT PRIVILEGES FOR ROLE assistant_owner IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO assistant_app;

@@ -1,0 +1,8 @@
+BEGIN;
+DROP TABLE IF EXISTS outbox;
+DROP FUNCTION IF EXISTS outbox_notify();
+DROP TABLE IF EXISTS audit_log;
+DROP TABLE IF EXISTS support_cases;
+DROP TABLE IF EXISTS messages;
+DROP TABLE IF EXISTS conversations;
+COMMIT;

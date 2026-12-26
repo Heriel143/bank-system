@@ -256,6 +256,7 @@ services:
       transfer: {condition: service_healthy}
       core: {condition: service_healthy}
       auth: {condition: service_healthy}
+      assistant: {condition: service_healthy} # it creates the ASSISTANT stream we read
 
   notification-migrate:
     <<: *migrate
@@ -313,6 +314,39 @@ services:
       <<: *vault-env
       VAULT_DATABASE_URL: postgres://vault_owner:vault_owner@postgres:5432/vault?sslmode=disable
 
+  # The BOT Assistant: the app's support chat, answered by an open-source
+  # model on the Ollama that runs on this machine (host.docker.internal), and
+  # handed to a person when it can't help. ASSISTANT_PROVIDER=scripted plays
+  # canned answers instead, for a machine without the model.
+  assistant:
+    <<: *service
+    build: {context: ., args: {SERVICE: assistant, VERSION: "${VERSION:-dev}"}}
+    image: payments/assistant
+    environment: &assistant-env
+      <<: *env
+      ASSISTANT_DATABASE_URL: postgres://assistant_app:assistant_app@postgres:5432/assistant?sslmode=disable
+      ASSISTANT_AUTH_PUBLIC_KEY_FILE: /run/secrets/auth_public_key
+      ASSISTANT_NATS_URL: nats://nats:4222
+      ASSISTANT_REDIS_URL: redis://redis:6379/0
+      ASSISTANT_CORE_URL: http://core:8086
+      ASSISTANT_AUTH_URL: http://auth:8082
+      ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-ollama}
+      ASSISTANT_OLLAMA_URL: ${ASSISTANT_OLLAMA_URL:-http://host.docker.internal:11434}
+      ASSISTANT_MODEL: ${ASSISTANT_MODEL:-qwen3.5}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    secrets: [auth_public_key]
+    ports: ["8088:8088"]
+    depends_on:
+      assistant-migrate: {condition: service_completed_successfully}
+      core: {condition: service_healthy}
+
+  assistant-migrate:
+    <<: *migrate
+    image: payments/assistant
+    environment:
+      <<: *assistant-env
+      ASSISTANT_DATABASE_URL: postgres://assistant_owner:assistant_owner@postgres:5432/assistant?sslmode=disable
+
   # The only one that faces the internet. 9080 is its metrics and probes port.
   gateway:
     <<: *service
@@ -327,6 +361,7 @@ services:
       GATEWAY_WEBHOOK_URL: http://webhook:8085
       GATEWAY_WALLET_URL: http://wallet:8081
       GATEWAY_NOTIFICATION_URL: http://notification:8084
+      GATEWAY_ASSISTANT_URL: http://assistant:8088
       GATEWAY_REDIS_URL: redis://redis:6379/0
       GATEWAY_AUTH_PUBLIC_KEY_FILE: /run/secrets/auth_public_key
       GATEWAY_IP_LIMIT: ${GATEWAY_IP_LIMIT:-20}

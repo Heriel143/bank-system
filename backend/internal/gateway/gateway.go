@@ -24,6 +24,7 @@ type Config struct {
 	Webhooks      *url.URL             // the webhook service, over HTTP
 	WalletAPI     *url.URL             // the wallet's REST API, for conversions
 	Notifications *url.URL             // the notification service: the inbox in the app
+	Assistant     *url.URL             // the assistant service: the support chat; nil serves none
 	Wallet        *walletclient.Client // the wallet service, over gRPC
 	Verifier      *authn.Verifier      // customers' access tokens
 	StaffVerifier *authn.Verifier      // staff access tokens
@@ -48,6 +49,8 @@ const (
 	coreTimeout     = 5 * time.Second
 	// A 5 MiB document, from a phone on a slow connection.
 	documentTimeout = time.Minute
+	// An answer from the model, streamed: up to a minute of thinking.
+	assistantTimeout = 90 * time.Second
 )
 
 // Request bodies are small, except a customer's identity document.
@@ -161,6 +164,14 @@ func New(cfg Config) http.Handler {
 	for _, p := range []string{"products", "dashboard", "accounts", "tills", "cash", "approvals", "vaults", "transfers", "jobs", "loans", "loan-applications"} {
 		mux.Handle("/v1/staff/"+p, staff(coreTimeout, core))
 		mux.Handle("/v1/staff/"+p+"/", staff(coreTimeout, core))
+	}
+	// The support chat, and the queue staff answer it from. A chat message's
+	// answer streams for up to a minute and a half: a slow route.
+	if cfg.Assistant != nil {
+		assistant := newProxy(cfg.Assistant)
+		mux.Handle("/v1/assistant/", private(coreTimeout, assistant))
+		mux.Handle("POST /v1/assistant/conversations/{id}/messages", slow(assistantTimeout, private(assistantTimeout, assistant)))
+		mux.Handle("/v1/staff/support/", staff(coreTimeout, assistant))
 	}
 	mux.HandleFunc("/", httpx.NotFound)
 

@@ -197,6 +197,12 @@ vault-db:
 	@docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U payments -d postgres -q < scripts/vault-db.sql
 	@echo "vault database ready"
 
+# The assistant database, the same way: for a volume made before it existed.
+.PHONY: assistant-db
+assistant-db:
+	@docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U payments -d postgres -q < scripts/assistant-db.sql
+	@echo "assistant database ready"
+
 # Kubernetes, on this machine. Create, then apply: the same line creates an
 # object the first time, and updates it every time after.
 KUBE_APPLY := --dry-run=client -o yaml | kubectl apply -f -
@@ -213,7 +219,7 @@ k8s-secrets:
 	@for s in gateway wallet auth transfer notification core rails vault; do \
 		kubectl create secret generic $$s-tls --from-file=secrets/tls/$$s $(KUBE_APPLY); \
 	done
-	@for s in wallet auth transfer notification webhook core rails vault; do \
+	@for s in wallet auth transfer notification webhook core rails vault assistant; do \
 		kubectl create secret generic $$s-db \
 			--from-literal=url=postgres://$${s}_app:$${s}_app@postgres:5432/$$s?sslmode=disable \
 			--from-literal=owner-url=postgres://$${s}_owner:$${s}_owner@postgres:5432/$$s?sslmode=disable \
@@ -223,7 +229,7 @@ k8s-secrets:
 # An image's tag says what's in it: never latest. kind loads our images
 # straight into its nodes, so there's no registry to push them to.
 TAG ?= $(shell git describe --always --dirty)
-SERVICES := gateway wallet auth transfer notification webhook core rails vault
+SERVICES := gateway wallet auth transfer notification webhook core rails vault assistant
 
 .PHONY: images deploy
 images:

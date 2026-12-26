@@ -126,3 +126,14 @@ sql:
         out: internal/vault/vaultdb
         sql_package: pgx/v5
         overrides: *overrides
+  - engine: postgresql
+    schema: db/assistant/migrations
+    queries: db/assistant/queries
+    gen:
+      go:
+        package: assistantdb
+        out: internal/assistant/assistantdb
+        sql_package: pgx/v5
+        emit_json_tags: true
+        emit_empty_slices: true
+        overrides: *overrides
