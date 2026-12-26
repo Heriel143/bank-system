@@ -36,10 +36,14 @@ func (n *Notifier) Notify(ctx context.Context, evt events.Event) error {
 	if err != nil || !ok {
 		return err
 	}
-	if m.To, err = n.users.Email(ctx, m.UserID); err != nil {
-		return err
+	send := func() error { return nil }
+	if m.Subject != "" {
+		if m.To, err = n.users.Email(ctx, m.UserID); err != nil {
+			return err
+		}
+		send = func() error { return n.sender.Send(ctx, m) }
 	}
-	sent, err := n.store.Deliver(ctx, m, func() error { return n.sender.Send(ctx, m) })
+	sent, err := n.store.Deliver(ctx, m, send)
 	if err != nil {
 		return err
 	}

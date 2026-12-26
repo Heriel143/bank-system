@@ -1,3 +1,7 @@
+# The course's own walkthrough: it opens wallets and deposits to them itself,
+# which the bank only allows for load tests. Start the stack with
+# make loadtest-up (GATEWAY_DEV_DEPOSITS=true) to send it. The bank's own
+# flow is in staff.http, customers.http and teller.http.
 # Reports, through the gateway. Send the requests in order, on a fresh
 # database: Alice and Bob sign up, Alice deposits, and they pay each other.
 @baseUrl = http://localhost:8090

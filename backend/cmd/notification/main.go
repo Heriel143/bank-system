@@ -13,8 +13,11 @@ import (
 	"time"
 
 	"github.com/Heriel143/bank-system/backend/db"
+	"github.com/Heriel143/bank-system/backend/internal/assistant/assistantevents"
+	"github.com/Heriel143/bank-system/backend/internal/auth/authevents"
 	"github.com/Heriel143/bank-system/backend/internal/core/coreevents"
 	"github.com/Heriel143/bank-system/backend/internal/notification"
+	"github.com/Heriel143/bank-system/backend/internal/platform/authn"
 	"github.com/Heriel143/bank-system/backend/internal/platform/config"
 	"github.com/Heriel143/bank-system/backend/internal/platform/health"
 	"github.com/Heriel143/bank-system/backend/internal/platform/httpx"
@@ -139,6 +142,13 @@ func main() {
 	probes.Register(mux)
 	// For Prometheus, which scrapes it every few seconds. The gateway never routes it.
 	mux.Handle("GET /metrics", promhttp.Handler())
+	// The inbox in the app, for customers: the gateway routes it here.
+	pub, err := authn.ReadPublicKey(cfg.PublicKeyFile)
+	if err != nil {
+		logger.Error("read auth public key", "err", err)
+		os.Exit(1)
+	}
+	notification.NewHandler(notification.NewStore(pool), authn.NewVerifier(pub, authn.Audience)).Register(mux)
 
 	mux.HandleFunc("/", httpx.NotFound)
 
@@ -161,9 +171,11 @@ func main() {
 	// streams: the services that publish to them do.
 	var consumers []jetstream.ConsumeContext
 	for stream, subject := range map[string]string{
-		transferevents.Stream: "transfer.events.>",
-		walletevents.Stream:   walletevents.Subject(walletevents.TransferCompleted),
-		coreevents.Stream:     "core.events.customer.>",
+		transferevents.Stream:  "transfer.events.>",
+		walletevents.Stream:    walletevents.Subject(walletevents.TransferCompleted),
+		coreevents.Stream:      "core.events.>",
+		authevents.Stream:      "auth.events.>",
+		assistantevents.Stream: "assistant.events.>",
 	} {
 		cc, err := notifier.Consume(ctx, js, stream, subject)
 		if err != nil {

@@ -25,13 +25,16 @@ type Config struct {
 	IPLimit         int
 	UserLimit       int
 	Origins         []string
+	DevDeposits     bool
 	AuthURL         *url.URL
 	CoreURL         *url.URL
 	TransferURL     *url.URL
 	WebhookURL      *url.URL
 	WalletURL       *url.URL // the wallet's REST API, next to its gRPC one
-	TLSDir          string   // our certificate and key, and our CA's: for mTLS
-	InternalAddr    string   // the profiler, over mTLS
+	NotificationURL *url.URL // the inbox in the app
+	AssistantURL    *url.URL
+	TLSDir          string // our certificate and key, and our CA's: for mTLS
+	InternalAddr    string // the profiler, over mTLS
 }
 
 // loadConfig reads the configuration. Everything has a sensible default except
@@ -49,7 +52,8 @@ func loadConfig(env *config.Env) (Config, error) {
 		PublicKeyFile:   env.Required("GATEWAY_AUTH_PUBLIC_KEY_FILE"),
 		IPLimit:         env.Int("GATEWAY_IP_LIMIT", 20),
 		UserLimit:       env.Int("GATEWAY_USER_LIMIT", 120),
-		Origins:         strings.Split(env.String("GATEWAY_CORS_ORIGINS", "http://localhost:5173"), ","),
+		Origins:         strings.Split(env.String("GATEWAY_CORS_ORIGINS", "http://localhost:5173,http://localhost:5174"), ","),
+		DevDeposits:     env.OneOf("GATEWAY_DEV_DEPOSITS", "false", "false", "true") == "true",
 		AuthURL: config.Parse(env, "GATEWAY_AUTH_URL",
 			&url.URL{Scheme: "http", Host: "localhost:8082"}, url.Parse),
 		CoreURL: config.Parse(env, "GATEWAY_CORE_URL",
@@ -60,6 +64,10 @@ func loadConfig(env *config.Env) (Config, error) {
 			&url.URL{Scheme: "http", Host: "localhost:8085"}, url.Parse),
 		WalletURL: config.Parse(env, "GATEWAY_WALLET_URL",
 			&url.URL{Scheme: "http", Host: "localhost:8081"}, url.Parse),
+		NotificationURL: config.Parse(env, "GATEWAY_NOTIFICATION_URL",
+			&url.URL{Scheme: "http", Host: "localhost:8084"}, url.Parse),
+		AssistantURL: config.Parse(env, "GATEWAY_ASSISTANT_URL",
+			&url.URL{Scheme: "http", Host: "localhost:8088"}, url.Parse),
 		TLSDir:       env.String("GATEWAY_TLS_DIR", "secrets/tls/gateway"),
 		InternalAddr: env.String("GATEWAY_INTERNAL_ADDR", ":9088"),
 	}

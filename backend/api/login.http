@@ -1,0 +1,72 @@
+# The app's sign-in: a 4-digit PIN on a phone BOT trusts. A phone earns that
+# trust once: the name on an account, its number and the phone on record,
+# then a code by SMS, then the PIN. After make seed-demo: the PIN is
+# DEMO_CUSTOMER_PIN in .env, and the SMS lands in Mailpit, at
+# http://localhost:8025, addressed to 255754000102@sms.kilele.test.
+@baseUrl = http://localhost:8090
+@pin = paste DEMO_CUSTOMER_PIN from .env here
+@code = paste the 6-digit code from Mailpit here
+@account = paste Baraka's account number here (GET /v1/accounts, as Baraka)
+@challenge = {{start.response.body.challenge_id}}
+@phoneToken = {{verify.response.body.phone_token}}
+@device = {{complete.response.body.device_id}}
+@secret = {{complete.response.body.device_secret}}
+@access = {{pinLogin.response.body.access_token}}
+
+### 1. Who you are. Any detail wrong gets the same 422 details_mismatch.
+# @name start
+POST {{baseUrl}}/v1/auth/phone/start
+Content-Type: application/json
+
+{"name": "Baraka Kweka", "account_number": "{{account}}", "phone": "0754 000 102"}
+
+### 2. The code from the SMS. Five wrong tries, and it's done for.
+# @name verify
+POST {{baseUrl}}/v1/auth/phone/verify
+Content-Type: application/json
+
+{"challenge_id": "{{challenge}}", "code": "{{code}}"}
+
+### 3. The PIN: the phone is trusted, and the customer is signed in.
+# @name complete
+POST {{baseUrl}}/v1/auth/phone/complete
+Content-Type: application/json
+
+{"phone_token": "{{phoneToken}}", "pin": "{{pin}}", "device_name": "Baraka's phone"}
+
+### Every time after: the PIN alone. Five wrong in a row, and the phone needs
+### checking again (422 device_not_trusted); so does one unused for 90 days.
+# @name pinLogin
+POST {{baseUrl}}/v1/auth/pin-login
+Content-Type: application/json
+
+{"device_id": "{{device}}", "device_secret": "{{secret}}", "pin": "{{pin}}"}
+
+### The customer's trusted phones.
+GET {{baseUrl}}/v1/auth/devices
+Authorization: Bearer {{access}}
+
+### Change the PIN: the current one first.
+PUT {{baseUrl}}/v1/auth/pin
+Authorization: Bearer {{access}}
+Content-Type: application/json
+
+{"current_pin": "{{pin}}", "pin": "5071"}
+
+### Sign out of this phone: the PIN stops working on it.
+DELETE {{baseUrl}}/v1/auth/devices/{{device}}
+Authorization: Bearer {{access}}
+
+### Forgot the PIN: the same checks, with purpose reset_pin, then complete
+### with new_pin instead of pin. Every other phone is signed out.
+POST {{baseUrl}}/v1/auth/phone/start
+Content-Type: application/json
+
+{"purpose": "reset_pin", "name": "Baraka Kweka", "account_number": "{{account}}", "phone": "+255754000102"}
+
+### Signing up in the app: an email and a PIN, no password. The phone it
+### happens on is trusted from the start.
+POST {{baseUrl}}/v1/auth/signup
+Content-Type: application/json
+
+{"email": "new.customer@example.com", "pin": "4826", "device_name": "My phone"}

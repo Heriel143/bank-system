@@ -155,10 +155,14 @@ services:
       AUTH_DATABASE_URL: postgres://auth_app:auth_app@postgres:5432/auth?sslmode=disable
       AUTH_PRIVATE_KEY_FILE: /run/secrets/auth_private_key
       AUTH_TLS_DIR: /run/secrets/auth_tls
+      AUTH_CORE_URL: https://core:9096 # who an account belongs to, over mTLS
+      AUTH_SMTP_ADDR: mailpit:1025 # simulated SMS, and mail
+      AUTH_NATS_URL: nats://nats:4222 # events about phones and PINs
     secrets: [auth_private_key, auth_tls]
     ports: ["8082:8082"]
     depends_on:
       auth-migrate: {condition: service_completed_successfully}
+      nats: {condition: service_healthy}
 
   auth-migrate:
     <<: *migrate
@@ -204,9 +208,13 @@ services:
       <<: *env
       CORE_DATABASE_URL: postgres://core_app:core_app@postgres:5432/core?sslmode=disable
       CORE_NATS_URL: nats://nats:4222
+      CORE_WALLET_ADDR: dns:///wallet:9081
+      CORE_REDIS_URL: redis://redis:6379/0 # the transfer rules' velocity
       CORE_AUTH_PUBLIC_KEY_FILE: /run/secrets/auth_public_key
       CORE_TLS_DIR: /run/secrets/core_tls
       CORE_DOCS_DIR: /home/nonroot/kyc-documents
+      CORE_RAILS_URL: https://rails:9087 # TIPS, GePG and billers, simulated: over mTLS
+      CORE_VAULT_URL: https://vault:9089 # card numbers: over mTLS
     secrets: [auth_public_key, core_tls]
     volumes:
       - kycdocs:/home/nonroot
@@ -214,6 +222,10 @@ services:
     depends_on:
       core-migrate: {condition: service_completed_successfully}
       nats: {condition: service_healthy}
+      wallet: {condition: service_healthy} # the ledger, for every account's money
+      # Started is enough: Redis has no health check, and without it the risk
+      # rules send transfers to review rather than fail.
+      redis: {condition: service_started}
 
   core-migrate:
     <<: *migrate
@@ -235,13 +247,16 @@ services:
       NOTIFICATION_AUTH_URL: https://auth:9082
       NOTIFICATION_SMTP_ADDR: mailpit:1025
       NOTIFICATION_TLS_DIR: /run/secrets/notification_tls
-    secrets: [notification_tls]
+      NOTIFICATION_AUTH_PUBLIC_KEY_FILE: /run/secrets/auth_public_key
+    secrets: [notification_tls, auth_public_key]
     ports: ["8084:8084"]
     depends_on:
       notification-migrate: {condition: service_completed_successfully}
       wallet: {condition: service_healthy}
       transfer: {condition: service_healthy}
       core: {condition: service_healthy}
+      auth: {condition: service_healthy}
+      assistant: {condition: service_healthy} # it creates the ASSISTANT stream we read
 
   notification-migrate:
     <<: *migrate
@@ -249,6 +264,88 @@ services:
     environment:
       <<: *notification-env
       NOTIFICATION_DATABASE_URL: postgres://notification_owner:notification_owner@postgres:5432/notification?sslmode=disable
+
+  # The world outside the bank, simulated: other banks and wallets on TIPS,
+  # GePG's bills, and the billers. Its API (9087) answers only core, over
+  # mTLS; http://localhost:8087/dev/gepg issues bills for demos.
+  rails:
+    <<: *service
+    build: {context: ., args: {SERVICE: rails, VERSION: "${VERSION:-dev}"}}
+    image: payments/rails
+    environment: &rails-env
+      <<: *env
+      RAILS_DATABASE_URL: postgres://rails_app:rails_app@postgres:5432/rails?sslmode=disable
+      RAILS_TLS_DIR: /run/secrets/rails_tls
+      RAILS_FAIL_RATE: ${RAILS_FAIL_RATE:-0} # e.g. 0.2: some payments declined, to show refunds
+      RAILS_CORE_URL: https://core:9096 # agents and ATMs paying cash codes out
+    secrets: [rails_tls]
+    ports: ["8087:8087"]
+    depends_on:
+      rails-migrate: {condition: service_completed_successfully}
+
+  rails-migrate:
+    <<: *migrate
+    image: payments/rails
+    environment:
+      <<: *rails-env
+      RAILS_DATABASE_URL: postgres://rails_owner:rails_owner@postgres:5432/rails?sslmode=disable
+
+  # Card numbers, sealed, kept apart from everything else. Its API (9089)
+  # answers only core, over mTLS, and isn't published to the host: nothing
+  # outside the stack may ask it for a card.
+  vault:
+    <<: *service
+    build: {context: ., args: {SERVICE: vault, VERSION: "${VERSION:-dev}"}}
+    image: payments/vault
+    environment: &vault-env
+      <<: *env
+      VAULT_DATABASE_URL: postgres://vault_app:vault_app@postgres:5432/vault?sslmode=disable
+      VAULT_TLS_DIR: /run/secrets/vault_tls
+      VAULT_KEY: ${VAULT_KEY:-}
+      VAULT_CVK: ${VAULT_CVK:-}
+    secrets: [vault_tls]
+    depends_on:
+      vault-migrate: {condition: service_completed_successfully}
+
+  vault-migrate:
+    <<: *migrate
+    image: payments/vault
+    environment:
+      <<: *vault-env
+      VAULT_DATABASE_URL: postgres://vault_owner:vault_owner@postgres:5432/vault?sslmode=disable
+
+  # The BOT Assistant: the app's support chat, answered by an open-source
+  # model on the Ollama that runs on this machine (host.docker.internal), and
+  # handed to a person when it can't help. ASSISTANT_PROVIDER=scripted plays
+  # canned answers instead, for a machine without the model.
+  assistant:
+    <<: *service
+    build: {context: ., args: {SERVICE: assistant, VERSION: "${VERSION:-dev}"}}
+    image: payments/assistant
+    environment: &assistant-env
+      <<: *env
+      ASSISTANT_DATABASE_URL: postgres://assistant_app:assistant_app@postgres:5432/assistant?sslmode=disable
+      ASSISTANT_AUTH_PUBLIC_KEY_FILE: /run/secrets/auth_public_key
+      ASSISTANT_NATS_URL: nats://nats:4222
+      ASSISTANT_REDIS_URL: redis://redis:6379/0
+      ASSISTANT_CORE_URL: http://core:8086
+      ASSISTANT_AUTH_URL: http://auth:8082
+      ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-ollama}
+      ASSISTANT_OLLAMA_URL: ${ASSISTANT_OLLAMA_URL:-http://host.docker.internal:11434}
+      ASSISTANT_MODEL: ${ASSISTANT_MODEL:-qwen3.5}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    secrets: [auth_public_key]
+    ports: ["8088:8088"]
+    depends_on:
+      assistant-migrate: {condition: service_completed_successfully}
+      core: {condition: service_healthy}
+
+  assistant-migrate:
+    <<: *migrate
+    image: payments/assistant
+    environment:
+      <<: *assistant-env
+      ASSISTANT_DATABASE_URL: postgres://assistant_owner:assistant_owner@postgres:5432/assistant?sslmode=disable
 
   # The only one that faces the internet. 9080 is its metrics and probes port.
   gateway:
@@ -263,9 +360,16 @@ services:
       GATEWAY_TRANSFER_URL: ${GATEWAY_TRANSFER_URL:-http://transfer:8083} # make chaos-up: through Toxiproxy
       GATEWAY_WEBHOOK_URL: http://webhook:8085
       GATEWAY_WALLET_URL: http://wallet:8081
+      GATEWAY_NOTIFICATION_URL: http://notification:8084
+      GATEWAY_ASSISTANT_URL: http://assistant:8088
       GATEWAY_REDIS_URL: redis://redis:6379/0
       GATEWAY_AUTH_PUBLIC_KEY_FILE: /run/secrets/auth_public_key
       GATEWAY_IP_LIMIT: ${GATEWAY_IP_LIMIT:-20}
+      # Browser apps that may call the API: the staff portal (5173) and the
+      # customer app's web build (5174), comma-separated.
+      GATEWAY_CORS_ORIGINS: ${GATEWAY_CORS_ORIGINS:-http://localhost:5173,http://localhost:5174}
+      # The course's self-service deposits: only for load tests and chaos.
+      GATEWAY_DEV_DEPOSITS: ${GATEWAY_DEV_DEPOSITS:-false}
       GATEWAY_TLS_DIR: /run/secrets/gateway_tls
     secrets: [auth_public_key, gateway_tls]
     ports: ["8090:8080", "9080:9080", "9088:9088"] # 9088: internal, mTLS; 8090 on the host: open-webui already uses 8080
@@ -332,3 +436,7 @@ secrets:
     file: secrets/tls/gateway
   core_tls:
     file: secrets/tls/core
+  rails_tls:
+    file: secrets/tls/rails
+  vault_tls:
+    file: secrets/tls/vault

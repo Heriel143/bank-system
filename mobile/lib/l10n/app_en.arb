@@ -1,0 +1,1553 @@
+{
+  "@@locale": "en",
+  "appName": "BOT",
+  "tagline": "Banking at the top, wherever you are.",
+  "welcomeBody": "Open an account from your phone: tell us about yourself, take a photo of your ID and a selfie, and we'll do the rest.",
+  "createAccount": "Create an account",
+  "signIn": "Sign in",
+  "signOut": "Sign out",
+  "register": "Sign up",
+  "email": "Email",
+  "password": "Password",
+  "confirmPassword": "Confirm password",
+  "passwordHint": "At least 12 characters. A phrase is easier to remember.",
+  "passwordsDiffer": "The passwords don't match",
+  "haveAccount": "Already with us? Sign in",
+  "noAccount": "New here? Create an account",
+  "invalidCredentials": "That email and password don't match.",
+  "emailTaken": "This email is already registered. Sign in instead.",
+  "sessionExpired": "Your session ended. Please sign in again.",
+  "networkError": "Can't reach the bank. Check your connection and try again.",
+  "genericError": "Something went wrong: {message}",
+  "@genericError": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "tooManyRequests": "Too many attempts. Wait a minute and try again.",
+  "retry": "Try again",
+  "save": "Save",
+  "saveAndContinue": "Save and continue",
+  "cancel": "Cancel",
+  "continueLabel": "Continue",
+  "refresh": "Refresh",
+  "loading": "Loading…",
+  "issueRequired": "Required",
+  "issueTooLong": "At most {max} characters",
+  "@issueTooLong": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "issueEmail": "Enter an email address, like amina@example.com",
+  "issuePasswordLength": "Use 12 to 128 characters",
+  "issueDateFormat": "Enter a date, like 1994-07-21",
+  "issueDateNotReal": "Enter a real date of birth",
+  "issueUnderage": "You must be at least {age} years old",
+  "@issueUnderage": {
+    "placeholders": {
+      "age": {
+        "type": "int"
+      }
+    }
+  },
+  "issueGender": "Choose one",
+  "issuePhone": "Enter a Tanzanian mobile number, like 0754 123 456",
+  "issueCountry": "Enter a two-letter country code, like TZ",
+  "issueNidaRequired": "Required for Tanzanian citizens",
+  "issueNida": "Enter the 20 digits on your NIDA card",
+  "issueBranch": "Choose a branch",
+  "profileTitle": "About you",
+  "profileIntro": "As on your national ID. We use this to verify who you are.",
+  "firstName": "First name",
+  "middleName": "Middle name (optional)",
+  "lastName": "Last name",
+  "dateOfBirth": "Date of birth",
+  "dateOfBirthHint": "YYYY-MM-DD",
+  "gender": "Gender",
+  "female": "Female",
+  "male": "Male",
+  "phone": "Mobile number",
+  "phoneHint": "0754 123 456",
+  "nationality": "Nationality",
+  "nationalityHint": "Two letters, like TZ or KE",
+  "nidaNumber": "NIDA number",
+  "nidaHint": "20 digits; dashes are fine",
+  "region": "Region",
+  "district": "District",
+  "street": "Street",
+  "occupation": "Occupation (optional)",
+  "homeBranch": "Your branch",
+  "homeBranchHint": "Where you'd go for help in person",
+  "sectionPersonal": "Personal details",
+  "sectionIdentity": "Identity",
+  "sectionAddress": "Where you live",
+  "sectionBank": "Banking",
+  "fixErrors": "Please fix the highlighted fields.",
+  "documentsTitle": "Your documents",
+  "documentsIntro": "Take clear photos in good light. JPEG or PNG, up to 5 MB each.",
+  "idDocument": "Identity document",
+  "idDocumentBody": "Your national ID card, passport or driving licence.",
+  "selfie": "Selfie",
+  "selfieBody": "A photo of your face, without sunglasses or a hat.",
+  "proofOfAddress": "Proof of address (optional)",
+  "proofOfAddressBody": "A recent utility bill or a letter from your local government office.",
+  "docNationalId": "National ID",
+  "docPassport": "Passport",
+  "docDrivingLicence": "Driving licence",
+  "docSelfie": "Selfie",
+  "docProofOfAddress": "Proof of address",
+  "takePhoto": "Camera",
+  "chooseFile": "Gallery",
+  "uploaded": "Uploaded",
+  "notUploaded": "Not yet uploaded",
+  "uploading": "Uploading…",
+  "replace": "Replace",
+  "fileTooLarge": "That file is larger than 5 MB. Try a smaller photo.",
+  "submitForReview": "Submit for review",
+  "submitNeeds": "Add an identity document and a selfie to submit.",
+  "editProfile": "Edit your details",
+  "kycTitle": "Your application",
+  "kycPendingTitle": "Finish your application",
+  "kycPendingBody": "We need your details, an identity document and a selfie before we can review your application.",
+  "kycSubmittedTitle": "We're reviewing your application",
+  "kycSubmittedBody": "An officer at your branch is checking your details. This usually takes one working day; we'll email you when it's done.",
+  "kycActiveTitle": "You're approved",
+  "kycActiveBody": "Welcome to Kilele Bank. You can now open accounts.",
+  "kycRejectedTitle": "We couldn't approve your application",
+  "kycRejectedBody": "Something in your details or documents didn't check out. Fix your details or upload new documents, then submit again.",
+  "kycSuspendedTitle": "Your profile is suspended",
+  "kycSuspendedBody": "Your branch has paused your accounts. Please visit or call your branch.",
+  "kycClosedTitle": "Your profile is closed",
+  "kycClosedBody": "You're no longer a customer of Kilele Bank. Visit a branch if you'd like to join again.",
+  "kycUnknownTitle": "Unknown status",
+  "kycUnknownBody": "We couldn't read your status. Try again later.",
+  "customerNumber": "Customer number {number}",
+  "@customerNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "goToAccounts": "Go to my accounts",
+  "addDocuments": "Add documents",
+  "stepDetails": "Your details",
+  "stepDocuments": "Your documents",
+  "stepReview": "Review by the bank",
+  "homeTitle": "My accounts",
+  "hello": "Hello, {name}",
+  "@hello": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noAccounts": "You don't have an account yet.",
+  "openAccount": "Open an account",
+  "balance": "Balance",
+  "balanceUnknown": "Balance unavailable",
+  "accountStatusFrozen": "Frozen",
+  "accountStatusClosed": "Closed",
+  "openAccountTitle": "Open an account",
+  "openAccountIntro": "Choose the kind of account you'd like.",
+  "productSavings": "Savings",
+  "productCurrent": "Current",
+  "minBalance": "Minimum balance {amount}",
+  "@minBalance": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "dailyLimit": "Daily withdrawal limit {amount}",
+  "@dailyLimit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "interestRate": "Interest {rate} a year",
+  "@interestRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "noInterest": "No interest",
+  "openThis": "Open this account",
+  "accountOpened": "Your account {number} is open.",
+  "@accountOpened": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "noProducts": "There are no accounts to open right now.",
+  "accountTitle": "Account",
+  "accountNumber": "Account number",
+  "history": "History",
+  "noHistory": "No transactions yet. Deposit cash at any branch to get started.",
+  "loadMore": "Load more",
+  "openedOn": "Opened {date}",
+  "@openedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "settings": "Settings",
+  "language": "Language",
+  "english": "English",
+  "swahili": "Kiswahili",
+  "signOutConfirm": "Sign out of BOT?",
+  "issuePhoneTaken": "Another customer has this phone number",
+  "issueNidaTaken": "Another customer has this NIDA number",
+  "errDocumentsMissing": "Add an identity document and a selfie first.",
+  "errDocumentUnsupported": "A document must be a JPEG or PNG photo, or a PDF.",
+  "errCustomerNotActive": "You can open accounts once the bank approves you.",
+  "errStatusChange": "Your application can't be changed right now. Refresh to see where it stands.",
+  "errBranchClosed": "That branch is closed. Choose another one.",
+  "kycMoreInfoTitle": "The bank needs more from you",
+  "kycMoreInfoBody": "An officer looked at your application and needs you to fix or add something. Then submit it again.",
+  "kycReason": "From the officer",
+  "sendMoney": "Send money",
+  "transfersTitle": "Transfers",
+  "recipientsTitle": "Saved recipients",
+  "statementTitle": "Statement",
+  "fromAccount": "From",
+  "toLabel": "To",
+  "toMyAccount": "My account",
+  "toSomeoneElse": "Someone else",
+  "chooseAccount": "Choose an account",
+  "noOtherAccount": "You have no other account in this currency.",
+  "noAccountToSendFrom": "You need an open account to send money.",
+  "recipientNumber": "Recipient's account number",
+  "recipientNumberHint": "13 digits, like 0020000000032",
+  "amountIn": "Amount in {currency}",
+  "@amountIn": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "noteLabel": "Note (optional)",
+  "noteHint": "Shown to you both, like \"Rent\"",
+  "issueAmount": "Enter an amount, like 15,000",
+  "issueAccountNumber": "Enter a 13-digit account number",
+  "issueRecipientNotFound": "No account in Kilele Bank has this number",
+  "issueSameAccount": "Choose a different account to send to",
+  "issueCurrencyMismatch": "This account is in another currency: both must be the same",
+  "issueMonth": "Choose a month that isn't in the future",
+  "confirmTitle": "Check and confirm",
+  "confirmIntro": "Make sure this is the person you mean to pay. Money sent can't be pulled back.",
+  "confirmOwnIntro": "You're moving money between your own accounts.",
+  "recipientName": "Name",
+  "amount": "Amount",
+  "fee": "Fee",
+  "feeFree": "Free",
+  "feeUnknown": "Shown after sending",
+  "total": "Total",
+  "confirmSend": "Send {amount}",
+  "@confirmSend": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "changeDetails": "Change details",
+  "transferSentTitle": "Money sent",
+  "transferSentBody": "{name} has received {amount}.",
+  "@transferSentBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "transferReviewTitle": "Under review",
+  "transferReviewBody": "For your safety, the bank checks some transfers before they go. Nothing has left your account yet. Once an officer approves it, the money goes and we'll email you; if they decline it, nothing is taken.",
+  "transferPostingTitle": "On its way",
+  "transferPostingBody": "The bank has your transfer and is finishing it. Look at your transfers in a moment to see it sent.",
+  "transferFailedTitle": "Not sent",
+  "transferFailedBody": "This transfer didn't go through, and nothing was taken from your account.",
+  "done": "Done",
+  "viewTransfers": "See transfers",
+  "statusPendingReview": "Under review",
+  "statusPosting": "On its way",
+  "statusPosted": "Sent",
+  "statusReceived": "Received",
+  "statusRejected": "Declined",
+  "statusFailed": "Failed",
+  "transferTo": "To {name}",
+  "@transferTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "transferFrom": "From {number}",
+  "@transferFrom": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "noTransfers": "No transfers yet.",
+  "feeAmount": "Fee {amount}",
+  "@feeAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "declineReason": "Reason: {reason}",
+  "@declineReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "errInsufficientFunds": "There isn't enough money in this account for this.",
+  "errMinBalance": "This account must keep its minimum balance. Send a smaller amount.",
+  "errTransferLimit": "This would pass the account's daily transfer limit. Send less, or try again tomorrow.",
+  "errRiskDenied": "This transfer can't be made. Please contact your branch.",
+  "errAccountDormant": "This account is dormant because it hasn't been used for a year. Visit your branch to reactivate it.",
+  "errRecipientUnavailable": "The recipient's account can't receive money right now.",
+  "errAccountNotActive": "This account is frozen or closed: no money can leave it.",
+  "errTransferKeyReused": "This transfer was already sent with different details. Start again.",
+  "errTransferIncomplete": "The app couldn't send this transfer. Try again.",
+  "addRecipient": "Add recipient",
+  "lookUp": "Look up",
+  "nickname": "Nickname",
+  "nicknameHint": "How you'll find them, like \"Mama\"",
+  "recipientFound": "Account holder: {name}",
+  "@recipientFound": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recipientOwn": "This is one of your own accounts.",
+  "recipientSaved": "{nickname} is saved.",
+  "@recipientSaved": {
+    "placeholders": {
+      "nickname": {
+        "type": "String"
+      }
+    }
+  },
+  "recipientExists": "This account is saved already.",
+  "removeRecipient": "Remove",
+  "removeRecipientConfirm": "Remove {nickname} from your saved recipients?",
+  "@removeRecipientConfirm": {
+    "placeholders": {
+      "nickname": {
+        "type": "String"
+      }
+    }
+  },
+  "recipientRemoved": "{nickname} removed.",
+  "@recipientRemoved": {
+    "placeholders": {
+      "nickname": {
+        "type": "String"
+      }
+    }
+  },
+  "noRecipients": "No saved recipients yet. Save the people you pay often.",
+  "recipientCantReceive": "Can't receive money now",
+  "saveRecipient": "Save recipient",
+  "interestAndFees": "Interest and fees",
+  "interestEarned": "Interest earned, after tax",
+  "taxWithheld": "Withholding tax",
+  "chargeInterest": "Interest for {month}",
+  "@chargeInterest": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "chargeInterestDetail": "{gross} less {tax} tax",
+  "@chargeInterestDetail": {
+    "placeholders": {
+      "gross": {
+        "type": "String"
+      },
+      "tax": {
+        "type": "String"
+      }
+    }
+  },
+  "chargeFee": "Monthly fee for {month}",
+  "@chargeFee": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "chargeUnpaid": "Not yet paid",
+  "noCharges": "No interest or fees yet. Interest is paid at the end of each month.",
+  "statementMonth": "Month",
+  "openingBalance": "Opening balance",
+  "moneyIn": "Money in",
+  "moneyOut": "Money out",
+  "closingBalance": "Closing balance",
+  "noStatementLines": "Nothing moved in this month.",
+  "statementTruncated": "Only the first lines are shown here. Download the PDF for the whole month.",
+  "downloadPdf": "Download PDF",
+  "statementDownloaded": "Statement downloaded.",
+  "loansTitle": "Loans",
+  "borrow": "Borrow",
+  "noLoans": "You have no loans or applications. See what you could borrow, and what it would cost.",
+  "seeLoanOffers": "See loan offers",
+  "yourLoans": "Your loans",
+  "loanApplications": "Applications",
+  "loanCalculatorTitle": "What could I borrow?",
+  "chooseLoan": "Choose a loan",
+  "noLoanProducts": "No loans are on offer right now.",
+  "loanRate": "{rate} a year",
+  "@loanRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "loanRange": "{min} to {max}",
+  "@loanRange": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "loanTerms": "{min} to {max} months",
+  "@loanTerms": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "loanFeeShort": "{rate} fee",
+  "@loanFeeShort": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "repayOver": "Repay over",
+  "monthsCount": "{count, plural, =1{1 month} other{{count} months}}",
+  "@monthsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "calculate": "See what it costs",
+  "issueLoanAmount": "Between {min} and {max}",
+  "@issueLoanAmount": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "issueLoanTerm": "Between {min} and {max} months",
+  "@issueLoanTerm": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "issueOutOfRange": "Outside what this loan allows.",
+  "issueLoanAccount": "Choose one of your accounts.",
+  "monthlyInstalment": "Monthly instalment",
+  "totalInterest": "Total interest",
+  "processingFee": "Processing fee",
+  "netReceived": "You receive",
+  "totalToRepay": "Total to repay",
+  "quoteNote": "The fee comes off the money paid in. Instalments start a month after the money arrives: these dates are for a loan paid out today.",
+  "repaymentSchedule": "Repayment schedule",
+  "scheduleLine": "Principal {principal} · Interest {interest}",
+  "@scheduleLine": {
+    "placeholders": {
+      "principal": {
+        "type": "String"
+      },
+      "interest": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceAfter": "Left after: {amount}",
+  "@balanceAfter": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "applyForLoan": "Apply for this loan",
+  "applyTitle": "Apply for a loan",
+  "monthlyIncome": "Monthly income ({currency})",
+  "@monthlyIncome": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "loanPurpose": "What is it for?",
+  "loanPurposeHint": "School fees, stock for the shop…",
+  "repaymentAccount": "Repayment account",
+  "repaymentAccountHelp": "The money arrives here, and instalments are collected from it on their due dates.",
+  "noLoanAccount": "Loans are paid into, and repaid from, an active {currency} account. Open one first.",
+  "@noLoanAccount": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "affordabilityWarning": "This instalment and any others you pay come to more than 40% of your income. The loan officer will look at it closely.",
+  "sendApplication": "Send application",
+  "applicationSent": "Application sent.",
+  "applicationTitle": "Application {number}",
+  "@applicationTitle": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "appStatusSubmitted": "Received",
+  "appStatusRecommended": "Recommended",
+  "appStatusApproved": "Approved",
+  "appStatusDisbursed": "Paid out",
+  "appStatusDeclined": "Declined",
+  "appStatusRejected": "Not approved",
+  "appStatusCancelled": "Cancelled",
+  "appBodySubmitted": "We have your application. A loan officer will look at it soon.",
+  "appBodyRecommended": "A loan officer has recommended your loan. It now waits for a second person to approve it.",
+  "appBodyApproved": "Approved. The money will be paid into your account shortly.",
+  "appBodyDisbursed": "The money is in your account, and your loan has begun.",
+  "appBodyDeclined": "The loan officer declined this application.",
+  "appBodyRejected": "The bank didn't approve this application.",
+  "appBodyCancelled": "You cancelled this application.",
+  "appliedOn": "Applied on",
+  "loanTerm": "Term",
+  "seeLoan": "See the loan",
+  "cancelApplication": "Cancel application",
+  "cancelApplicationQuestion": "Cancel this application? You can apply again later.",
+  "keepApplication": "Keep it",
+  "applicationCancelled": "Application cancelled.",
+  "applicationNotFound": "This application isn't here any more.",
+  "loanOutstanding": "Left to pay",
+  "loanBorrowed": "Borrowed",
+  "loanRateLabel": "Interest",
+  "nextDue": "Next instalment",
+  "dueOn": "Due {date}",
+  "@dueOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "arrearsWarning": "{days, plural, =1{1 day late: {amount} is overdue.} other{{days} days late: {amount} is overdue.}}",
+  "@arrearsWarning": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "dueNowWarning": "{amount} is due now. Pay it to keep the loan up to date.",
+  "@dueNowWarning": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "penaltyNote": "After {days} days' grace, a penalty of {rate} a month is charged on what's overdue.",
+  "@penaltyNote": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "repayNow": "Repay now",
+  "payOff": "Pay off",
+  "loanStatusDisbursing": "Being paid out",
+  "loanStatusClosed": "Paid off",
+  "loanStatusWrittenOff": "Written off",
+  "loanDisbursingBody": "The money is on its way to your account.",
+  "loanClosedBody": "This loan is paid off. Thank you.",
+  "instPaid": "Paid",
+  "instDue": "Due",
+  "instOverdue": "Overdue",
+  "instPaidPart": "{paid} of {payment} paid",
+  "@instPaidPart": {
+    "placeholders": {
+      "paid": {
+        "type": "String"
+      },
+      "payment": {
+        "type": "String"
+      }
+    }
+  },
+  "penaltyAmount": "Penalty {amount}",
+  "@penaltyAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "loanPayments": "Payments",
+  "noLoanPayments": "No payments yet.",
+  "paymentSourceApp": "From the app",
+  "paymentSourceBranch": "At the branch",
+  "paymentSourceAuto": "Collected on the due date",
+  "repayTitle": "Repay",
+  "payOffTitle": "Pay off the loan",
+  "fillDue": "Due: {amount}",
+  "@fillDue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "fillOverdue": "Overdue: {amount}",
+  "@fillOverdue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "repayAmountHelp": "Paying more than is due lowers the instalments to come.",
+  "confirmRepayIntro": "Check the payment, then confirm.",
+  "payoffIntro": "This clears the loan today:",
+  "payoffOverdue": "Overdue",
+  "payoffPrincipal": "Principal not yet due",
+  "payoffInterest": "Interest since the last due date",
+  "payoffAsOf": "Good for today, {date}. Tomorrow it changes.",
+  "@payoffAsOf": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmPay": "Pay {amount}",
+  "@confirmPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "repaidTitle": "Payment made",
+  "repaidBody": "{amount} went to loan {number}.",
+  "@repaidBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "prepaidNote": "{amount} beyond what was due lowers your instalments to come.",
+  "@prepaidNote": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "paidOffTitle": "Loan paid off",
+  "paidOffBody": "Loan {number} is cleared. Thank you.",
+  "@paidOffBody": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "repayPostingTitle": "On its way",
+  "repayPostingBody": "Your payment is being posted. It shows on the loan in a moment.",
+  "backToLoan": "Back to the loan",
+  "errLoanNotActive": "This loan isn't active, so there is nothing to pay on it.",
+  "errLoanBusy": "A payment on this loan is still going through. Try again in a moment.",
+  "errNothingOwed": "Nothing is owed on this loan.",
+  "errMoreThanOwed": "This is more than you owe. To clear the loan, use Pay off.",
+  "errPayoffAmount": "This would clear the loan, so it needs the payoff amount, with the interest since the last due date. Use Pay off.",
+  "errPayoffChanged": "The amount that clears the loan has changed. Check the new amount, then pay.",
+  "errRepaymentAccountCurrency": "Loans are repaid from an account in the loan's currency.",
+  "errApplicationStatus": "This application has moved on, so it can no longer be changed.",
+  "errRepaymentKeyReused": "This payment was already sent with a different amount. Start again.",
+  "errRepayInsufficientFunds": "There isn't enough money in your repayment account for this payment.",
+  "errRepayMinBalance": "Your repayment account must keep its minimum balance. Pay less, or add money first.",
+  "errLoanCustomerNotActive": "You can borrow once the bank approves you.",
+  "keypadDelete": "Delete",
+  "receiptReference": "Reference",
+  "receiptShare": "Share receipt",
+  "copyReference": "Copy reference",
+  "copied": "Copied",
+  "haveAccount2": "I already bank with BOT",
+  "stepOf": "Step {step} of {total}",
+  "@stepOf": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "registerTitle": "Your email",
+  "registerBody": "For statements and receipts. You'll sign in with a PIN, not a password.",
+  "createPinTitle": "Create a PIN",
+  "createPinBody": "4 digits to sign in with. Not 1234, and not one digit four times.",
+  "confirmPinTitle": "Enter it again",
+  "confirmPinBody": "So we know you've got it.",
+  "pinsDiffer": "The PINs don't match. Choose one again.",
+  "issueWeakPin": "Too easy to guess. Avoid repeats and runs like 1234.",
+  "issuePinFormat": "A PIN is 4 digits.",
+  "phoneCheckTitle": "Let's check it's you",
+  "phoneCheckBody": "The name on your account, its number, and the mobile number BOT has for you.",
+  "resetPinTitle": "Forgot your PIN?",
+  "resetPinBody": "Check it's you, and choose a new one. Your other phones will be signed out.",
+  "nameOnAccount": "Name on the account",
+  "nameOnAccountHint": "As it is on your account, like Baraka Kweka",
+  "sendCode": "Send code",
+  "codeTitle": "Enter the code",
+  "codeBody": "We sent 6 digits to {phone}. They work for 5 minutes.",
+  "@codeBody": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "resendIn": "Send a new code in {seconds}s",
+  "@resendIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "resendCode": "Send a new code",
+  "codeSent": "A new code is on its way.",
+  "codeNeverAsk": "BOT staff will never ask you for this code.",
+  "enterPinTitle": "Enter your PIN",
+  "enterPinBody": "The 4 digits you chose when you joined BOT.",
+  "newPinTitle": "Choose a new PIN",
+  "welcomeBack": "Karibu tena, {name}",
+  "@welcomeBack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "welcomeBackNoName": "Karibu tena",
+  "forgotPin": "Forgot PIN?",
+  "notYou": "Not {name}?",
+  "@notYou": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notYouNoName": "Not you?",
+  "pinEntered": "{count} of {total} entered",
+  "@pinEntered": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "errDetailsMismatch": "Those details don't match our records. Check them and try again.",
+  "errTooManyCodes": "Too many codes in the last hour. Try again later.",
+  "errResendTooSoon": "Wait {seconds} seconds before asking for another code.",
+  "@errResendTooSoon": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "errWrongCode": "{tries, plural, =1{That code isn't right. 1 try left.} other{That code isn't right. {tries} tries left.}}",
+  "@errWrongCode": {
+    "placeholders": {
+      "tries": {
+        "type": "int"
+      }
+    }
+  },
+  "errCodeExpired": "That code has expired. Ask for a new one.",
+  "errCodeUsed": "That code has been used. Start again.",
+  "errTooManyTries": "Too many wrong tries. Start again for a new code.",
+  "errWrongPin": "{tries, plural, =1{Wrong PIN. 1 try left before this phone needs checking again.} other{Wrong PIN. {tries} tries left.}}",
+  "@errWrongPin": {
+    "placeholders": {
+      "tries": {
+        "type": "int"
+      }
+    }
+  },
+  "errPinNotSet": "You haven't chosen a PIN yet. Use Forgot PIN to choose one.",
+  "errDeviceNotTrusted": "For your safety, let's check it's you again.",
+  "errUsePin": "This account signs in with a PIN.",
+  "errTooManyAttempts": "Too many tries with that account number. Wait 15 minutes.",
+  "tabHome": "Home",
+  "tabPay": "Pay",
+  "tabLoans": "Loans",
+  "tabStatement": "Statement",
+  "tabProfile": "Profile",
+  "payTitle": "Pay",
+  "statementNoAccount": "Open an account to see its statement here.",
+  "recentActivity": "Recent activity",
+  "seeAll": "See all",
+  "hideBalance": "Hide balance",
+  "showBalance": "Show balance",
+  "myAccounts": "My accounts",
+  "myAccountsTotal": "All your {currency} accounts",
+  "@myAccountsTotal": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "openAnother": "Open another account",
+  "showOnHome": "Show this account on Home",
+  "accountDetails": "Account details",
+  "changeAccount": "Change account: {account}",
+  "@changeAccount": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "nextInstalment": "{product} · next instalment",
+  "@nextInstalment": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "onDate": "on {date}",
+  "@onDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "instalmentsPaid": "{paid} of {total} paid",
+  "@instalmentsPaid": {
+    "placeholders": {
+      "paid": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "noActivity": "Nothing here yet",
+  "noActivityBody": "Money in and out of this account shows here.",
+  "homeNoAccountBody": "Open an account to start saving, sending and borrowing.",
+  "actionSend": "Send",
+  "leftAfter": "Left after: {amount}",
+  "shareTransferText": "BOT transfer {reference}: {amount} to {name}, {status}.",
+  "@leftAfter": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@shareTransferText": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "leftAfterLabel": "Left after",
+  "searchRecipients": "Search by name or number",
+  "someoneNew": "Someone new",
+  "someoneNewBody": "Save an account number to send to",
+  "noMatches": "Nobody matches that",
+  "noMatchesBody": "Check the spelling, or add them as someone new.",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "whatCouldIBorrow": "What could I borrow?",
+  "whatCouldIBorrowBody": "See the cost before you apply",
+  "payOverdue": "Pay overdue",
+  "appearance": "Appearance",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "themeSystem": "Auto",
+  "profileMoney": "Money",
+  "profileYou": "You",
+  "myDetails": "My details",
+  "myDetailsBody": "Name, address and work",
+  "forgetPhone": "Forget this phone",
+  "forgetPhoneBody": "Next time, BOT checks your details and sends a code again.",
+  "forgetPhoneConfirm": "Forget this phone and sign out?",
+  "welcomeHeadline": "Your money, close at hand.",
+  "toDo": "To do",
+  "offlineTitle": "You're offline",
+  "errorTitle": "That didn't load",
+  "actionRecipients": "Recipients",
+  "payConfirmTitle": "Confirm with your PIN",
+  "payConfirmBody": "Only you can move your money.",
+  "fingerprintReasonPay": "Confirm this payment",
+  "fingerprintReasonSignIn": "Sign in to BOT",
+  "useFingerprint": "Use fingerprint",
+  "errConfirmRequired": "Confirm again with your PIN: the last one is used up.",
+  "errBiometricOff": "Fingerprint is off on this phone. Use your PIN.",
+  "notifications": "Notifications",
+  "bellUnread": "{count, plural, =0{Notifications} =1{Notifications, 1 new} other{Notifications, {count} new}}",
+  "@bellUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filterAll": "All",
+  "filterMoney": "Money",
+  "filterLoans": "Loans",
+  "filterSecurity": "Security",
+  "thisMonth": "This month",
+  "earlier": "Earlier",
+  "noNotices": "Nothing yet",
+  "noNoticesBody": "Money in and out, loan reminders and sign-ins show here.",
+  "profileSecurity": "Security",
+  "fingerprintSignIn": "Fingerprint sign-in",
+  "fingerprintSignInBody": "Sign in and confirm payments with your fingerprint",
+  "fingerprintTurnOnTitle": "Turn on fingerprint",
+  "fingerprintOn": "Fingerprint sign-in is on",
+  "fingerprintOff": "Fingerprint sign-in is off",
+  "pinAndPhones": "PIN and phones",
+  "pinAndPhonesBody": "Change your PIN, see where you're signed in",
+  "changePin": "Change PIN",
+  "currentPinTitle": "Enter your PIN",
+  "pinChanged": "PIN changed",
+  "trustedPhones": "Phones you've trusted",
+  "thisPhone": "This phone",
+  "lastUsedOn": "Last used {date}",
+  "@lastUsedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "forgetOtherPhone": "Forget {name}?",
+  "@forgetOtherPhone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "forgetOtherPhoneBody": "It will need your details and a code to sign in again.",
+  "forget": "Forget",
+  "signInWithFingerprint": "Sign in with fingerprint",
+  "fingerprintTurnOnBody": "Enter your PIN to turn it on.",
+  "changePinBody": "First, the PIN you use now.",
+  "issuePayeeNotFound": "No one has this number. Check it, and the wallet or bank.",
+  "issuePayeeAccount": "This isn't a valid number for this bank or wallet",
+  "issueReference": "This isn't a valid number for this biller",
+  "issueInstitution": "Choose a bank or wallet",
+  "issueBillNotFound": "No bill has this control number",
+  "issueControlNumber": "12 digits, starting with 99",
+  "issueBillExact": "This bill takes only its exact amount",
+  "issueMoreThanDue": "That's more than the bill still asks for",
+  "issueBillerAmount": "This biller doesn't take this amount",
+  "issueAboveMax": "Can't be more than the account's own daily limit",
+  "errOwnLimit": "This is over the daily limit you set for this account. You can change it in Limits.",
+  "errNotOffered": "This account can't make this kind of payment. Choose a shilling account.",
+  "errPaymentReview": "The bank needs to check this payment first. Please visit your branch, or send less.",
+  "errRailsUnavailable": "The payment network can't be reached just now. Try again in a minute.",
+  "errBillPaid": "This bill is already paid.",
+  "errBillExpired": "This bill's pay-by date has passed. Ask for a new one.",
+  "payScanQr": "Scan QR",
+  "paySectionSend": "Send",
+  "paySectionBills": "Pay bills",
+  "paySectionCash": "Cash",
+  "payTileBot": "BOT account",
+  "payTileBanks": "Other banks",
+  "payTileWallet": "Phone wallet",
+  "payTileRequest": "Request",
+  "payTileGepg": "Government (GePG)",
+  "payTileLuku": "Electricity (LUKU)",
+  "payTileWater": "Water",
+  "payTileTv": "TV and internet",
+  "payTileAirtime": "Airtime",
+  "payTileSchool": "School fees",
+  "payTileInsurance": "Insurance",
+  "payTileMerchant": "Merchant",
+  "payTileWithdraw": "Withdraw",
+  "payTileAgents": "Agents and ATMs",
+  "payTileStanding": "Standing orders",
+  "payTileLimits": "Limits",
+  "payTilePayments": "Payments",
+  "payTileRecipients": "Recipients",
+  "comingSoon": "Coming soon to BOT.",
+  "tipsTitle": "Send outside BOT",
+  "tipsWallet": "Phone wallet",
+  "tipsBank": "Another bank",
+  "tipsWalletLabel": "Wallet",
+  "tipsBankLabel": "Bank",
+  "phoneNumber": "Phone number",
+  "accountNumberLabel": "Account number",
+  "checkName": "Check name",
+  "nameConfirmed": "{name} · name confirmed through TIPS",
+  "@nameConfirmed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "charge": "Charge {fee}",
+  "@charge": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "arrivesInSeconds": "Arrives in seconds, any time",
+  "sendToName": "Send {amount} to {name}",
+  "@sendToName": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "payFrom": "Pay from",
+  "noPayAccount": "You need a shilling account to pay from.",
+  "gepgTitle": "Government payment",
+  "controlNumber": "GePG control number",
+  "controlNumberHelp": "12 digits, starting with 99, from the bill you were given",
+  "findBill": "Find bill",
+  "billFound": "Bill found",
+  "amountDue": "Amount due",
+  "payer": "Payer",
+  "payBy": "Pay by",
+  "paymentType": "Payment",
+  "exactOnly": "Exact amount only",
+  "partsAllowed": "Part payments allowed",
+  "bankCharge": "Bank charge",
+  "amountToPay": "Amount to pay",
+  "gepgReceiptNote": "You get a GePG receipt as soon as it's paid",
+  "payAmount": "Pay {amount}",
+  "@payAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "billStatusPaid": "Paid",
+  "billStatusExpired": "Expired",
+  "billsTitle": "Pay bills",
+  "chooseBiller": "Choose who to pay",
+  "billAmountRange": "From {min} to {max}",
+  "@billAmountRange": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "payeeConfirmed": "{name} · confirmed by {biller}",
+  "@payeeConfirmed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "biller": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentSentTitle": "Paid",
+  "paymentSentBody": "{amount} to {name}.",
+  "@paymentSentBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentPendingTitle": "On its way",
+  "paymentPendingBody": "The money has left your account. We'll tell you when {name} has it.",
+  "@paymentPendingBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentRefundedTitle": "Didn't go through",
+  "paymentRefundedBody": "{name} didn't take it. The money and the fee are back in your account.",
+  "@paymentRefundedBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentFailedTitle": "Not paid",
+  "paymentFailedBody": "Nothing left your account.",
+  "receiptNumber": "Receipt",
+  "tipsReference": "TIPS reference",
+  "lukuToken": "Token for your meter",
+  "copyToken": "Copy token",
+  "tokenCopied": "Token copied",
+  "payeeLabel": "To",
+  "viewPayments": "See all payments",
+  "sharePaymentText": "BOT payment {amount} to {name}. {status}. Receipt {receipt}.",
+  "@sharePaymentText": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      },
+      "receipt": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentsTitle": "Payments",
+  "noPayments": "No payments yet. Pay a bill, or send to another bank, from Pay.",
+  "statusSent": "Sent",
+  "statusOnItsWay": "On its way",
+  "statusRefunded": "Returned",
+  "limitsTitle": "Daily limits",
+  "limitsIntro": "How much may leave this account each day, by each way of paying. Lowering a limit is instant; raising one asks for your PIN.",
+  "limitTransfer": "Transfers to BOT accounts",
+  "limitTips": "Other banks and wallets",
+  "limitBill": "Bills and GePG",
+  "limitUsedToday": "{used} used today, of {limit}",
+  "@limitUsedToday": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "limitMax": "Up to {max}",
+  "@limitMax": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "saveLimit": "Save",
+  "limitSaved": "Limit saved",
+  "limitAccount": "Account",
+  "raiseLimitTitle": "Confirm the higher limit",
+  "withdrawTitle": "Withdraw cash",
+  "withdrawAtAgent": "At an agent",
+  "withdrawAtAtm": "At an ATM",
+  "withdrawOther": "Other",
+  "withdrawGetCode": "Get a code for {amount}",
+  "@withdrawGetCode": {"placeholders": {"amount": {"type": "String"}}},
+  "withdrawCodeFor": "Your one-time code for {amount}",
+  "@withdrawCodeFor": {"placeholders": {"amount": {"type": "String"}}},
+  "withdrawValidFor": "Valid for {time}",
+  "@withdrawValidFor": {"placeholders": {"time": {"type": "String"}}},
+  "withdrawHeld": "The money is held now, and returns to your account if the code isn't used",
+  "withdrawShownOnce": "The code is shown here only once: keep this screen open until you have your cash.",
+  "withdrawStepAgent": "Go to any BOT agent",
+  "withdrawStepAtm": "Choose Cardless at any BOT ATM",
+  "withdrawStepGive": "Give your phone number and this code",
+  "withdrawStepEnter": "Enter your phone number, this code and the amount",
+  "withdrawStepCount": "Count your cash before you leave",
+  "withdrawCancel": "Cancel code",
+  "withdrawFindAgent": "Find an agent",
+  "withdrawCancelAsk": "Cancel this code? {amount} goes back to your account.",
+  "@withdrawCancelAsk": {"placeholders": {"amount": {"type": "String"}}},
+  "withdrawKeep": "Keep it",
+  "withdrawCancelled": "Code cancelled. The money is back in your account.",
+  "withdrawExpired": "This code has expired. The money is back in your account.",
+  "withdrawAnother": "Make another code",
+  "withdrawWaiting": "Codes waiting",
+  "withdrawWaitingNote": "For your safety, a code isn't shown again. Cancel one you can't use.",
+  "withdrawMinutesLeft": "{minutes} min left",
+  "@withdrawMinutesLeft": {"placeholders": {"minutes": {"type": "String"}}},
+  "withdrawAmountHint": "At an agent, in steps of TSh 1,000; at an ATM, TSh 10,000",
+  "noCashAccount": "None of your accounts can take cash out with a code. Open a shilling account.",
+  "agentsSearch": "Search by name, area or region",
+  "agentsNone": "No agents or ATMs match.",
+  "agentKindAgent": "Agent",
+  "agentKindAtm": "ATM",
+  "limitCash": "Cash with a code",
+  "errDailyCash": "This is over the account's daily cash limit.",
+  "errCodeNotOpen": "This code was used, cancelled or has expired.",
+  "issueCashStep": "At an agent, use steps of TSh 1,000; at an ATM, TSh 10,000",
+  "issueCashRange": "From TSh 1,000 to TSh 1,000,000",
+  "errTooManyCashCodes": "You have 3 codes waiting already. Use or cancel one first.",
+  "ordersTitle": "Standing orders",
+  "ordersNew": "New standing order",
+  "ordersEmpty": "No standing orders yet. Pay rent, school fees or your savings on a schedule.",
+  "orderWho": "Who to pay",
+  "orderKindTransfer": "BOT account",
+  "orderKindTips": "Bank or wallet",
+  "orderKindBill": "A bill",
+  "orderBiller": "Biller",
+  "orderHowOften": "How often",
+  "orderWeekly": "Weekly",
+  "orderMonthly": "Monthly",
+  "orderDayOfMonth": "Day of the month",
+  "orderStarts": "First payment on or after",
+  "orderUntil": "Stop on a date",
+  "orderEnds": "No payments after",
+  "orderEveryMonth": "Every month on the {day}",
+  "@orderEveryMonth": {"placeholders": {"day": {"type": "String"}}},
+  "orderEveryWeek": "Every {weekday}",
+  "@orderEveryWeek": {"placeholders": {"weekday": {"type": "String"}}},
+  "orderFrom": "from {date}",
+  "@orderFrom": {"placeholders": {"date": {"type": "String"}}},
+  "orderUntilDate": "until {date}",
+  "@orderUntilDate": {"placeholders": {"date": {"type": "String"}}},
+  "orderSetUp": "Set up standing order",
+  "orderEachFee": "Each payment takes the account's usual fee.",
+  "orderNext": "Next payment",
+  "orderPause": "Pause",
+  "orderResume": "Resume",
+  "orderCancel": "Cancel order",
+  "orderCancelAsk": "Cancel this standing order? No more payments will go.",
+  "orderKeep": "Keep it",
+  "orderStatusActive": "Active",
+  "orderStatusPaused": "Paused",
+  "orderStatusEnded": "Ended",
+  "orderStatusCancelled": "Cancelled",
+  "orderRuns": "Last payments",
+  "orderRunPaid": "Paid",
+  "orderRunHeld": "With the bank for a check",
+  "orderRunFailed": "Didn't go",
+  "orderPausedNote": "Paused after 3 payments in a row didn't go. Resume it when the account can pay.",
+  "orderNoteLabel": "Note (optional)",
+  "orderPayeeFirst": "Check who you're paying first.",
+  "orderTo": "To",
+  "orderSchedule": "When",
+  "errTooManyOrders": "You have 20 standing orders already. Cancel one first.",
+  "errOrderStatus": "This standing order can't change that way now.",
+  "issueStartInPast": "Can't be before today",
+  "issueEndBeforeStart": "Must be on or after the first payment",
+  "issueNeverDue": "Ends before the first payment",
+  "botNameConfirmed": "{name} · account holder at BOT",
+  "@botNameConfirmed": {"placeholders": {"name": {"type": "String"}}},
+  "scanTitle": "Scan to pay",
+  "scanHint": "Point the camera at a BOT merchant's QR code.",
+  "scanNotBot": "This isn't a BOT merchant code.",
+  "scanNoCamera": "BOT can't use the camera. Allow it in your phone's settings, or paste a code below.",
+  "scanPasteLabel": "Or paste a code",
+  "scanPaste": "Paste",
+  "scanUse": "Use this code",
+  "scanTorch": "Torch",
+  "billAmountFixed": "Set by the merchant",
+  "requestsTitle": "Requests",
+  "requestsAsk": "Ask for money",
+  "requestsEmpty": "No requests yet. Ask someone at BOT to pay you back, or for their share.",
+  "requestsIncoming": "Asked of you",
+  "requestsOutgoing": "You asked",
+  "requestWho": "Who to ask",
+  "requestInto": "Paid into",
+  "requestSend": "Send request",
+  "requestNoteLabel": "What it's for (optional)",
+  "requestFreeNote": "Asking is free and moves no money. They have 7 days to pay.",
+  "requestAsksYou": "{name} asks you",
+  "@requestAsksYou": {"placeholders": {"name": {"type": "String"}}},
+  "requestYouAsked": "You asked {name}",
+  "@requestYouAsked": {"placeholders": {"name": {"type": "String"}}},
+  "requestExpires": "Open until {date}",
+  "@requestExpires": {"placeholders": {"date": {"type": "String"}}},
+  "requestPay": "Pay {amount}",
+  "@requestPay": {"placeholders": {"amount": {"type": "String"}}},
+  "requestDecline": "Decline",
+  "requestDeclineAsk": "Decline this request? {name} will be told.",
+  "@requestDeclineAsk": {"placeholders": {"name": {"type": "String"}}},
+  "requestCancel": "Cancel request",
+  "requestKeep": "Keep it",
+  "requestPaidNote": "{name} has been paid.",
+  "@requestPaidNote": {"placeholders": {"name": {"type": "String"}}},
+  "requestStatusPending": "Waiting",
+  "requestStatusPaying": "Being paid",
+  "requestStatusPaid": "Paid",
+  "requestStatusDeclined": "Declined",
+  "requestStatusCancelled": "Cancelled",
+  "requestStatusExpired": "Expired",
+  "requestPayTitle": "Pay this request",
+  "errTooManyRequests": "You have 10 requests waiting already. Cancel one first.",
+  "errRequestNotPending": "This request can't be paid or changed now.",
+  "errRequestMismatch": "Pay the request as it was asked.",
+  "issueAskYourself": "This account is yours: ask someone else",
+  "withdrawPaidOut": "{amount} paid out",
+  "@withdrawPaidOut": {"placeholders": {"amount": {"type": "String"}}},
+  "withdrawPaidAt": "At {place}. Count your cash before you leave.",
+  "@withdrawPaidAt": {"placeholders": {"place": {"type": "String"}}},
+  "withdrawDone": "Done",
+  "requestFor": "For",
+  "cardsTitle": "Cards",
+  "cardsVirtual": "Virtual",
+  "cardsPhysical": "Physical",
+  "cardDebitVirtual": "Debit · Virtual",
+  "cardDebitPhysical": "Debit · Physical",
+  "cardFrozen": "Frozen",
+  "cardShowDetails": "Show details",
+  "cardHideDetails": "Hide details",
+  "cardChangePin": "Change PIN",
+  "cardReplace": "Replace",
+  "cardFreeze": "Freeze",
+  "cardUnfreeze": "Unfreeze",
+  "cardOnline": "Online payments",
+  "cardContactless": "Tap to pay",
+  "cardAbroad": "Use abroad",
+  "cardSpentToday": "Spent today",
+  "cardSpentOf": "{spent} of {limit}",
+  "@cardSpentOf": {"placeholders": {"spent": {"type": "String"}, "limit": {"type": "String"}}},
+  "cardChangeLimit": "Change limit",
+  "cardActivity": "Card activity",
+  "cardNoActivity": "No card payments yet.",
+  "cardPending": "Pending",
+  "cardReleased": "Given back",
+  "cardRefund": "Refund",
+  "cardDeclined": "Declined",
+  "cardVirtualPitch": "A virtual card pays online, from the moment you get it. Free.",
+  "cardPhysicalPitch": "A physical card pays at tills and ATMs too. Collect it at your branch in 2 days, for {fee}.",
+  "@cardPhysicalPitch": {"placeholders": {"fee": {"type": "String"}}},
+  "cardGetVirtual": "Get a virtual card",
+  "cardOrderPhysical": "Order a physical card",
+  "cardOrdered": "On its way to {branch}: ready {date}.",
+  "@cardOrdered": {"placeholders": {"branch": {"type": "String"}, "date": {"type": "String"}}},
+  "cardReadyAt": "It's at {branch}. Collect it, then switch it on here.",
+  "@cardReadyAt": {"placeholders": {"branch": {"type": "String"}}},
+  "cardStatusOrdered": "On its way",
+  "cardStatusReady": "Ready to collect",
+  "cardActivate": "Switch on card",
+  "cardPinBlockedNote": "The card PIN is blocked after 3 wrong tries. Online payments still work. Set a new PIN to pay at tills and ATMs.",
+  "cardHidesSoon": "Hides in 30 seconds",
+  "cardCopyNumber": "Copy number",
+  "cardNumberCopied": "Card number copied",
+  "cardRevealTitle": "Show card details",
+  "cardUnfreezeTitle": "Unfreeze the card",
+  "cardSwitchOnTitle": "Turn this on",
+  "cardReplaceAsk": "You'll get a new card number. This one stops working at once.",
+  "cardReplaceAskPhysical": "A new card to collect at {branch}, for {fee}. This one stops working at once.",
+  "@cardReplaceAskPhysical": {"placeholders": {"branch": {"type": "String"}, "fee": {"type": "String"}}},
+  "cardReplaced": "Your new card is here",
+  "cardCancel": "Cancel card",
+  "cardCancelAsk": "Cancel card •••• {last4}? It stops working at once, for good.",
+  "@cardCancelAsk": {"placeholders": {"last4": {"type": "String"}}},
+  "cardKeep": "Keep it",
+  "cardCancelled": "Card cancelled",
+  "cardNewTitle": "New card",
+  "cardNewAccount": "Pays from",
+  "cardNewBranch": "Collect at",
+  "cardNewFee": "Card fee",
+  "cardNewFree": "Free",
+  "cardNewReadyIn": "Ready in",
+  "cardNewTwoDays": "2 days",
+  "cardNewGet": "Get card",
+  "cardNewOrder": "Order card",
+  "cardNewNoAccount": "Cards come with shilling accounts. Open one first.",
+  "cardOrderedDone": "Card ordered. We'll tell you when it's at {branch}.",
+  "@cardOrderedDone": {"placeholders": {"branch": {"type": "String"}}},
+  "cardNewDone": "Card •••• {last4} is ready to pay online",
+  "@cardNewDone": {"placeholders": {"last4": {"type": "String"}}},
+  "cardActivateBody": "Type the last 4 digits on the card, then choose its PIN, for tills and ATMs.",
+  "cardLast4": "Last 4 digits on the card",
+  "cardNewPin": "Card PIN",
+  "cardRepeatPin": "Card PIN again",
+  "cardPinMismatch": "The two PINs aren't the same",
+  "cardPinDigits": "4 digits",
+  "cardPinTitle": "Change card PIN",
+  "cardPinBody": "A new 4-digit PIN for tills and ATMs. It isn't your app PIN.",
+  "cardPinSave": "Save PIN",
+  "cardPinSaved": "Card PIN changed",
+  "cardActivated": "Card switched on",
+  "limitCard": "Card payments",
+  "cardWhyClosed": "the card is cancelled",
+  "cardWhyExpired": "the card has expired",
+  "cardWhyNotActive": "the card isn't switched on yet",
+  "cardWhyFrozen": "the card is frozen",
+  "cardWhyOnlineOff": "online payments are off",
+  "cardWhyContactlessOff": "tap to pay is off",
+  "cardWhyAbroadOff": "use abroad is off",
+  "cardWhyOnlineOnly": "a virtual card pays online only",
+  "cardWhyCvv": "the security code was wrong",
+  "cardWhyExpiry": "the expiry date was wrong",
+  "cardWhyPinNeeded": "the card PIN was needed",
+  "cardWhyPin": "the PIN was wrong",
+  "cardWhyPinBlocked": "the card PIN is blocked",
+  "cardWhyFunds": "not enough money",
+  "cardWhyLimit": "over the card's daily limit",
+  "cardWhyRisk": "stopped by our checks, to keep you safe",
+  "cardWhyOther": "the bank declined it",
+  "errCardNotOffered": "This account can't have cards.",
+  "errCardExists": "This account has a card of this kind already.",
+  "errCardNotReady": "This card isn't waiting to be switched on.",
+  "errCardClosed": "This card is cancelled or has expired.",
+  "errLast4Wrong": "Those aren't the last 4 digits on the card.",
+  "errCardsUnavailable": "Cards can't be reached right now. Try again in a minute.",
+  "supportTitle": "Help and support",
+  "supportTileBody": "Ask BOT, or talk to a person",
+  "botAssistant": "BOT Assistant",
+  "aiPill": "AI",
+  "aiCanMistake": "AI · can make mistakes",
+  "withPersonSubtitle": "With a person · Kilele Bank",
+  "personPill": "Person",
+  "personButton": "Person",
+  "backToAssistant": "Back to BOT",
+  "pinBanner": "BOT will never ask for your PIN or password",
+  "chatHint": "Ask anything about your money",
+  "chatHintPerson": "Write to Kilele Bank",
+  "chatSend": "Send",
+  "chatThinking": "Thinking…",
+  "chatStartOver": "Start a new chat",
+  "starterWhyTaken": "Why was money taken from my account?",
+  "starterDeclined": "My card was declined",
+  "starterSchedule": "Show my loan schedule",
+  "starterFees": "What are your fees?",
+  "secretTitle": "This looks like a PIN or card number",
+  "secretBody": "BOT will never ask for it, and nobody at Kilele Bank will. If you send it, we hide the digits.",
+  "secretEdit": "Edit",
+  "secretSendAnyway": "Send anyway",
+  "assistantResting": "The assistant is resting right now. A person can help instead.",
+  "talkToPerson": "Talk to a person",
+  "actionOpenLoan": "Open the loan",
+  "actionPayLoan": "Repay the loan",
+  "actionOpenCard": "Open the card",
+  "actionFreezeCard": "Freeze my card",
+  "actionOpenStatement": "See the statement",
+  "actionSetLimits": "Set my limits",
+  "actionSendMoney": "Send money",
+  "actionPayBill": "Pay a bill",
+  "actionWithdraw": "Withdraw cash",
+  "chatPrincipal": "Principal",
+  "chatInstalment": "Instalment",
+  "chatLoanActive": "Active",
+  "chatLoanOverdue": "Overdue",
+  "chatBalance": "Balance",
+  "filterSupport": "Support",
+  "errAssistantBusy": "Too many messages. Try again in a few minutes.",
+  "errReplyInProgress": "BOT is still answering your last message.",
+  "errConversationClosed": "This chat has ended. Open it again to start a new one.",
+  "chatStaffName": "{name} · Kilele Bank",
+  "@chatStaffName": {"placeholders": {"name": {"type": "String"}}},
+  "chatNextDue": "Next: {date} · {amount}",
+  "@chatNextDue": {"placeholders": {"date": {"type": "String"}, "amount": {"type": "String"}}},
+  "chatCardTitle": "Card •••• {last4}",
+  "@chatCardTitle": {"placeholders": {"last4": {"type": "String"}}},
+  "profileSupport": "Support",
+  "entryPending": "Pending",
+  "paymentRefundedBodyNoFee": "{name} didn't take it. The money is back in your account.",
+  "@paymentRefundedBodyNoFee": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
+}

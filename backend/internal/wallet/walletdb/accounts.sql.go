@@ -14,7 +14,7 @@ import (
 const createAccount = `-- name: CreateAccount :one
 INSERT INTO accounts (kind, owner_id, name, currency, normal_balance)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, owner_id, name, currency, normal_balance, created_at, kind, frozen
+RETURNING id, owner_id, name, currency, normal_balance, created_at, kind, frozen, bank_account
 `
 
 type CreateAccountParams struct {
@@ -43,12 +43,51 @@ func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (A
 		&i.CreatedAt,
 		&i.Kind,
 		&i.Frozen,
+		&i.BankAccount,
+	)
+	return i, err
+}
+
+const createBankAccount = `-- name: CreateBankAccount :one
+INSERT INTO accounts (kind, owner_id, name, currency, normal_balance, bank_account)
+VALUES ($1, $2, $3, $4, $5, true)
+RETURNING id, owner_id, name, currency, normal_balance, created_at, kind, frozen, bank_account
+`
+
+type CreateBankAccountParams struct {
+	Kind          AccountKind    `json:"kind"`
+	OwnerID       *uuid.UUID     `json:"owner_id"`
+	Name          string         `json:"name"`
+	Currency      string         `json:"currency"`
+	NormalBalance EntryDirection `json:"normal_balance"`
+}
+
+// An account the core service opens: a customer's, or cash in a vault or till.
+func (q *Queries) CreateBankAccount(ctx context.Context, arg CreateBankAccountParams) (Account, error) {
+	row := q.db.QueryRow(ctx, createBankAccount,
+		arg.Kind,
+		arg.OwnerID,
+		arg.Name,
+		arg.Currency,
+		arg.NormalBalance,
+	)
+	var i Account
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Name,
+		&i.Currency,
+		&i.NormalBalance,
+		&i.CreatedAt,
+		&i.Kind,
+		&i.Frozen,
+		&i.BankAccount,
 	)
 	return i, err
 }
 
 const getAccount = `-- name: GetAccount :one
-SELECT id, owner_id, name, currency, normal_balance, created_at, kind, frozen FROM accounts
+SELECT id, owner_id, name, currency, normal_balance, created_at, kind, frozen, bank_account FROM accounts
 WHERE id = $1
 `
 
@@ -64,6 +103,7 @@ func (q *Queries) GetAccount(ctx context.Context, id uuid.UUID) (Account, error)
 		&i.CreatedAt,
 		&i.Kind,
 		&i.Frozen,
+		&i.BankAccount,
 	)
 	return i, err
 }
@@ -86,7 +126,7 @@ func (q *Queries) GetAccountBalance(ctx context.Context, accountID uuid.UUID) (A
 }
 
 const getSystemAccount = `-- name: GetSystemAccount :one
-SELECT id, owner_id, name, currency, normal_balance, created_at, kind, frozen FROM accounts
+SELECT id, owner_id, name, currency, normal_balance, created_at, kind, frozen, bank_account FROM accounts
 WHERE kind = 'system' AND name = $1 AND currency = $2
 `
 
@@ -107,12 +147,13 @@ func (q *Queries) GetSystemAccount(ctx context.Context, arg GetSystemAccountPara
 		&i.CreatedAt,
 		&i.Kind,
 		&i.Frozen,
+		&i.BankAccount,
 	)
 	return i, err
 }
 
 const listAccountsByOwner = `-- name: ListAccountsByOwner :many
-SELECT id, owner_id, name, currency, normal_balance, created_at, kind, frozen FROM accounts
+SELECT id, owner_id, name, currency, normal_balance, created_at, kind, frozen, bank_account FROM accounts
 WHERE owner_id = $1::uuid
 ORDER BY created_at
 `
@@ -135,6 +176,7 @@ func (q *Queries) ListAccountsByOwner(ctx context.Context, ownerID uuid.UUID) ([
 			&i.CreatedAt,
 			&i.Kind,
 			&i.Frozen,
+			&i.BankAccount,
 		); err != nil {
 			return nil, err
 		}
@@ -159,4 +201,32 @@ func (q *Queries) LockAccount(ctx context.Context, id uuid.UUID) (uuid.UUID, err
 	var id_2 uuid.UUID
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const setAccountFrozen = `-- name: SetAccountFrozen :one
+UPDATE accounts SET frozen = $2
+WHERE id = $1
+RETURNING id, owner_id, name, currency, normal_balance, created_at, kind, frozen, bank_account
+`
+
+type SetAccountFrozenParams struct {
+	ID     uuid.UUID `json:"id"`
+	Frozen bool      `json:"frozen"`
+}
+
+func (q *Queries) SetAccountFrozen(ctx context.Context, arg SetAccountFrozenParams) (Account, error) {
+	row := q.db.QueryRow(ctx, setAccountFrozen, arg.ID, arg.Frozen)
+	var i Account
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Name,
+		&i.Currency,
+		&i.NormalBalance,
+		&i.CreatedAt,
+		&i.Kind,
+		&i.Frozen,
+		&i.BankAccount,
+	)
+	return i, err
 }

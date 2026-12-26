@@ -23,6 +23,8 @@ type Config struct {
 	Transfers     *url.URL             // the transfer service, over HTTP
 	Webhooks      *url.URL             // the webhook service, over HTTP
 	WalletAPI     *url.URL             // the wallet's REST API, for conversions
+	Notifications *url.URL             // the notification service: the inbox in the app
+	Assistant     *url.URL             // the assistant service: the support chat; nil serves none
 	Wallet        *walletclient.Client // the wallet service, over gRPC
 	Verifier      *authn.Verifier      // customers' access tokens
 	StaffVerifier *authn.Verifier      // staff access tokens
@@ -30,7 +32,11 @@ type Config struct {
 	IPLimit       int                  // requests per minute from one IP address, to public routes
 	UserLimit     int                  // requests per minute from one user
 	Origins       []string             // browser apps that may call us
-	Logger        *slog.Logger
+	// DevDeposits serves the course's self-service wallets and deposits,
+	// for load tests and chaos experiments. Off by default: in the bank,
+	// cash comes in through a teller, and accounts open through core.
+	DevDeposits bool
+	Logger      *slog.Logger
 }
 
 // How long each service gets to answer. Auth hashes passwords, slowly.
@@ -43,6 +49,8 @@ const (
 	coreTimeout     = 5 * time.Second
 	// A 5 MiB document, from a phone on a slow connection.
 	documentTimeout = time.Minute
+	// An answer from the model, streamed: up to a minute of thinking.
+	assistantTimeout = 90 * time.Second
 )
 
 // Request bodies are small, except a customer's identity document.
@@ -76,17 +84,31 @@ func New(cfg Config) http.Handler {
 	mux.Handle("POST /v1/auth/register", public(authTimeout, auth))
 	mux.Handle("POST /v1/auth/login", public(authTimeout, auth))
 	mux.Handle("POST /v1/auth/refresh", public(authTimeout, auth))
+	// PINs on trusted phones: before there's a token, so public.
+	mux.Handle("POST /v1/auth/signup", public(authTimeout, auth))
+	mux.Handle("POST /v1/auth/phone/start", public(authTimeout, auth))
+	mux.Handle("POST /v1/auth/phone/verify", public(authTimeout, auth))
+	mux.Handle("POST /v1/auth/phone/complete", public(authTimeout, auth))
+	mux.Handle("POST /v1/auth/pin-login", public(authTimeout, auth))
+	mux.Handle("POST /v1/auth/biometric-login", public(authTimeout, auth))
 	mux.Handle("/v1/auth/", private(authTimeout, auth))
 
 	wallet := &walletAPI{client: cfg.Wallet}
-	mux.Handle("POST /v1/wallets", private(walletTimeout, rpc(wallet.create)))
+	if cfg.DevDeposits {
+		mux.Handle("POST /v1/wallets", private(walletTimeout, rpc(wallet.create)))
+		mux.Handle("POST /v1/wallets/{id}/deposits", private(walletTimeout, rpc(wallet.deposit)))
+	}
 	mux.Handle("GET /v1/wallets/{id}", private(walletTimeout, rpc(wallet.get)))
 	mux.Handle("GET /v1/wallets/{id}/balance", private(walletTimeout, rpc(wallet.balance)))
-	mux.Handle("POST /v1/wallets/{id}/deposits", private(walletTimeout, rpc(wallet.deposit)))
 	// Statements are files, not messages: the wallet's REST API streams them.
 	mux.Handle("GET /v1/wallets/{id}/statement.csv", private(reportTimeout, newProxy(cfg.WalletAPI)))
 	// Quotes and conversions: only our users call them, so they stay REST.
 	mux.Handle("/v1/fx/", private(walletTimeout, newProxy(cfg.WalletAPI)))
+
+	// The inbox behind the bell, at the notification service.
+	notifications := newProxy(cfg.Notifications)
+	mux.Handle("/v1/notifications", private(coreTimeout, notifications))
+	mux.Handle("/v1/notifications/", private(coreTimeout, notifications))
 
 	// Transfers are sagas now: the transfer service runs them.
 	transfers := newProxy(cfg.Transfers)
@@ -102,6 +124,7 @@ func New(cfg Config) http.Handler {
 	mux.Handle("POST /v1/staff/auth/logout", public(authTimeout, auth))
 	mux.Handle("POST /v1/staff/auth/password", public(authTimeout, auth))
 	mux.Handle("GET /v1/staff/auth/me", staff(authTimeout, auth))
+	mux.Handle("GET /v1/staff/directory", staff(authTimeout, auth))
 	mux.Handle("/v1/staff/users", staff(authTimeout, auth))
 	mux.Handle("/v1/staff/users/", staff(authTimeout, auth))
 
@@ -115,6 +138,41 @@ func New(cfg Config) http.Handler {
 	mux.Handle("/v1/staff/customers", staff(coreTimeout, core))
 	mux.Handle("/v1/staff/customers/", staff(coreTimeout, core))
 	mux.Handle("GET /v1/staff/customers/{id}/documents/{doc}", slow(documentTimeout, staff(documentTimeout, core)))
+
+	// Accounts, tills, cash and approvals, at core too.
+	mux.Handle("GET /v1/products", private(coreTimeout, core))
+	mux.Handle("/v1/accounts", private(coreTimeout, core))
+	mux.Handle("/v1/accounts/", private(coreTimeout, core))
+	// Transfers, saved recipients and statements, for customers; reviews and
+	// jobs, for staff. Statements are files, built on the way: slow routes.
+	mux.Handle("/v1/transfers", private(coreTimeout, core))
+	mux.Handle("/v1/beneficiaries", private(coreTimeout, core))
+	mux.Handle("/v1/beneficiaries/", private(coreTimeout, core))
+	mux.Handle("GET /v1/accounts/{id}/statement", slow(documentTimeout, private(documentTimeout, core)))
+	mux.Handle("GET /v1/staff/accounts/{id}/statement", slow(documentTimeout, staff(documentTimeout, core)))
+	// Payments out of the bank, over TIPS and to bills: core asks the rails.
+	// Cash codes, and the agents and ATMs that pay them out.
+	for _, p := range []string{"tips", "gepg", "billers", "payments", "withdrawals", "agents", "standing-orders", "requests", "cards"} {
+		mux.Handle("/v1/"+p, private(coreTimeout, core))
+		mux.Handle("/v1/"+p+"/", private(coreTimeout, core))
+	}
+	// Loans: products, quotes, applications and repayments for customers;
+	// review, disbursement and the loan book for staff.
+	mux.Handle("GET /v1/loan-products", private(coreTimeout, core))
+	mux.Handle("/v1/loans", private(coreTimeout, core))
+	mux.Handle("/v1/loans/", private(coreTimeout, core))
+	for _, p := range []string{"products", "dashboard", "accounts", "tills", "cash", "approvals", "vaults", "transfers", "jobs", "loans", "loan-applications"} {
+		mux.Handle("/v1/staff/"+p, staff(coreTimeout, core))
+		mux.Handle("/v1/staff/"+p+"/", staff(coreTimeout, core))
+	}
+	// The support chat, and the queue staff answer it from. A chat message's
+	// answer streams for up to a minute and a half: a slow route.
+	if cfg.Assistant != nil {
+		assistant := newProxy(cfg.Assistant)
+		mux.Handle("/v1/assistant/", private(coreTimeout, assistant))
+		mux.Handle("POST /v1/assistant/conversations/{id}/messages", slow(assistantTimeout, private(assistantTimeout, assistant)))
+		mux.Handle("/v1/staff/support/", staff(coreTimeout, assistant))
+	}
 	mux.HandleFunc("/", httpx.NotFound)
 
 	// Observe goes first. We face the internet, so a client's trace context

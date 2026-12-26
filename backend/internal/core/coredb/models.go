@@ -8,8 +8,62 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"go.opentelemetry.io/otel/propagation"
 )
+
+type Account struct {
+	ID              uuid.UUID
+	Seq             int64
+	AccountNumber   string
+	CustomerID      uuid.UUID
+	ProductID       uuid.UUID
+	BranchID        uuid.UUID
+	Currency        string
+	LedgerAccountID uuid.UUID
+	Status          string
+	OpenedBy        uuid.UUID
+	OpenedChannel   string
+	OpenedAt        time.Time
+	ClosedAt        *time.Time
+	LastActivityAt  time.Time
+}
+
+type AccountCharge struct {
+	ID            uuid.UUID
+	AccountID     uuid.UUID
+	Period        time.Time
+	Kind          string
+	Gross         int64
+	Tax           int64
+	Net           int64
+	CarriedMicro  int64
+	Status        string
+	FailureReason string
+	LedgerTxID    *uuid.UUID
+	CreatedAt     time.Time
+	PostedAt      *time.Time
+}
+
+type AccountProduct struct {
+	ID                   uuid.UUID
+	Code                 string
+	Name                 string
+	Type                 string
+	Currency             string
+	MinBalance           int64
+	DailyWithdrawalLimit int64
+	InterestRateBps      int32
+	Status               string
+	CreatedAt            time.Time
+	MonthlyFee           int64
+	TransferFee          int64
+	DailyTransferLimit   int64
+	TipsFee              *int64
+	BillFee              *int64
+	CashFee              *int64
+	CardFee              *int64
+}
 
 type AuditLog struct {
 	ID        int64
@@ -23,6 +77,14 @@ type AuditLog struct {
 	TraceID   string
 }
 
+type Beneficiary struct {
+	ID         uuid.UUID
+	CustomerID uuid.UUID
+	AccountID  uuid.UUID
+	Nickname   string
+	CreatedAt  time.Time
+}
+
 type Branch struct {
 	ID        uuid.UUID
 	Code      string
@@ -34,6 +96,89 @@ type Branch struct {
 	Status    string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	Number    int32
+}
+
+type Card struct {
+	ID          uuid.UUID
+	Seq         int64
+	CustomerID  uuid.UUID
+	AccountID   uuid.UUID
+	ClientKey   string
+	Kind        string
+	VaultToken  uuid.UUID
+	Last4       string
+	ExpMonth    int32
+	ExpYear     int32
+	Status      string
+	Frozen      bool
+	Online      bool
+	Contactless bool
+	Abroad      bool
+	PinSet      bool
+	PinBlocked  bool
+	BranchID    *uuid.UUID
+	ReadyOn     pgtype.Date
+	Fee         int64
+	FeeTxID     *uuid.UUID
+	Replaces    *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	ClosedAt    *time.Time
+}
+
+type CardPayment struct {
+	ID           uuid.UUID
+	Seq          int64
+	NetworkRef   string
+	Kind         string
+	ParentID     *uuid.UUID
+	CardID       uuid.UUID
+	AccountID    uuid.UUID
+	CustomerID   uuid.UUID
+	Merchant     string
+	MerchantID   string
+	Country      string
+	Entry        string
+	ShopAmount   int64
+	ShopCurrency string
+	Amount       int64
+	FxFee        int64
+	Currency     string
+	Captured     int64
+	Refunded     int64
+	Status       string
+	Reason       string
+	HoldTxID     *uuid.UUID
+	SettleTxID   *uuid.UUID
+	ExpiresAt    time.Time
+	CreatedAt    time.Time
+	FinishedAt   *time.Time
+}
+
+type CashTransaction struct {
+	ID             uuid.UUID
+	Seq            int64
+	Kind           string
+	BranchID       uuid.UUID
+	AccountID      *uuid.UUID
+	TillSessionID  *uuid.UUID
+	Amount         int64
+	Currency       string
+	Status         string
+	Note           string
+	FailureReason  string
+	MakerStaffID   uuid.UUID
+	CheckerStaffID *uuid.UUID
+	LedgerTxID     *uuid.UUID
+	CreatedAt      time.Time
+	DecidedAt      *time.Time
+	PostedAt       *time.Time
+}
+
+type Currency struct {
+	Code              string
+	ApprovalThreshold int64
 }
 
 type Customer struct {
@@ -61,6 +206,32 @@ type Customer struct {
 	UpdatedAt      time.Time
 }
 
+type CustomerLimit struct {
+	AccountID  uuid.UUID
+	Channel    string
+	DailyLimit int64
+	UpdatedAt  time.Time
+}
+
+type InterestAccrual struct {
+	AccountID    uuid.UUID
+	BusinessDate time.Time
+	Balance      int64
+	RateBps      int32
+	AccruedMicro int64
+	CreatedAt    time.Time
+}
+
+type JobRun struct {
+	ID         int64
+	Job        string
+	Slot       time.Time
+	Status     string
+	Summary    []byte
+	StartedAt  time.Time
+	FinishedAt *time.Time
+}
+
 type KycDocument struct {
 	ID          uuid.UUID
 	CustomerID  uuid.UUID
@@ -82,6 +253,144 @@ type KycReview struct {
 	DecidedAt       time.Time
 }
 
+type Loan struct {
+	ID                 uuid.UUID
+	Seq                int64
+	ApplicationID      uuid.UUID
+	CustomerID         uuid.UUID
+	BranchID           uuid.UUID
+	ProductID          uuid.UUID
+	Principal          int64
+	Fee                int64
+	AnnualRateBps      int32
+	TermMonths         int32
+	Instalment         int64
+	RepaymentAccountID uuid.UUID
+	LedgerAccountID    uuid.UUID
+	Status             string
+	DaysInArrears      int32
+	Classification     string
+	DisbursedAt        *time.Time
+	ClosedAt           *time.Time
+	WriteoffProposedBy *uuid.UUID
+	WrittenOffBy       *uuid.UUID
+	WrittenOffAt       *time.Time
+	CreatedAt          time.Time
+}
+
+type LoanApplication struct {
+	ID                  uuid.UUID
+	Seq                 int64
+	CustomerID          uuid.UUID
+	ProductID           uuid.UUID
+	BranchID            uuid.UUID
+	Amount              int64
+	TermMonths          int32
+	Purpose             string
+	MonthlyIncome       int64
+	RepaymentAccountID  uuid.UUID
+	Channel             string
+	CreatedBy           uuid.UUID
+	Instalment          int64
+	ExistingInstalments int64
+	Affordable          bool
+	Status              string
+	RecommendedBy       *uuid.UUID
+	RecommendReason     string
+	RecommendedAt       *time.Time
+	DecidedBy           *uuid.UUID
+	DecisionReason      string
+	DecidedAt           *time.Time
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
+type LoanClass struct {
+	Classification string
+	MinDays        int32
+	ProvisionBps   int32
+}
+
+type LoanInstalment struct {
+	LoanID          uuid.UUID
+	Number          int32
+	DueDate         time.Time
+	Principal       int64
+	Interest        int64
+	InterestCharged bool
+	Penalty         int64
+	PaidPrincipal   int64
+	PaidInterest    int64
+	PaidPenalty     int64
+	Reminded        bool
+	OverdueNotified bool
+	Status          string
+}
+
+type LoanPosting struct {
+	ID               uuid.UUID
+	Seq              int64
+	LoanID           *uuid.UUID
+	Kind             string
+	Amount           int64
+	Source           string
+	InstalmentNumber pgtype.Int4
+	Period           pgtype.Date
+	Allocation       []byte
+	ClientKey        *string
+	TillSessionID    *uuid.UUID
+	CreatedBy        *uuid.UUID
+	Status           string
+	FailureReason    string
+	LedgerTxID       *uuid.UUID
+	CreatedAt        time.Time
+	PostedAt         *time.Time
+}
+
+type LoanProduct struct {
+	ID               uuid.UUID
+	Code             string
+	Name             string
+	Currency         string
+	AnnualRateBps    int32
+	MinAmount        int64
+	MaxAmount        int64
+	MinTermMonths    int32
+	MaxTermMonths    int32
+	ProcessingFeeBps int32
+	PenaltyBps       int32
+	GraceDays        int32
+	ApprovalLimit    int64
+	Status           string
+	CreatedAt        time.Time
+}
+
+type LoanProvision struct {
+	Period         time.Time
+	Classification string
+	Loans          int32
+	Outstanding    int64
+	ProvisionBps   int32
+	Provision      int64
+	CreatedAt      time.Time
+}
+
+type MoneyRequest struct {
+	ID                  uuid.UUID
+	Seq                 int64
+	RequesterCustomerID uuid.UUID
+	ToAccountID         uuid.UUID
+	PayerCustomerID     uuid.UUID
+	Amount              int64
+	Currency            string
+	Note                string
+	Status              string
+	TransferID          *uuid.UUID
+	ExpiresAt           time.Time
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
 type Outbox struct {
 	Seq          int64
 	EventID      uuid.UUID
@@ -90,4 +399,138 @@ type Outbox struct {
 	TraceContext propagation.MapCarrier
 	CreatedAt    time.Time
 	PublishedAt  *time.Time
+}
+
+type Payment struct {
+	ID            uuid.UUID
+	Seq           int64
+	CustomerID    uuid.UUID
+	ClientKey     string
+	Kind          string
+	FromAccountID uuid.UUID
+	Amount        int64
+	Fee           int64
+	Currency      string
+	Target        string
+	TargetName    string
+	Reference     string
+	PayeeName     string
+	Description   string
+	Status        string
+	RiskReasons   []string
+	Receipt       string
+	Token         string
+	FailureReason string
+	LedgerTxID    *uuid.UUID
+	RefundTxID    *uuid.UUID
+	CreatedAt     time.Time
+	SentAt        *time.Time
+	FinishedAt    *time.Time
+}
+
+type StandingOrder struct {
+	ID            uuid.UUID
+	Seq           int64
+	CustomerID    uuid.UUID
+	UserID        uuid.UUID
+	ClientKey     string
+	FromAccountID uuid.UUID
+	Kind          string
+	Target        string
+	TargetName    string
+	Reference     string
+	PayeeName     string
+	Amount        int64
+	Currency      string
+	Note          string
+	Frequency     string
+	Day           int16
+	StartDate     time.Time
+	EndDate       pgtype.Date
+	NextRun       time.Time
+	Status        string
+	Failures      int32
+	LastRunAt     *time.Time
+	LastResult    string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type StandingOrderRun struct {
+	OrderID    uuid.UUID
+	RunDate    time.Time
+	Result     string
+	TransferID *uuid.UUID
+	PaymentID  *uuid.UUID
+	Reason     string
+	CreatedAt  time.Time
+}
+
+type TillSession struct {
+	ID              uuid.UUID
+	TellerStaffID   uuid.UUID
+	BranchID        uuid.UUID
+	Currency        string
+	LedgerAccountID uuid.UUID
+	Status          string
+	OpenedAt        time.Time
+	CountedAmount   *int64
+	ExpectedAmount  *int64
+	Variance        *int64
+	ClosedAt        *time.Time
+}
+
+type Transfer struct {
+	ID              uuid.UUID
+	Seq             int64
+	CustomerID      uuid.UUID
+	ClientKey       string
+	FromAccountID   uuid.UUID
+	ToAccountID     uuid.UUID
+	Amount          int64
+	Fee             int64
+	Currency        string
+	Note            string
+	Status          string
+	RiskReasons     []string
+	ReviewerStaffID *uuid.UUID
+	DecisionReason  string
+	FailureReason   string
+	LedgerTxID      *uuid.UUID
+	CreatedAt       time.Time
+	DecidedAt       *time.Time
+	PostedAt        *time.Time
+}
+
+type Vault struct {
+	BranchID        uuid.UUID
+	Currency        string
+	LedgerAccountID uuid.UUID
+}
+
+type Withdrawal struct {
+	ID            uuid.UUID
+	Seq           int64
+	CustomerID    uuid.UUID
+	ClientKey     string
+	AccountID     uuid.UUID
+	Place         string
+	Amount        int64
+	Fee           int64
+	Currency      string
+	CodeHash      []byte
+	ExpiresAt     time.Time
+	Status        string
+	UsedBy        string
+	UsedByName    string
+	FailureReason string
+	LedgerTxID    *uuid.UUID
+	SettleTxID    *uuid.UUID
+	CreatedAt     time.Time
+	FinishedAt    *time.Time
+}
+
+type WithdrawalMiss struct {
+	Phone string
+	At    time.Time
 }

@@ -64,7 +64,7 @@ func (q *Queries) CreateQuote(ctx context.Context, arg CreateQuoteParams) (FXQuo
 }
 
 const getWalletByCurrency = `-- name: GetWalletByCurrency :one
-SELECT id, owner_id, name, currency, normal_balance, created_at, kind, frozen FROM accounts
+SELECT id, owner_id, name, currency, normal_balance, created_at, kind, frozen, bank_account FROM accounts
 WHERE kind = 'wallet' AND owner_id = $1 AND currency = $2
 `
 
@@ -85,6 +85,7 @@ func (q *Queries) GetWalletByCurrency(ctx context.Context, arg GetWalletByCurren
 		&i.CreatedAt,
 		&i.Kind,
 		&i.Frozen,
+		&i.BankAccount,
 	)
 	return i, err
 }

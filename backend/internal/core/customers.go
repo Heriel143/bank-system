@@ -22,8 +22,10 @@ var (
 	ErrCustomerNotFound = fmt.Errorf("customer %w", apperr.ErrNotFound)
 	ErrNoProfile        = fmt.Errorf("%w: create your customer profile first", apperr.ErrNotFound)
 	ErrProfileExists    = fmt.Errorf("%w: you already have a customer profile", apperr.ErrConflict)
-	ErrPhoneTaken       = fmt.Errorf("%w: another customer has this phone number", apperr.ErrConflict)
-	ErrNIDATaken        = fmt.Errorf("%w: another customer has this NIDA number", apperr.ErrConflict)
+	// Someone else's phone or NIDA number is a mistake in a field, like any
+	// other: the customer fixes it in the form.
+	ErrPhoneTaken = apperr.FieldError("phone", "phone_taken", "another customer has this phone number")
+	ErrNIDATaken  = apperr.FieldError("nida_number", "nida_taken", "another customer has this NIDA number")
 )
 
 // MinAge is how old a customer must be to open their own accounts.
@@ -149,8 +151,12 @@ func (d *CustomerDetails) validate(now time.Time) (time.Time, error) {
 	var v apperr.ValidationError
 	name := func(field, value string, required bool, max int) {
 		n := utf8.RuneCountInString(value)
-		if (required && n == 0) || n > max {
-			v.Add(field, fmt.Sprintf("must be %d to %d characters long", map[bool]int{true: 1}[required], max))
+		problem := fmt.Sprintf("must be %d to %d characters long", map[bool]int{true: 1}[required], max)
+		switch {
+		case required && n == 0:
+			v.AddCode(field, "required", problem)
+		case n > max:
+			v.AddCode(field, "too_long", problem)
 		}
 	}
 	name("first_name", d.FirstName, true, 100)
@@ -164,29 +170,29 @@ func (d *CustomerDetails) validate(now time.Time) (time.Time, error) {
 	dob, err := time.Parse(time.DateOnly, d.DateOfBirth)
 	switch {
 	case err != nil:
-		v.Add("date_of_birth", "must be a date, like 1990-04-26")
+		v.AddCode("date_of_birth", "invalid_date", "must be a date, like 1990-04-26")
 	case dob.Year() < 1900 || dob.After(now):
-		v.Add("date_of_birth", "must be a real date of birth")
+		v.AddCode("date_of_birth", "not_a_birth_date", "must be a real date of birth")
 	case dob.AddDate(MinAge, 0, 0).After(now):
-		v.Add("date_of_birth", fmt.Sprintf("customers must be at least %d years old", MinAge))
+		v.AddCode("date_of_birth", "too_young", fmt.Sprintf("customers must be at least %d years old", MinAge))
 	}
 	if d.Gender != "female" && d.Gender != "male" {
-		v.Add("gender", "must be female or male")
+		v.AddCode("gender", "invalid_gender", "must be female or male")
 	}
 	if !tzMobile.MatchString(d.Phone) {
-		v.Add("phone", "must be a Tanzanian mobile number, like 0712 345 678")
+		v.AddCode("phone", "invalid_phone", "must be a Tanzanian mobile number, like 0712 345 678")
 	}
 	if !country.MatchString(d.Nationality) {
-		v.Add("nationality", "must be a two-letter country code, like TZ")
+		v.AddCode("nationality", "invalid_country", "must be a two-letter country code, like TZ")
 	}
 	switch {
 	case d.NIDANumber == "" && d.Nationality == "TZ":
-		v.Add("nida_number", "is required for Tanzanian citizens")
+		v.AddCode("nida_number", "nida_required", "is required for Tanzanian citizens")
 	case d.NIDANumber != "" && !nida.MatchString(d.NIDANumber):
-		v.Add("nida_number", "must be the 20 digits on your NIDA card")
+		v.AddCode("nida_number", "invalid_nida", "must be the 20 digits on your NIDA card")
 	}
 	if d.HomeBranchID == uuid.Nil {
-		v.Add("home_branch_id", "is required: choose a branch")
+		v.AddCode("home_branch_id", "required", "is required: choose a branch")
 	}
 	return dob, v.Err()
 }

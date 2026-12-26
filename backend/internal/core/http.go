@@ -21,6 +21,10 @@ type Handler struct {
 	svc      *Service
 	customer *authn.Verifier // customers' access tokens
 	staff    *authn.Verifier // staff access tokens
+
+	// Confirm tokens on payments: see RequireConfirm. nil checks none.
+	confirm       *authn.Verifier
+	confirmations Confirmations
 }
 
 // NewHandler returns a Handler that serves svc, checking customers' tokens
@@ -63,6 +67,10 @@ func (h *Handler) Register(mux *http.ServeMux) {
 		staff(h.changeStatus(h.svc.Suspend), authn.RoleBranchManager, authn.RoleAdmin))
 	mux.Handle("POST /v1/staff/customers/{id}/reactivate",
 		staff(h.changeStatus(h.svc.Reactivate), authn.RoleBranchManager, authn.RoleAdmin))
+	h.registerAccounts(mux)
+	h.registerMoney(mux)
+	h.registerPayments(mux)
+	h.registerLoans(mux)
 }
 
 // caller returns who sent the request, as Require found them.
@@ -147,8 +155,9 @@ func (h *Handler) createProfile(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// myProfile returns the customer's profile, with the latest KYC decision.
 func (h *Handler) myProfile(w http.ResponseWriter, r *http.Request) error {
-	c, err := h.svc.MyProfile(r.Context(), caller(r).ID)
+	c, err := h.svc.MyProfileWithReview(r.Context(), caller(r).ID)
 	if err != nil {
 		return err
 	}

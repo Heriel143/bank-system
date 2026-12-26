@@ -1,0 +1,102 @@
+# Help and support: BOT Assistant answers in the app's chat, on an
+# open-source model running on this machine (Ollama), reading only what the
+# customer could see in the app. Person hands the chat to Kilele Bank, and a
+# branch manager answers it from the staff routes. After make seed-demo: put
+# the staff password from .env below; amina@example.com's is the seed's.
+#
+# An answer streams as server-sent events: start (the message as kept, PINs
+# hidden), status, delta (more text), card, action, replace (the whole text,
+# instead), done, or error {code: model_unavailable}. Send it again with the
+# same Idempotency-Key and it's answered once.
+@baseUrl = http://localhost:8090
+@password = correct horse battery staple
+@staffPassword = paste DEMO_STAFF_PASSWORD from .env here
+@amina = {{aminaLogin.response.body.access_token}}
+@manager = {{managerLogin.response.body.access_token}}
+@chat = {{chat.response.body.id}}
+@case = {{person.response.body.case.id}}
+
+### Amina signs in
+# @name aminaLogin
+POST {{baseUrl}}/v1/auth/login
+Content-Type: application/json
+
+{"email": "amina@example.com", "password": "{{password}}"}
+
+### Her chat: the open one, or a new one, greeted by name ("sw" for Swahili)
+# @name chat
+POST {{baseUrl}}/v1/assistant/conversations
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+
+{"locale": "en"}
+
+### A question: the answer streams in, with her loan as a card and a button
+POST {{baseUrl}}/v1/assistant/conversations/{{chat}}/messages
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{"text": "When is my next loan instalment, and how much?"}
+
+### In Swahili
+POST {{baseUrl}}/v1/assistant/conversations/{{chat}}/messages
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{"text": "Kadi yangu imekataliwa kwa nini?"}
+
+### A PIN typed by mistake: hidden as [PIN], a fixed warning, and the model never sees it
+POST {{baseUrl}}/v1/assistant/conversations/{{chat}}/messages
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{"text": "my PIN is 4821, why is my card blocked?"}
+
+### The chat so far
+GET {{baseUrl}}/v1/assistant/conversations/current
+Authorization: Bearer {{amina}}
+
+### Person: a support case, and her messages go to it, not the model
+# @name person
+POST {{baseUrl}}/v1/assistant/conversations/{{chat}}/person
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+
+{"note": ""}
+
+### The branch manager signs in
+# @name managerLogin
+POST {{baseUrl}}/v1/staff/auth/login
+Content-Type: application/json
+
+{"email": "manager.hq@bank.test", "password": "{{staffPassword}}"}
+
+### The queue: open first, then answered (?status=open|answered|closed)
+GET {{baseUrl}}/v1/staff/support/cases
+Authorization: Bearer {{manager}}
+
+### One case, with the whole chat: the read is audited
+GET {{baseUrl}}/v1/staff/support/cases/{{case}}
+Authorization: Bearer {{manager}}
+
+### A reply: in her chat with the manager's first name, and a note in her inbox
+POST {{baseUrl}}/v1/staff/support/cases/{{case}}/replies
+Authorization: Bearer {{manager}}
+Content-Type: application/json
+
+{"text": "Hello Amina, your next instalment is on the 4th. You can repay early from the loan's screen. Amani"}
+
+### Closed: she's back with the assistant
+POST {{baseUrl}}/v1/staff/support/cases/{{case}}/close
+Authorization: Bearer {{manager}}
+
+### Or she goes back to the assistant herself
+POST {{baseUrl}}/v1/assistant/conversations/{{chat}}/end
+Authorization: Bearer {{amina}}
+
+### Or ends the chat: the next one starts afresh
+DELETE {{baseUrl}}/v1/assistant/conversations/{{chat}}
+Authorization: Bearer {{amina}}

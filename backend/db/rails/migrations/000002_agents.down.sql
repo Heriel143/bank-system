@@ -1,0 +1,4 @@
+BEGIN;
+DROP TABLE payouts;
+DROP TABLE agents;
+COMMIT;

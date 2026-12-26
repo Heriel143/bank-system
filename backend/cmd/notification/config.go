@@ -22,6 +22,7 @@ type Config struct {
 	AuthURL         string // the auth service, which knows email addresses
 	SMTPAddr        string // where email goes: Mailpit, in development
 	TLSDir          string // our certificate and key, and our CA's: for mTLS
+	PublicKeyFile   string // the auth service's public key: customers' tokens, for the inbox
 }
 
 // loadConfig reads the configuration. Everything has a sensible default except
@@ -39,6 +40,7 @@ func loadConfig(env *config.Env) (Config, error) {
 		AuthURL:         env.String("NOTIFICATION_AUTH_URL", "https://localhost:9082"),
 		SMTPAddr:        env.String("NOTIFICATION_SMTP_ADDR", "localhost:1025"),
 		TLSDir:          env.String("NOTIFICATION_TLS_DIR", "secrets/tls/notification"),
+		PublicKeyFile:   env.Required("NOTIFICATION_AUTH_PUBLIC_KEY_FILE"),
 	}
 
 	// Text logs for humans in development, JSON for log collectors in production.

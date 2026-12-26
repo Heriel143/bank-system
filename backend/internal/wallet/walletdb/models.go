@@ -179,6 +179,7 @@ type Account struct {
 	CreatedAt     time.Time      `json:"created_at"`
 	Kind          AccountKind    `json:"kind"`
 	Frozen        bool           `json:"frozen"`
+	BankAccount   bool           `json:"bank_account"`
 }
 
 type AccountBalance struct {
@@ -196,6 +197,7 @@ type Entry struct {
 	Amount        int64          `json:"amount"`
 	Currency      string         `json:"currency"`
 	CreatedAt     time.Time      `json:"created_at"`
+	Memo          pgtype.Text    `json:"memo"`
 }
 
 type FXQuote struct {
@@ -259,7 +261,8 @@ type Outbox struct {
 }
 
 type Transaction struct {
-	ID          uuid.UUID `json:"id"`
-	Description string    `json:"description"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID             uuid.UUID   `json:"id"`
+	Description    string      `json:"description"`
+	CreatedAt      time.Time   `json:"created_at"`
+	IdempotencyKey pgtype.Text `json:"idempotency_key"`
 }

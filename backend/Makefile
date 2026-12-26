@@ -62,7 +62,8 @@ loadtest:
 # ten minutes that our velocity limit allows.
 .PHONY: loadtest-up sagas
 loadtest-up:
-	@GATEWAY_IP_LIMIT=1000 TRANSFER_RISK_MAX_COUNT=1000 docker compose --profile app up -d --build --wait
+	@GATEWAY_IP_LIMIT=1000 TRANSFER_RISK_MAX_COUNT=1000 GATEWAY_DEV_DEPOSITS=true \
+		docker compose --profile app up -d --build --wait
 
 # How long the last load test's sagas took: what people waiting for their
 # money feel, after the 202.
@@ -155,6 +156,18 @@ admin:
 	@AUTH_ADMIN_PASSWORD="$(ADMIN_PASSWORD)" docker compose run --rm --no-deps \
 		-e AUTH_ADMIN_PASSWORD auth -create-admin "$(ADMIN_EMAIL)"
 
+# Demo data, through the gateway: staff at both branches, cash in the vaults,
+# and customers with accounts. Run after make admin; again changes nothing.
+.PHONY: seed-demo month-end
+seed-demo:
+	@scripts/seed-demo.sh
+
+# This month's interest and fees, now: accrues interest to the end of the
+# month on today's balances, then runs month-end, as of 00:30 on the 1st.
+# Development only; the real run on the 1st finds it done.
+month-end:
+	@scripts/month-end.sh
+
 # A new Ed25519 key pair for signing access tokens, readable only by you. The
 # auth service gets the private key, every other service the public one.
 keys:
@@ -169,7 +182,26 @@ keys:
 # and restart the services.
 .PHONY: certs
 certs:
-	@go run ./cmd/devca -dir secrets/tls gateway wallet auth transfer notification core ops
+	@go run ./cmd/devca -dir secrets/tls gateway wallet auth transfer notification core rails vault ops
+
+# The rails database, for a Postgres volume made before it existed: the init
+# scripts in deploy/postgres only run on a new volume. Safe to run again.
+.PHONY: rails-db
+rails-db:
+	@docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U payments -d postgres -q < scripts/rails-db.sql
+	@echo "rails database ready"
+
+# The vault database, the same way: for a volume made before it existed.
+.PHONY: vault-db
+vault-db:
+	@docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U payments -d postgres -q < scripts/vault-db.sql
+	@echo "vault database ready"
+
+# The assistant database, the same way: for a volume made before it existed.
+.PHONY: assistant-db
+assistant-db:
+	@docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U payments -d postgres -q < scripts/assistant-db.sql
+	@echo "assistant database ready"
 
 # Kubernetes, on this machine. Create, then apply: the same line creates an
 # object the first time, and updates it every time after.
@@ -184,10 +216,10 @@ k8s-secrets:
 		--from-file=private.pem=secrets/auth_ed25519.pem $(KUBE_APPLY)
 	@kubectl create secret generic auth-public-key \
 		--from-file=public.pem=secrets/auth_ed25519.pub.pem $(KUBE_APPLY)
-	@for s in gateway wallet auth transfer notification; do \
+	@for s in gateway wallet auth transfer notification core rails vault; do \
 		kubectl create secret generic $$s-tls --from-file=secrets/tls/$$s $(KUBE_APPLY); \
 	done
-	@for s in wallet auth transfer notification webhook; do \
+	@for s in wallet auth transfer notification webhook core rails vault assistant; do \
 		kubectl create secret generic $$s-db \
 			--from-literal=url=postgres://$${s}_app:$${s}_app@postgres:5432/$$s?sslmode=disable \
 			--from-literal=owner-url=postgres://$${s}_owner:$${s}_owner@postgres:5432/$$s?sslmode=disable \
@@ -197,7 +229,7 @@ k8s-secrets:
 # An image's tag says what's in it: never latest. kind loads our images
 # straight into its nodes, so there's no registry to push them to.
 TAG ?= $(shell git describe --always --dirty)
-SERVICES := gateway wallet auth transfer notification webhook
+SERVICES := gateway wallet auth transfer notification webhook core rails vault assistant
 
 .PHONY: images deploy
 images:
@@ -217,6 +249,6 @@ deploy:
 # the transfer service and the wallet. Then: go run ./cmd/chaos
 .PHONY: chaos-up
 chaos-up:
-	@GATEWAY_IP_LIMIT=1000 TRANSFER_RISK_MAX_COUNT=1000 \
+	@GATEWAY_IP_LIMIT=1000 TRANSFER_RISK_MAX_COUNT=1000 GATEWAY_DEV_DEPOSITS=true \
 		GATEWAY_TRANSFER_URL=http://toxiproxy:18083 TRANSFER_WALLET_ADDR=dns:///toxiproxy:19081 \
 		docker compose --profile app --profile chaos up -d --build --wait $(SERVICES) toxiproxy

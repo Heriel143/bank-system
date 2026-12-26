@@ -1,0 +1,145 @@
+# Payments out of the bank, through the gateway: to other banks and phone
+# wallets over TIPS, government bills by GePG control number, and billers.
+# The other side is rails, a simulated outside world: nothing real is paid.
+# Run make seed-demo first: Amina has a savings account with money in it.
+#
+# Every payment needs a confirm token, used once: the app's comes from the
+# PIN; here, in development, from the password. Send "Confirm" again before
+# each payment.
+@baseUrl = http://localhost:8090
+@rails = http://localhost:8087
+@password = correct horse battery staple
+@amina = {{aminaLogin.response.body.access_token}}
+@accountId = {{accounts.response.body.accounts[0].id}}
+@confirm = {{confirm.response.body.confirm_token}}
+
+### Amina signs in
+# @name aminaLogin
+POST {{baseUrl}}/v1/auth/login
+Content-Type: application/json
+
+{"email": "amina@example.com", "password": "{{password}}"}
+
+### Her accounts: each product says its tips_fee and bill_fee
+# @name accounts
+GET {{baseUrl}}/v1/accounts
+Authorization: Bearer {{amina}}
+
+### Confirm: send again before each payment below
+# @name confirm
+POST {{baseUrl}}/v1/auth/confirm
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+
+{"password": "{{password}}"}
+
+## Other banks and phone wallets, over TIPS
+
+### The banks and wallets on TIPS
+GET {{baseUrl}}/v1/tips/institutions
+Authorization: Bearer {{amina}}
+
+### Whose M-Pesa number is it? (a number ending 000 has no one)
+POST {{baseUrl}}/v1/tips/lookup
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+
+{"institution": "MPESA", "account": "0754123456"}
+
+### TSh 50,000 to that number; savings pay TSh 1,500. Send it twice: one payment.
+POST {{baseUrl}}/v1/accounts/{{accountId}}/tips
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+Idempotency-Key: payments-walkthrough-1
+X-Confirm-Token: {{confirm}}
+
+{"institution": "MPESA", "account": "0754123456", "amount": 5000000}
+
+### A closed account at NMB (ending 999): sent, refused, and refunded with the fee
+POST {{baseUrl}}/v1/accounts/{{accountId}}/tips
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+Idempotency-Key: payments-walkthrough-2
+X-Confirm-Token: {{confirm}}
+
+{"institution": "NMB", "account": "20110034999", "amount": 1000000}
+
+### No confirm token: 422 confirm_required
+POST {{baseUrl}}/v1/accounts/{{accountId}}/tips
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+Idempotency-Key: payments-walkthrough-3
+
+{"institution": "MPESA", "account": "0754123456", "amount": 100000}
+
+## Government bills, by GePG control number
+
+### Issue a bill (or use the form at {{rails}}/dev/gepg)
+# @name issued
+POST {{rails}}/dev/gepg/bills
+Content-Type: application/json
+
+{"institution": "Tanzania Revenue Authority", "description": "Road licence", "payer": "Amina Juma", "amount": 2500000, "pay_type": "exact"}
+
+### The bill, as the app shows it
+GET {{baseUrl}}/v1/gepg/{{issued.response.body.control_number}}
+Authorization: Bearer {{amina}}
+
+### Pay it: an exact bill takes its amount, so 0 means "all of it"
+POST {{baseUrl}}/v1/accounts/{{accountId}}/bills
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+Idempotency-Key: payments-walkthrough-4
+X-Confirm-Token: {{confirm}}
+
+{"control_number": "{{issued.response.body.control_number}}", "amount": 0}
+
+## Billers: LUKU, water, TV, airtime, schools, insurance, merchants
+
+### The billers, with each one's reference label and amounts
+GET {{baseUrl}}/v1/billers
+Authorization: Bearer {{amina}}
+
+### Whose meter is it?
+POST {{baseUrl}}/v1/billers/LUKU/lookup
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+
+{"reference": "04123456789"}
+
+### TSh 20,000 of power: the answer carries a 20-digit token for the meter
+POST {{baseUrl}}/v1/accounts/{{accountId}}/bills
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+Idempotency-Key: payments-walkthrough-5
+X-Confirm-Token: {{confirm}}
+
+{"biller": "LUKU", "reference": "04123456789", "amount": 2000000}
+
+## History and limits
+
+### Her payments, newest first
+GET {{baseUrl}}/v1/payments
+Authorization: Bearer {{amina}}
+
+### Her daily limits, by channel: transfer, tips and bill
+GET {{baseUrl}}/v1/accounts/{{accountId}}/limits
+Authorization: Bearer {{amina}}
+
+### Lower the TIPS limit to TSh 10,000: no confirm needed
+PUT {{baseUrl}}/v1/accounts/{{accountId}}/limits
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+
+{"channel": "tips", "limit": 1000000}
+
+### Raise it to TSh 50,000: this one needs a confirm token
+PUT {{baseUrl}}/v1/accounts/{{accountId}}/limits
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+X-Confirm-Token: {{confirm}}
+
+{"channel": "tips", "limit": 5000000}
+
+### What TIPS, GePG and the billers took in, as rails counts it
+GET {{rails}}/dev/totals

@@ -17,6 +17,13 @@ import (
 // pair, and a verifier for its access tokens.
 func newService(t *testing.T) (*auth.Service, *authn.Verifier) {
 	t.Helper()
+	svc, pub := newServiceKey(t)
+	return svc, authn.NewVerifier(pub, authn.Audience)
+}
+
+// newServiceKey is newService, with the public key in place of a verifier.
+func newServiceKey(t *testing.T) (*auth.Service, ed25519.PublicKey) {
+	t.Helper()
 	if testing.Short() {
 		t.Skip("integration test")
 	}
@@ -27,7 +34,7 @@ func newService(t *testing.T) (*auth.Service, *authn.Verifier) {
 	t.Cleanup(pool.Close)
 	pub, key, _ := ed25519.GenerateKey(nil)
 	svc := auth.NewService(pool, auth.NewSigner(key, 15*time.Minute), 24*time.Hour)
-	return svc, authn.NewVerifier(pub, authn.Audience)
+	return svc, pub
 }
 
 // newUser registers a user with a new email address, and returns it.

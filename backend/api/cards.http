@@ -1,0 +1,165 @@
+# Cards, through the gateway: a virtual card for online, a physical one for
+# tills and ATMs, and shops on the rails' card network taking them. Card
+# numbers live only in the vault service; nothing real is charged. Run make
+# seed-demo first: Amina has money.
+#
+# Getting a card, showing its details, switching it on, its PIN, replacing
+# it, unfreezing and turning a switch on each need a confirm token, used
+# once: send "Confirm" again before each.
+@baseUrl = http://localhost:8090
+@rails = http://localhost:8087
+@password = correct horse battery staple
+@amina = {{aminaLogin.response.body.access_token}}
+@accountId = {{accounts.response.body.accounts[0].id}}
+@confirm = {{confirm.response.body.confirm_token}}
+@virtual = {{virtualCard.response.body.id}}
+@physical = {{physicalCard.response.body.id}}
+@pan = {{reveal.response.body.pan}}
+@cvv = {{reveal.response.body.cvv}}
+@expMonth = {{reveal.response.body.exp_month}}
+@expYear = {{reveal.response.body.exp_year}}
+@ref = {{pay.response.body.network_ref}}
+
+### Amina signs in
+# @name aminaLogin
+POST {{baseUrl}}/v1/auth/login
+Content-Type: application/json
+
+{"email": "amina@example.com", "password": "{{password}}"}
+
+### Her accounts: each product says its card_fee (null: no cards)
+# @name accounts
+GET {{baseUrl}}/v1/accounts
+Authorization: Bearer {{amina}}
+
+### Confirm: send again before each step that needs it
+# @name confirm
+POST {{baseUrl}}/v1/auth/confirm
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+
+{"password": "{{password}}"}
+
+## A virtual card
+
+### Get one: free, and active at once
+# @name virtualCard
+POST {{baseUrl}}/v1/cards
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+Idempotency-Key: card-virtual-1
+X-Confirm-Token: {{confirm}}
+
+{"account_id": "{{accountId}}", "kind": "virtual"}
+
+### Her cards: last 4 digits, never the number
+GET {{baseUrl}}/v1/cards
+Authorization: Bearer {{amina}}
+
+### Show details: the number, expiry and CVV, from the vault (Confirm first)
+# @name reveal
+POST {{baseUrl}}/v1/cards/{{virtual}}/reveal
+Authorization: Bearer {{amina}}
+X-Confirm-Token: {{confirm}}
+
+### Use abroad: turning a switch on needs a confirm token; off doesn't
+PATCH {{baseUrl}}/v1/cards/{{virtual}}
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+X-Confirm-Token: {{confirm}}
+
+{"abroad": true}
+
+### Freeze: a tap, no PIN
+PATCH {{baseUrl}}/v1/cards/{{virtual}}
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+
+{"frozen": true}
+
+### Unfreeze (Confirm first)
+PATCH {{baseUrl}}/v1/cards/{{virtual}}
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+X-Confirm-Token: {{confirm}}
+
+{"frozen": false}
+
+## The card network (rails)
+
+### The shops: a till, two online, one abroad in dollars, an ATM
+GET {{rails}}/dev/card-shops
+
+### Zanzi Online Store takes TSh 64,500: held, settled later
+# @name pay
+POST {{rails}}/dev/cards/pay
+Content-Type: application/json
+
+{"shop": "SHOP-ZANZI", "pan": "{{pan}}", "exp_month": {{expMonth}}, "exp_year": {{expYear}}, "cvv": "{{cvv}}", "amount": 6450000, "auto_settle": false}
+
+### Safari Gear, Nairobi: US$ 25.00, in shillings with a 2.5% fee
+POST {{rails}}/dev/cards/pay
+Content-Type: application/json
+
+{"shop": "SHOP-SAFARI", "pan": "{{pan}}", "exp_month": {{expMonth}}, "exp_year": {{expYear}}, "cvv": "{{cvv}}", "amount": 2500}
+
+### The card, today's spend and its activity: pending first
+GET {{baseUrl}}/v1/cards/{{virtual}}
+Authorization: Bearer {{amina}}
+
+### The shop settles for less: the rest comes back (amount 0: all of it)
+POST {{rails}}/dev/cards/{{ref}}/settle
+Content-Type: application/json
+
+{"amount": 6000000}
+
+### Then refunds part of it
+POST {{rails}}/dev/cards/{{ref}}/refund
+Content-Type: application/json
+
+{"amount": 2000000}
+
+### Or, before settling, gives the whole hold back
+# POST {{rails}}/dev/cards/{{ref}}/reverse
+
+### Everything the network saw, newest first
+GET {{rails}}/dev/cards
+
+## A physical card
+
+### Order one: TSh 5,000, to collect at Main Branch in 2 days (Confirm first)
+# @name physicalCard
+POST {{baseUrl}}/v1/cards
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+Idempotency-Key: card-physical-1
+X-Confirm-Token: {{confirm}}
+
+{"account_id": "{{accountId}}", "kind": "physical", "branch_id": "b7a2c3d4-0001-4a00-8000-000000000001"}
+
+### Switch it on once collected: its last 4, and a card PIN (Confirm first).
+### In development, staff can run the card-deliveries job as of 2 days on.
+POST {{baseUrl}}/v1/cards/{{physical}}/activate
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+X-Confirm-Token: {{confirm}}
+
+{"last4": "{{physicalCard.response.body.last4}}", "pin": "2580"}
+
+### A new card PIN, after 3 wrong ones blocked it (Confirm first)
+PUT {{baseUrl}}/v1/cards/{{physical}}/pin
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+X-Confirm-Token: {{confirm}}
+
+{"pin": "7319"}
+
+### Replace the virtual card: a new number, the old one stops (Confirm first)
+POST {{baseUrl}}/v1/cards/{{virtual}}/replace
+Authorization: Bearer {{amina}}
+Idempotency-Key: card-replace-1
+X-Confirm-Token: {{confirm}}
+
+### Cancel a card, for good
+DELETE {{baseUrl}}/v1/cards/{{virtual}}
+Authorization: Bearer {{amina}}

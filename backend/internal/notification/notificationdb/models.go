@@ -28,4 +28,11 @@ type Notification struct {
 	Recipient string
 	Subject   string
 	SentAt    time.Time
+	Kind      pgtype.Text
+	Title     string
+	Body      string
+	TitleSw   string
+	BodySw    string
+	Link      string
+	ReadAt    pgtype.Timestamptz
 }

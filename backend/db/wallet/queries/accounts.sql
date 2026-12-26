@@ -26,3 +26,14 @@ WHERE account_id = $1;
 SELECT id FROM accounts
 WHERE id = $1
 FOR UPDATE;
+
+-- name: CreateBankAccount :one
+-- An account the core service opens: a customer's, or cash in a vault or till.
+INSERT INTO accounts (kind, owner_id, name, currency, normal_balance, bank_account)
+VALUES ($1, $2, $3, $4, $5, true)
+RETURNING *;
+
+-- name: SetAccountFrozen :one
+UPDATE accounts SET frozen = $2
+WHERE id = $1
+RETURNING *;

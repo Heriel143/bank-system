@@ -20,6 +20,10 @@ type errorDetail struct {
 	Message   string            `json:"message"`
 	RequestID string            `json:"request_id,omitempty"`
 	Fields    map[string]string `json:"fields,omitempty"`
+	// FieldCodes are stable reasons, for the fields that have one.
+	FieldCodes map[string]string `json:"field_codes,omitempty"`
+	// Details are numbers a client may show, like tries_left.
+	Details map[string]int `json:"details,omitempty"`
 }
 
 // classify maps an error to an HTTP status and a stable error code. It's the
@@ -29,6 +33,7 @@ func classify(err error) (int, string) {
 	var reqErr *requestError
 	var valErr *apperr.ValidationError
 	var ruleErr *apperr.RuleError
+	var conflictErr *apperr.ConflictError
 	switch {
 	case errors.As(err, &reqErr):
 		return reqErr.status, reqErr.code
@@ -38,6 +43,8 @@ func classify(err error) (int, string) {
 		return http.StatusUnprocessableEntity, ruleErr.Code
 	case errors.Is(err, apperr.ErrNotFound):
 		return http.StatusNotFound, "not_found"
+	case errors.As(err, &conflictErr):
+		return http.StatusConflict, conflictErr.Code
 	case errors.Is(err, apperr.ErrConflict):
 		return http.StatusConflict, "conflict"
 	case errors.Is(err, apperr.ErrUnauthenticated):
@@ -57,6 +64,10 @@ func Error(w http.ResponseWriter, r *http.Request, err error) {
 	d := errorDetail{Code: code, Message: err.Error()}
 	if valErr, ok := errors.AsType[*apperr.ValidationError](err); ok {
 		d.Fields = valErr.Fields
+		d.FieldCodes = valErr.Codes
+	}
+	if detErr, ok := errors.AsType[*apperr.RuleDetails](err); ok {
+		d.Details = detErr.Details
 	}
 	if status >= 500 {
 		slog.ErrorContext(r.Context(), "request failed", "err", err)

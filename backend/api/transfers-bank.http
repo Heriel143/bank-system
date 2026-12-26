@@ -1,0 +1,60 @@
+# Customers sending money, through the gateway. Run make seed-demo first:
+# Amina and Grace are customers with savings accounts.
+@baseUrl = http://localhost:8090
+@password = correct horse battery staple
+@amina = {{aminaLogin.response.body.access_token}}
+@accountId = {{accounts.response.body.accounts[0].id}}
+@grace = 0020000000032
+
+### Amina signs in
+# @name aminaLogin
+POST {{baseUrl}}/v1/auth/login
+Content-Type: application/json
+
+{"email": "amina@example.com", "password": "{{password}}"}
+
+### Her accounts
+# @name accounts
+GET {{baseUrl}}/v1/accounts
+Authorization: Bearer {{amina}}
+
+### Who is she paying? Only a masked name comes back
+GET {{baseUrl}}/v1/accounts/lookup?number={{grace}}
+Authorization: Bearer {{amina}}
+
+### TSh 15,000 to Grace: savings pay a TSh 1,000 fee. Send it twice: one transfer.
+POST {{baseUrl}}/v1/accounts/{{accountId}}/transfers
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+Idempotency-Key: walkthrough-1
+
+{"to_account_number": "{{grace}}", "amount": 1500000, "note": "Lunch"}
+
+### No Idempotency-Key: 422
+POST {{baseUrl}}/v1/accounts/{{accountId}}/transfers
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+
+{"to_account_number": "{{grace}}", "amount": 100}
+
+### Save Grace for next time
+POST {{baseUrl}}/v1/beneficiaries
+Authorization: Bearer {{amina}}
+Content-Type: application/json
+
+{"account_number": "{{grace}}", "nickname": "Grace"}
+
+###
+GET {{baseUrl}}/v1/beneficiaries
+Authorization: Bearer {{amina}}
+
+### Her transfers, sent and received
+GET {{baseUrl}}/v1/transfers
+Authorization: Bearer {{amina}}
+
+### This month's statement, as a PDF (or ?format=csv, or json)
+GET {{baseUrl}}/v1/accounts/{{accountId}}/statement?month=2026-12
+Authorization: Bearer {{amina}}
+
+### Large transfers wait for a reviewer: sign in as reviewer@bank.test (DEMO_STAFF_PASSWORD)
+# and see GET /v1/staff/transfers/reviews, then POST /v1/staff/transfers/{id}/approve or /reject.

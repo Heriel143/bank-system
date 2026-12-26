@@ -2,6 +2,7 @@ package core
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -95,6 +96,32 @@ func TestValidateDetails(t *testing.T) {
 			}
 		})
 	}
+	// Each problem has a stable reason, for clients to put in their own words.
+	for _, c := range []struct {
+		change      func(*CustomerDetails)
+		field, code string
+	}{
+		{func(d *CustomerDetails) { d.FirstName = "" }, "first_name", "required"},
+		{func(d *CustomerDetails) { d.Street = strings.Repeat("x", 201) }, "street", "too_long"},
+		{func(d *CustomerDetails) { d.DateOfBirth = "14/03/1995" }, "date_of_birth", "invalid_date"},
+		{func(d *CustomerDetails) { d.DateOfBirth = "2030-01-01" }, "date_of_birth", "not_a_birth_date"},
+		{func(d *CustomerDetails) { d.DateOfBirth = "2008-12-03" }, "date_of_birth", "too_young"},
+		{func(d *CustomerDetails) { d.Gender = "x" }, "gender", "invalid_gender"},
+		{func(d *CustomerDetails) { d.Phone = "0222110000" }, "phone", "invalid_phone"},
+		{func(d *CustomerDetails) { d.Nationality = "Kenya" }, "nationality", "invalid_country"},
+		{func(d *CustomerDetails) { d.NIDANumber = "" }, "nida_number", "nida_required"},
+		{func(d *CustomerDetails) { d.NIDANumber = "12345" }, "nida_number", "invalid_nida"},
+		{func(d *CustomerDetails) { d.HomeBranchID = uuid.Nil }, "home_branch_id", "required"},
+	} {
+		d := valid()
+		c.change(&d)
+		d.normalize()
+		_, err := d.validate(now)
+		if v, _ := errors.AsType[*apperr.ValidationError](err); v == nil || v.Codes[c.field] != c.code {
+			t.Errorf("%s: err = %v, want code %s", c.field, err, c.code)
+		}
+	}
+
 	// What people type comes out tidy.
 	d := valid()
 	d.normalize()

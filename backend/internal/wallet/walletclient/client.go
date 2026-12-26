@@ -38,7 +38,8 @@ const serviceConfig = `{
 		"name": [
 			{"service": "wallet.v1.WalletService", "method": "Deposit"},
 			{"service": "wallet.v1.WalletService", "method": "Transfer"},
-			{"service": "wallet.v1.HoldService"}
+			{"service": "wallet.v1.HoldService"},
+			{"service": "wallet.v1.LedgerService"}
 		],
 		"retryPolicy": {
 			"maxAttempts": 3,
@@ -56,6 +57,7 @@ const serviceConfig = `{
 type Client struct {
 	walletv1.WalletServiceClient
 	walletv1.HoldServiceClient
+	walletv1.LedgerServiceClient
 	conn *grpc.ClientConn
 }
 
@@ -69,6 +71,11 @@ func New(
 	opts = append([]grpc.DialOption{
 		grpc.WithTransportCredentials(creds),
 		grpc.WithDefaultServiceConfig(serviceConfig),
+		// Ours is the only service config: never ask DNS for one. Docker's
+		// DNS answers wallet itself, but forwards the TXT lookup for
+		// _grpc_config.wallet to the host's resolver, and when that's slow the
+		// first call waits for it, past its deadline.
+		grpc.WithDisableServiceConfig(),
 		grpc.WithChainUnaryInterceptor(grpcx.PropagateRequestID, deadline(timeout)),
 		grpc.WithStatsHandler(otelgrpc.NewClientHandler()), // a span per call, and the context
 	}, opts...)
@@ -81,6 +88,7 @@ func New(
 	return &Client{
 		WalletServiceClient: walletv1.NewWalletServiceClient(conn),
 		HoldServiceClient:   walletv1.NewHoldServiceClient(conn),
+		LedgerServiceClient: walletv1.NewLedgerServiceClient(conn),
 		conn:                conn,
 	}, nil
 }

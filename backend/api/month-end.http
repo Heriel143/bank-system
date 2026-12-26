@@ -1,0 +1,41 @@
+# Month-end, by hand, as the admin. make month-end does the same from the
+# command line. Put the admin's password from .env below.
+@baseUrl = http://localhost:8090
+@adminPassword = paste ADMIN_PASSWORD from .env here
+@admin = {{login.response.body.access_token}}
+
+###
+# @name login
+POST {{baseUrl}}/v1/staff/auth/login
+Content-Type: application/json
+
+{"email": "admin@bank.test", "password": "{{adminPassword}}"}
+
+### Accrue interest to the end of the month (development only: as of another day)
+POST {{baseUrl}}/v1/staff/jobs/accrue-interest/run
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"as_of": "2027-01-01T00:30:00+03:00"}
+
+### Pay interest, less 10% withholding tax, and charge the monthly fees
+POST {{baseUrl}}/v1/staff/jobs/month-end/run
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"as_of": "2027-01-01T00:30:00+03:00"}
+
+### Again: nothing more happens (already_done counts what's there)
+POST {{baseUrl}}/v1/staff/jobs/month-end/run
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"as_of": "2027-01-01T00:30:00+03:00"}
+
+### The scheduled runs, every night
+GET {{baseUrl}}/v1/staff/jobs
+Authorization: Bearer {{admin}}
+
+### Dormant accounts, and reactivating one (a branch manager)
+GET {{baseUrl}}/v1/staff/accounts/dormant
+Authorization: Bearer {{admin}}

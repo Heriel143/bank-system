@@ -24,8 +24,29 @@ var (
 )
 
 // ValidationError reports which fields of a request are invalid, and why.
+// Fields holds a message for people, in English; Codes, for the fields that
+// have one, a stable reason, like too_young, that clients can branch on and
+// put in their own words and language.
 type ValidationError struct {
 	Fields map[string]string
+	Codes  map[string]string
+}
+
+// FieldError returns a ValidationError about one field. Declare one per
+// reason as a package variable, to compare with errors.Is.
+func FieldError(field, code, problem string) *ValidationError {
+	v := &ValidationError{}
+	v.AddCode(field, code, problem)
+	return v
+}
+
+// AddCode records a problem with one field, and its stable reason.
+func (v *ValidationError) AddCode(field, code, problem string) {
+	v.Add(field, problem)
+	if v.Codes == nil {
+		v.Codes = make(map[string]string)
+	}
+	v.Codes[field] = code
 }
 
 // Add records a problem with one field.
@@ -67,3 +88,37 @@ func NewRule(code, message string) *RuleError {
 func (e *RuleError) Error() string {
 	return e.Message
 }
+
+// ConflictError is a conflict with a stable reason, like beneficiary_exists,
+// so clients can tell one clash from another. It is an ErrConflict, so
+// errors.Is(err, ErrConflict) still finds it.
+type ConflictError struct {
+	Code    string
+	Message string
+}
+
+// NewConflict returns a ConflictError. Declare one per reason as a package
+// variable, to compare with errors.Is.
+func NewConflict(code, message string) *ConflictError {
+	return &ConflictError{Code: code, Message: message}
+}
+
+func (e *ConflictError) Error() string { return e.Message }
+
+// Is makes a ConflictError an ErrConflict.
+func (e *ConflictError) Is(target error) bool { return target == ErrConflict }
+
+// RuleDetails is a RuleError with numbers a client may show, like how many
+// tries are left. It is a RuleError, so errors.As finds it, with its code.
+type RuleDetails struct {
+	*RuleError
+	Details map[string]int
+}
+
+// With returns e with details: a new error, so the shared rule never changes.
+func (e *RuleError) With(details map[string]int) *RuleDetails {
+	return &RuleDetails{RuleError: e, Details: details}
+}
+
+// Unwrap lets errors.Is and errors.As see the rule.
+func (e *RuleDetails) Unwrap() error { return e.RuleError }

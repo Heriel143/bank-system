@@ -288,6 +288,8 @@ func TestStaffRoutes(t *testing.T) {
 		{"teller", "GET", "/v1/staff/users", http.StatusForbidden},
 		{"customer", "GET", "/v1/staff/users", http.StatusUnauthorized},
 		{"teller", "GET", "/v1/staff/auth/me", http.StatusOK},
+		{"teller", "GET", "/v1/staff/directory", http.StatusOK},
+		{"customer", "GET", "/v1/staff/directory", http.StatusUnauthorized},
 		{"customer", "GET", "/v1/staff/auth/me", http.StatusUnauthorized},
 		{"teller", "GET", "/v1/auth/me", http.StatusUnauthorized},
 		{"teller", "POST", "/v1/staff/users/" + teller.ID.String() + "/reset-password", http.StatusForbidden},
@@ -302,6 +304,33 @@ func TestStaffRoutes(t *testing.T) {
 				t.Errorf("status = %d, want %d: %s", w.Code, tt.want, w.Body)
 			}
 		})
+	}
+}
+
+func TestStaffDirectory(t *testing.T) {
+	t.Parallel()
+	e := newStaffEnv(t)
+	admin := e.newAdmin(t)
+	teller := e.newStaff(t, admin, nil, auth.RoleTeller)
+	mux := http.NewServeMux()
+	auth.NewHandler(e.svc, e.customer, e.staff).Register(mux)
+
+	r := httptest.NewRequest("GET", "/v1/staff/directory", nil)
+	r.Header.Set("Authorization", "Bearer "+must(e.svc.StaffLogin(t.Context(), teller.Email, password)).Access)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", w.Code, w.Body)
+	}
+	// Names and IDs only: a teller doesn't learn emails or roles.
+	body := w.Body.String()
+	if !strings.Contains(body, admin.FullName) || !strings.Contains(body, admin.ID.String()) {
+		t.Errorf("directory lacks the admin: %s", body)
+	}
+	for _, leak := range []string{admin.Email, "roles", "email"} {
+		if strings.Contains(body, leak) {
+			t.Errorf("directory shows %q: %s", leak, body)
+		}
 	}
 }
 

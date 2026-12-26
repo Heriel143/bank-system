@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
+	"go.opentelemetry.io/otel/propagation"
 )
 
 type AuditLog struct {
@@ -21,6 +22,48 @@ type AuditLog struct {
 	Client    string
 	RequestID string
 	TraceID   string
+}
+
+type CustomerPin struct {
+	UserID    uuid.UUID
+	PinHash   string
+	UpdatedAt time.Time
+}
+
+type Device struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	SecretHash    []byte
+	Name          string
+	FailedPins    int32
+	CreatedAt     time.Time
+	LastUsedAt    time.Time
+	RevokedAt     pgtype.Timestamptz
+	RevokeReason  pgtype.Text
+	BiometricHash []byte
+}
+
+type Outbox struct {
+	Seq          int64
+	EventID      uuid.UUID
+	Subject      string
+	Payload      []byte
+	TraceContext propagation.MapCarrier
+	CreatedAt    time.Time
+	PublishedAt  pgtype.Timestamptz
+}
+
+type PhoneChallenge struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	Purpose    string
+	CodeHash   []byte
+	Tries      int32
+	ExpiresAt  time.Time
+	TokenHash  []byte
+	VerifiedAt pgtype.Timestamptz
+	UsedAt     pgtype.Timestamptz
+	CreatedAt  time.Time
 }
 
 type RefreshToken struct {
@@ -63,6 +106,6 @@ type StaffRefreshToken struct {
 type User struct {
 	ID           uuid.UUID
 	Email        string
-	PasswordHash string
+	PasswordHash pgtype.Text
 	CreatedAt    time.Time
 }
