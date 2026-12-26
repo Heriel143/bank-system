@@ -79,6 +79,9 @@ type env struct {
 
 func setup(t *testing.T) env {
 	t.Helper()
+	if testing.Short() {
+		t.Skip("integration test")
+	}
 	ctx := context.Background()
 	appURL := strings.Replace(postgresURL, "payments:payments", "assistant_app:assistant_app", 1)
 	pool, err := postgres.NewPool(ctx, appURL, 5)

@@ -35,10 +35,13 @@ func TestTSh(t *testing.T) {
 }
 
 func TestStableMadeUpValues(t *testing.T) {
-	if digits(hash("token", "r1"), 20) != digits(hash("token", "r1"), 20) || len(digits(hash("x"), 20)) != 20 {
+	// Made twice from the same reference, on purpose: they must match.
+	first, again := digits(hash("token", "r1"), 20), digits(hash("token", "r1"), 20)
+	if first != again || len(digits(hash("x"), 20)) != 20 {
 		t.Fatal("tokens must be 20 digits, the same for the same reference")
 	}
-	if personNames(hash("MPESA", "255700111222")) != personNames(hash("MPESA", "255700111222")) {
+	name, nameAgain := personNames(hash("MPESA", "255700111222")), personNames(hash("MPESA", "255700111222"))
+	if name != nameAgain {
 		t.Fatal("made-up names must be stable")
 	}
 	if receipt("TIPS", "a", 12) == receipt("TIPS", "b", 12) {

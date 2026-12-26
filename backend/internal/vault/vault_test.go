@@ -24,6 +24,9 @@ const key, cvk = "a vault key for tests, thirty-two bytes or more", "a CVV key f
 
 func newVault(t *testing.T) (*vault.Service, *pgxpool.Pool) {
 	t.Helper()
+	if testing.Short() {
+		t.Skip("integration test")
+	}
 	pool, err := postgres.NewPool(context.Background(), postgresURL, 5)
 	if err != nil {
 		t.Fatal(err)
