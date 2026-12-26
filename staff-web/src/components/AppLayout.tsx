@@ -1,54 +1,93 @@
+import { useQuery } from '@tanstack/react-query'
 import {
-  AuditOutlined,
-  BankOutlined,
-  CheckSquareOutlined,
-  ClockCircleOutlined,
-  CreditCardOutlined,
-  CustomerServiceOutlined,
-  DashboardOutlined,
-  FieldTimeOutlined,
-  FileDoneOutlined,
-  LogoutOutlined,
-  PieChartOutlined,
-  SafetyCertificateOutlined,
-  ShopOutlined,
-  SwapOutlined,
-  TeamOutlined,
-  UserOutlined,
-  WalletOutlined,
-} from '@ant-design/icons'
-import { Avatar, Dropdown, Layout, Menu, Skeleton, Space, Tag, Typography } from 'antd'
-import { Suspense, useState, type ReactNode } from 'react'
-import { Outlet, useLocation, useNavigate } from 'react-router'
+  ArrowLeftRight,
+  Banknote,
+  ChartPie,
+  CircleCheck,
+  Clock,
+  FileCheck,
+  House,
+  Landmark,
+  LogOut,
+  MessagesSquare,
+  ShieldCheck,
+  Store,
+  Timer,
+  UserRound,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
+import { Suspense, type CSSProperties } from 'react'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { api } from '../api'
 import { useAuth, useMe } from '../auth/context'
-import { navFor, roleLabels } from '../auth/roles'
+import { can, navFor, navGroupLabels, roleLabels, type NavGroup, type NavItem } from '../auth/roles'
 import { useBranches } from '../lib/hooks'
 import { brand } from '../theme'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+} from './ui/sidebar'
+import { Skeleton } from './ui/skeleton'
 
-const icons: Record<string, ReactNode> = {
-  dashboard: <DashboardOutlined />,
-  kyc: <SafetyCertificateOutlined />,
-  customers: <UserOutlined />,
-  teller: <WalletOutlined />,
-  approvals: <CheckSquareOutlined />,
-  'loan-applications': <FileDoneOutlined />,
-  loans: <CreditCardOutlined />,
-  portfolio: <PieChartOutlined />,
-  transfers: <SwapOutlined />,
-  dormant: <ClockCircleOutlined />,
-  support: <CustomerServiceOutlined />,
-  vaults: <BankOutlined />,
-  staff: <TeamOutlined />,
-  branches: <ShopOutlined />,
-  jobs: <FieldTimeOutlined />,
+const icons: Record<string, LucideIcon> = {
+  dashboard: House,
+  kyc: ShieldCheck,
+  customers: UserRound,
+  support: MessagesSquare,
+  teller: Wallet,
+  approvals: CircleCheck,
+  transfers: ArrowLeftRight,
+  vaults: Landmark,
+  dormant: Clock,
+  'loan-applications': FileCheck,
+  loans: Banknote,
+  portfolio: ChartPie,
+  staff: Users,
+  branches: Store,
+  jobs: Timer,
 }
 
 /** selectedKey is the menu item for a path: the longest one that starts it. */
-function selectedKey(pathname: string, items: { key: string; path: string }[]): string[] {
-  const match = items
+function selectedKey(pathname: string, items: NavItem[]): string | undefined {
+  return items
     .filter((i) => (i.path === '/' ? pathname === '/' : pathname === i.path || pathname.startsWith(i.path + '/')))
-    .sort((a, b) => b.path.length - a.path.length)[0]
-  return match ? [match.key] : []
+    .sort((a, b) => b.path.length - a.path.length)[0]?.key
+}
+
+/** useCounts is what waits in the queues this person works: shown on the menu. */
+function useCounts(): Record<string, number> {
+  const me = useMe()
+  const dashboard = useQuery({
+    queryKey: ['dashboard'],
+    queryFn: api.dashboard,
+    refetchInterval: 30_000,
+    enabled: can(me.roles, 'documents.view') || can(me.roles, 'cash.approve'),
+  })
+  const support = useQuery({
+    queryKey: ['support-cases', 'open'],
+    queryFn: () => api.supportCases('open'),
+    refetchInterval: 30_000,
+    enabled: can(me.roles, 'support.answer'),
+  })
+  return {
+    kyc: dashboard.data?.kyc_waiting ?? 0,
+    approvals: dashboard.data?.approvals_waiting ?? 0,
+    support: support.data?.length ?? 0,
+  }
 }
 
 export function AppLayout() {
@@ -57,91 +96,109 @@ export function AppLayout() {
   const { branchName } = useBranches()
   const navigate = useNavigate()
   const location = useLocation()
-  const [collapsed, setCollapsed] = useState(false)
   const items = navFor(me.roles)
+  const selected = selectedKey(location.pathname, items)
+  const counts = useCounts()
+  const groups = [...new Set(items.map((i) => i.group))] as NavGroup[]
+
+  const signOut = () => {
+    // The next person to sign in starts on Today, not on this page.
+    navigate('/login', { replace: true })
+    void logout()
+  }
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Layout.Sider collapsible collapsed={collapsed} onCollapse={setCollapsed} breakpoint="lg" width={224}>
-        <div
-          style={{
-            height: 64,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: collapsed ? '0 24px' : '0 20px',
-            color: '#fff',
-            overflow: 'hidden',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <AuditOutlined style={{ fontSize: 22, color: brand.gold }} />
-          {!collapsed && (
-            <div style={{ lineHeight: 1.15 }}>
-              <div style={{ fontWeight: 700, fontSize: 16 }}>{brand.name}</div>
-              <div style={{ fontSize: 11, opacity: 0.75 }}>{brand.portalName}</div>
-            </div>
-          )}
-        </div>
-        <Menu
-          theme="dark"
-          mode="inline"
-          selectedKeys={selectedKey(location.pathname, items)}
-          items={items.map((i) => ({ key: i.key, icon: icons[i.key], label: i.label }))}
-          onClick={({ key }) => navigate(items.find((i) => i.key === key)!.path)}
-        />
-      </Layout.Sider>
-      <Layout>
-        <Layout.Header
-          style={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            alignItems: 'center',
-            padding: '0 24px',
-            borderBottom: `3px solid ${brand.gold}`,
-          }}
-        >
-          <Dropdown
-            menu={{
-              items: [
-                {
-                  key: 'logout',
-                  icon: <LogoutOutlined />,
-                  label: 'Sign out',
-                  onClick: () => {
-                    // The next person to sign in starts at the dashboard, not on this page.
-                    navigate('/login', { replace: true })
-                    void logout()
-                  },
-                },
-              ],
-            }}
-          >
-            <Space style={{ cursor: 'pointer' }}>
-              <Avatar style={{ background: brand.green }}>{me.full_name.charAt(0)}</Avatar>
-              <div style={{ lineHeight: 1.2 }}>
-                <Typography.Text strong>{me.full_name}</Typography.Text>
-                <br />
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {branchName(me.branch_id)}
-                </Typography.Text>
-              </div>
-              <span>
-                {me.roles.map((r) => (
-                  <Tag key={r} color="green" style={{ marginInlineEnd: 4 }}>
-                    {roleLabels[r]}
-                  </Tag>
-                ))}
+    <SidebarProvider style={{ '--sidebar-width': '16.5rem' } as CSSProperties}>
+      <Sidebar variant="floating" className="p-3 pr-0 [&_[data-slot=sidebar-inner]]:rounded-xl [&_[data-slot=sidebar-inner]]:border-0">
+        <SidebarHeader className="px-4 pt-5 pb-3">
+          <Link to="/" className="flex items-center gap-3 text-sidebar-foreground no-underline">
+            <span className="brand-tile grid size-10 place-items-center rounded-md font-bold text-[#181512]" aria-hidden="true">
+              {brand.name.charAt(0)}
+            </span>
+            <span className="leading-tight">
+              <span className="block text-[17px] font-bold text-white">{brand.name}</span>
+              <span className="block text-xs text-[#BDB3A7]">{brand.portalName}</span>
+            </span>
+          </Link>
+        </SidebarHeader>
+        <SidebarContent>
+          <nav aria-label="Main">
+            {groups.map((group) => (
+              <SidebarGroup key={group} className="py-1">
+                {navGroupLabels[group] && (
+                  <SidebarGroupLabel className="text-[11px] font-semibold tracking-[0.08em] text-[#A39889] uppercase">
+                    {navGroupLabels[group]}
+                  </SidebarGroupLabel>
+                )}
+                <SidebarMenu>
+                  {items
+                    .filter((i) => i.group === group)
+                    .map((item) => {
+                      const Icon = icons[item.key]
+                      const count = counts[item.key] ?? 0
+                      return (
+                        <SidebarMenuItem key={item.key}>
+                          <SidebarMenuButton
+                            asChild
+                            isActive={item.key === selected}
+                            className="h-10 rounded-full px-3 text-[14px] font-medium text-sidebar-foreground hover:text-white data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground"
+                          >
+                            <Link to={item.path}>
+                              {Icon && <Icon aria-hidden="true" />}
+                              <span>{item.label}</span>
+                            </Link>
+                          </SidebarMenuButton>
+                          {count > 0 && (
+                            <SidebarMenuBadge
+                              className="top-2.5 right-2 rounded-full bg-ember px-2 text-xs font-bold text-white peer-data-[active=true]/menu-button:bg-[#181512] peer-data-[active=true]/menu-button:text-white"
+                              aria-label={`${count} waiting`}
+                            >
+                              {count}
+                            </SidebarMenuBadge>
+                          )}
+                        </SidebarMenuItem>
+                      )
+                    })}
+                </SidebarMenu>
+              </SidebarGroup>
+            ))}
+          </nav>
+        </SidebarContent>
+        <SidebarFooter className="border-t border-sidebar-border px-4 py-4">
+          <DropdownMenu>
+            <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sidebar-accent text-sm font-bold text-white" aria-hidden="true">
+                {me.full_name.charAt(0)}
               </span>
-            </Space>
-          </Dropdown>
-        </Layout.Header>
-        <Layout.Content style={{ padding: 24, maxWidth: 1400, width: '100%', margin: '0 auto' }}>
-          <Suspense fallback={<Skeleton active />}>
+              <span className="min-w-0 leading-tight">
+                <span className="block truncate text-sm font-semibold text-white">{me.full_name}</span>
+                <span className="block truncate text-xs text-[#BDB3A7]">
+                  {me.roles.map((r) => roleLabels[r]).join(', ')}
+                </span>
+                <span className="block truncate text-xs text-[#BDB3A7]">{branchName(me.branch_id)}</span>
+              </span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="top" align="start" className="w-56">
+              <DropdownMenuItem onSelect={signOut}>
+                <LogOut aria-hidden="true" />
+                Sign out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </SidebarFooter>
+      </Sidebar>
+      <SidebarInset className="bg-background">
+        {/* On a phone the menu is a sheet: this opens it. */}
+        <div className="flex items-center gap-2 px-4 pt-4 md:hidden">
+          <SidebarTrigger aria-label="Open the menu" />
+          <span className="font-semibold">{brand.name}</span>
+        </div>
+        <div className="mx-auto w-full max-w-[1400px] p-5 md:p-7">
+          <Suspense fallback={<Skeleton className="h-64 w-full rounded-lg" />}>
             <Outlet />
           </Suspense>
-        </Layout.Content>
-      </Layout>
-    </Layout>
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   )
 }

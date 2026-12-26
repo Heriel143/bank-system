@@ -1,8 +1,9 @@
+/* Ant Design stays below Tailwind while screens move over (see main.tsx).
+   This must come before Tailwind's own order, or Ant Design lands on top. */
+@layer theme, base, antd, components, utilities;
+
 @import "tailwindcss";
 @import "tw-animate-css";
-
-/* Ant Design stays below Tailwind while screens move over (see main.tsx). */
-@layer theme, base, antd, components, utilities;
 
 /* The BOT app's own typeface, bundled: nothing loads from the web. */
 @font-face {
