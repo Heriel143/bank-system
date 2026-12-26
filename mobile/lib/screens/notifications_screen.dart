@@ -94,6 +94,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         context.push('/requests/${parts[1]}');
       case 'card':
         context.push('/cards?card=${parts[1]}');
+      case 'support':
+        context.push('/support');
     }
   }
 
@@ -132,6 +134,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       (NoticeKind.money, l.filterMoney),
       (NoticeKind.loans, l.filterLoans),
       (NoticeKind.security, l.filterSecurity),
+      (NoticeKind.support, l.filterSupport),
     ];
 
     return Scaffold(
@@ -239,6 +242,7 @@ class _KindSquare extends StatelessWidget {
       NoticeKind.money => (bot.sage, Icons.swap_vert),
       NoticeKind.loans => (bot.lilac, Icons.event_note_outlined),
       NoticeKind.security => (bot.peach, Icons.shield_outlined),
+      NoticeKind.support => (bot.lilac, Icons.support_agent),
     };
     return Container(
       width: 44,

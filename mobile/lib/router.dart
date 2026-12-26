@@ -19,6 +19,7 @@ import 'screens/recipients_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/shell.dart';
 import 'screens/statement_screen.dart';
+import 'screens/support_screen.dart';
 import 'screens/transfer_screens.dart';
 import 'state/providers.dart';
 
@@ -114,6 +115,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/kyc', builder: (_, _) => const KycScreen()),
       GoRoute(path: '/settings', redirect: (_, _) => '/profile'),
       GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),
+      GoRoute(path: '/support', builder: (_, _) => const SupportScreen()),
       GoRoute(path: '/security', builder: (_, _) => const SecurityScreen()),
       GoRoute(path: '/accounts', builder: (_, _) => const MyAccountsScreen()),
       GoRoute(path: '/accounts/open', builder: (_, _) => const OpenAccountScreen()),

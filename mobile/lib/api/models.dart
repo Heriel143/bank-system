@@ -1219,7 +1219,8 @@ class TrustedPhone {
 enum NoticeKind {
   money('money'),
   loans('loans'),
-  security('security');
+  security('security'),
+  support('support');
 
   const NoticeKind(this.wire);
   final String wire;
@@ -2127,4 +2128,162 @@ class CardView {
   final BankCard card;
   final int spentToday, dailyLimit;
   final List<CardPayment> activity;
+}
+
+// The support chat: BOT Assistant, and a person when it can't help.
+
+/// Who wrote a chat message.
+enum ChatRole {
+  customer('customer'),
+  assistant('assistant'),
+  staff('staff'),
+  system('system');
+
+  const ChatRole(this.wire);
+  final String wire;
+
+  static ChatRole parse(String? s) => ChatRole.values.firstWhere((r) => r.wire == s, orElse: () => ChatRole.system);
+}
+
+/// Something the assistant looked up and put in the chat: a loan, card,
+/// payment, transaction or account. [data] is the bank's own JSON for it.
+class ChatCard {
+  const ChatCard({required this.kind, required this.id, this.data = const {}});
+
+  factory ChatCard.fromJson(Map<String, dynamic> json) => ChatCard(
+    kind: json['kind'] as String? ?? '',
+    id: '${json['id'] ?? ''}',
+    data: json['data'] as Map<String, dynamic>? ?? const {},
+  );
+
+  final String kind, id;
+  final Map<String, dynamic> data;
+}
+
+/// A button the assistant suggests: it opens the app's own screen for it.
+class ChatAction {
+  const ChatAction({required this.kind, this.target = ''});
+
+  factory ChatAction.fromJson(Map<String, dynamic> json) =>
+      ChatAction(kind: json['kind'] as String? ?? '', target: json['target'] as String? ?? '');
+
+  final String kind; // open_loan, pay_loan, open_card, freeze_card, open_statement, ...
+  final String target; // the loan, card or account it's about, if any
+}
+
+class ChatMessage {
+  const ChatMessage({
+    required this.id,
+    required this.role,
+    required this.text,
+    required this.at,
+    this.cards = const [],
+    this.actions = const [],
+    this.staffName = '',
+  });
+
+  factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
+    id: json['id'] as String? ?? '',
+    role: ChatRole.parse(json['role'] as String?),
+    text: json['text'] as String? ?? '',
+    at: DateTime.tryParse(json['at'] as String? ?? '') ?? DateTime.now(),
+    cards: [for (final c in json['cards'] as List<dynamic>? ?? const []) ChatCard.fromJson(c as Map<String, dynamic>)],
+    actions: [
+      for (final a in json['actions'] as List<dynamic>? ?? const []) ChatAction.fromJson(a as Map<String, dynamic>),
+    ],
+    staffName: json['staff_name'] as String? ?? '',
+  );
+
+  final String id;
+  final ChatRole role;
+  final String text;
+  final DateTime at;
+  final List<ChatCard> cards;
+  final List<ChatAction> actions;
+  final String staffName; // a person's first name, on their messages
+}
+
+/// The chat: with the assistant, or with a person while a case is open.
+class Conversation {
+  const Conversation({
+    required this.id,
+    required this.status,
+    this.locale = 'en',
+    this.modelReady = true,
+    this.messages = const [],
+    this.caseStatus,
+  });
+
+  factory Conversation.fromJson(Map<String, dynamic> json) => Conversation(
+    id: json['id'] as String,
+    status: json['status'] as String? ?? 'assistant',
+    locale: json['locale'] as String? ?? 'en',
+    modelReady: json['model'] != 'unavailable',
+    messages: [
+      for (final m in json['messages'] as List<dynamic>? ?? const []) ChatMessage.fromJson(m as Map<String, dynamic>),
+    ],
+    caseStatus: (json['case'] as Map<String, dynamic>?)?['status'] as String?,
+  );
+
+  final String id;
+  final String status; // assistant, with_person or closed
+  final String locale;
+  final bool modelReady;
+  final List<ChatMessage> messages;
+  final String? caseStatus; // open or answered, while a person has the chat
+
+  bool get withPerson => status == 'with_person';
+}
+
+/// What arrives while BOT answers a message, in order.
+sealed class ChatEvent {
+  const ChatEvent();
+}
+
+/// The customer's message, as the bank kept it: a PIN typed by mistake is
+/// already [PIN] here.
+class ChatStarted extends ChatEvent {
+  const ChatStarted(this.message);
+  final ChatMessage message;
+}
+
+/// What the assistant is doing: "Looking at your loans…".
+class ChatStatus extends ChatEvent {
+  const ChatStatus(this.text);
+  final String text;
+}
+
+/// More of the answer's text.
+class ChatDelta extends ChatEvent {
+  const ChatDelta(this.text);
+  final String text;
+}
+
+/// The answer's whole text, instead of what came so far.
+class ChatReplace extends ChatEvent {
+  const ChatReplace(this.text);
+  final String text;
+}
+
+class ChatCardEvent extends ChatEvent {
+  const ChatCardEvent(this.card);
+  final ChatCard card;
+}
+
+class ChatActionEvent extends ChatEvent {
+  const ChatActionEvent(this.action);
+  final ChatAction action;
+}
+
+/// The answer, as kept; or the customer's message, when it went to a person.
+class ChatDone extends ChatEvent {
+  const ChatDone(this.message, {this.toPerson = false});
+  final ChatMessage message;
+  final bool toPerson;
+}
+
+/// The answer failed: model_unavailable, when the model is resting.
+class ChatFailed extends ChatEvent {
+  const ChatFailed(this.code);
+  final String code;
 }

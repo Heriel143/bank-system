@@ -279,6 +279,117 @@ class FakeBankApi implements BankApi {
   final noticeList = <Notice>[];
   int noticeCalls = 0;
 
+  // The support chat.
+
+  String chatStatus = 'assistant';
+  bool modelReady = true;
+  final chatMessages = <ChatMessage>[
+    ChatMessage(
+      id: 'g',
+      role: ChatRole.assistant,
+      text: 'Hi Amina! I\'m BOT. What do you need?',
+      at: DateTime(2026, 12, 26),
+    ),
+  ];
+  final chatSent = <String>[];
+
+  /// What each message sent gets back, in turn; then a short default.
+  final chatReplies = <List<ChatEvent>>[];
+
+  /// Thrown by the next message sent, then cleared.
+  ApiException? nextChatError;
+
+  Conversation get _chat => Conversation(
+    id: 'conv1',
+    status: chatStatus,
+    modelReady: modelReady,
+    messages: List.of(chatMessages),
+    caseStatus: chatStatus == 'with_person' ? 'open' : null,
+  );
+
+  /// A person at the bank answers.
+  void staffReply(String text, {String name = 'Neema'}) => chatMessages.add(
+    ChatMessage(id: 's${chatMessages.length}', role: ChatRole.staff, text: text, staffName: name, at: DateTime.now()),
+  );
+
+  @override
+  Future<Conversation> startChat(String locale) async {
+    calls.add('startChat $locale');
+    return _chat;
+  }
+
+  @override
+  Stream<ChatEvent> sendChat(String conversationId, String text, {required String idempotencyKey}) async* {
+    calls.add('sendChat');
+    chatSent.add(text);
+    final err = nextChatError;
+    if (err != null) {
+      nextChatError = null;
+      throw err;
+    }
+    final mine = ChatMessage(id: 'c${chatMessages.length}', role: ChatRole.customer, text: text, at: DateTime.now());
+    chatMessages.add(mine);
+    yield ChatStarted(mine);
+    if (chatStatus == 'with_person') {
+      yield ChatDone(mine, toPerson: true);
+      return;
+    }
+    final events = chatReplies.isEmpty
+        ? [
+            const ChatStatus('Looking at your accounts…'),
+            const ChatDelta('All good.'),
+            ChatDone(ChatMessage(id: 'a', role: ChatRole.assistant, text: 'All good.', at: DateTime.now())),
+          ]
+        : chatReplies.removeAt(0);
+    for (final e in events) {
+      await Future<void>.delayed(Duration.zero);
+      if (e is ChatDone && e.message.role == ChatRole.assistant) {
+        chatMessages.add(
+          ChatMessage(
+            id: 'a${chatMessages.length}',
+            role: e.message.role,
+            text: e.message.text,
+            at: e.message.at,
+            cards: e.message.cards,
+            actions: e.message.actions,
+          ),
+        );
+      }
+      yield e;
+    }
+  }
+
+  @override
+  Future<Conversation> askPerson(String conversationId, {String note = ''}) async {
+    calls.add('askPerson');
+    if (chatStatus != 'with_person') {
+      chatStatus = 'with_person';
+      chatMessages.add(
+        ChatMessage(
+          id: 'q${chatMessages.length}',
+          role: ChatRole.system,
+          text: "You're in the queue. A person from Kilele Bank will reply here.",
+          at: DateTime.now(),
+        ),
+      );
+    }
+    return _chat;
+  }
+
+  @override
+  Future<Conversation> endPerson(String conversationId) async {
+    calls.add('endPerson');
+    chatStatus = 'assistant';
+    return _chat;
+  }
+
+  @override
+  Future<void> closeChat(String conversationId) async {
+    calls.add('closeChat');
+    chatStatus = 'assistant';
+    chatMessages.removeRange(1, chatMessages.length);
+  }
+
   @override
   Future<NoticePage> notices({NoticeKind? kind, String? cursor, int limit = 20}) async {
     noticeCalls++;

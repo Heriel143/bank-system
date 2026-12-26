@@ -104,6 +104,7 @@ Map<String, String> serverFieldErrors(AppLocalizations l, ApiException e) => {
 String errorText(AppLocalizations l, Object error) {
   if (error is ApiException) {
     if (error.isNetwork) return l.networkError;
+    if (error.code == 'assistant_busy') return l.errAssistantBusy;
     if (error.status == 429) return l.tooManyRequests;
     switch (error.code) {
       case 'kyc_documents_missing':
@@ -217,6 +218,12 @@ String errorText(AppLocalizations l, Object error) {
         return l.errConfirmRequired;
       case 'biometric_off':
         return l.errBiometricOff;
+      case 'reply_in_progress':
+        return l.errReplyInProgress;
+      case 'conversation_closed':
+        return l.errConversationClosed;
+      case 'model_unavailable':
+        return l.assistantResting;
     }
     // The app's own mistake, not the customer's: sending again makes a new key.
     if (error.fields.containsKey('idempotency_key')) return l.errTransferIncomplete;

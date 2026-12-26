@@ -340,6 +340,80 @@ void main() {
         expect(find.byKey(const Key('confirm-pin')), findsOneWidget);
       });
 
+      testWidgets('Support: an answer with every kind of card, then a person', (tester) async {
+        final api = richBank();
+        final cards = [
+          const ChatCard(kind: 'loan', id: 'ln1', data: supportLoanJson),
+          const ChatCard(
+            kind: 'card',
+            id: 'cv1',
+            data: {'id': 'cv1', 'last4': '4821', 'name': 'AMINA J.', 'status': 'active', 'frozen': true},
+          ),
+          ChatCard(
+            kind: 'payment',
+            id: 'p1',
+            data: {
+              'id': 'p1',
+              'kind': 'gepg',
+              'amount': 4500000,
+              'currency': 'TZS',
+              'target_name': 'Tanzania Revenue Authority, a very long payee name',
+              'status': 'sent',
+              'created_at': '2026-12-20T08:00:00Z',
+            },
+          ),
+          const ChatCard(
+            kind: 'transaction',
+            id: '41',
+            data: {
+              'id': 41,
+              'account_id': 'acc1',
+              'description': 'Loan repayment LN0000001, instalment 1 of 12',
+              'direction': 'debit',
+              'amount': 18336000,
+              'currency': 'TZS',
+              'at': '2026-12-04T05:00:00Z',
+            },
+          ),
+          const ChatCard(
+            kind: 'account',
+            id: 'acc1',
+            data: {'id': 'acc1', 'account_number': '0010000000017', 'balance': 500000000, 'currency': 'TZS'},
+          ),
+        ];
+        api.chatReplies.add([
+          const ChatStatus('Looking at your payments…'),
+          const ChatDelta('Here is what I found, with a long enough answer to wrap over a few lines.'),
+          ChatDone(
+            ChatMessage(
+              id: 'a1',
+              role: ChatRole.assistant,
+              text: 'Here is what I found, with a long enough answer to wrap over a few lines.',
+              at: DateTime(2026, 12, 26),
+              cards: cards,
+              actions: const [
+                ChatAction(kind: 'open_loan', target: 'ln1'),
+                ChatAction(kind: 'freeze_card', target: 'cv1'),
+                ChatAction(kind: 'talk_to_person'),
+              ],
+            ),
+          ),
+        ]);
+        await tester.pumpWidget(testApp(api, store: store()));
+        await tester.pumpAndSettle();
+        await visit(tester, 'tab-profile', 'Profile');
+        await visit(tester, 'profile-support', 'Support');
+        await tester.enterText(find.byKey(const Key('support-input')), 'What happened on 4 Dec?');
+        await visit(tester, 'support-send', 'Support: an answer');
+        expect(find.byKey(const Key('support-card-payment-p1')), findsOneWidget);
+        await visit(tester, 'support-person', 'Support: with a person');
+        api.staffReply('Hello Amina, I have looked at it: that was your first loan instalment.');
+        await tester.pump(const Duration(seconds: 21));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'Support: a reply');
+        expect(find.byKey(const Key('support-staff-name')), findsOneWidget);
+      });
+
       testWidgets('Welcome, and the phone check', (tester) async {
         await tester.pumpWidget(testApp(FakeBankApi(), store: store()));
         await tester.pumpAndSettle();
@@ -359,3 +433,15 @@ void main() {
     });
   }
 }
+
+const supportLoanJson = <String, dynamic>{
+  'id': 'ln1',
+  'number': 'LN0000001',
+  'status': 'active',
+  'principal': 100000000,
+  'instalment': 9167999,
+  'days_in_arrears': 12,
+  'overdue': 9351359,
+  'product': {'id': 'lp1', 'name': 'Salary Loan', 'currency': 'TZS'},
+  'next_due': {'number': 1, 'due_date': '2027-01-04', 'payment': 9351359, 'status': 'overdue'},
+};

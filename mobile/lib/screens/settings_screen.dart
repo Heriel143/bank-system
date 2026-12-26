@@ -169,6 +169,16 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => context.push('/security'),
                 ),
               ]),
+            group(l.supportTitle, [
+              BotTile(
+                key: const Key('profile-support'),
+                icon: Icons.support_agent,
+                title: l.supportTitle,
+                subtitle: l.supportTileBody,
+                trailing: chevron(),
+                onTap: () => context.push('/support'),
+              ),
+            ]),
             group(l.appearance, [
               Padding(
                 padding: const EdgeInsets.all(8),

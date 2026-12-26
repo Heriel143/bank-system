@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'api_exception.dart';
 import 'auth_interceptor.dart';
 import 'models.dart';
+import 'sse.dart';
 import 'token_store.dart';
 
 /// Everything the app asks of the bank. Screens see only this, so tests can
@@ -89,6 +90,24 @@ abstract class BankApi {
   Future<NoticePage> notices({NoticeKind? kind, String? cursor, int limit});
   Future<int> unreadNotices();
   Future<void> markNoticesRead();
+
+  // The support chat: BOT Assistant, or a person.
+
+  /// The customer's chat: the open one, or a new one, greeted in [locale].
+  Future<Conversation> startChat(String locale);
+
+  /// Sends [text] and streams the answer. [idempotencyKey] is one per message,
+  /// kept when it's sent again: it's answered once.
+  Stream<ChatEvent> sendChat(String conversationId, String text, {required String idempotencyKey});
+
+  /// Asks a person to answer the chat: opens a support case.
+  Future<Conversation> askPerson(String conversationId, {String note = ''});
+
+  /// Back to the assistant: the case closes.
+  Future<Conversation> endPerson(String conversationId);
+
+  /// Ends the chat: the next one starts afresh.
+  Future<void> closeChat(String conversationId);
 
   Future<List<Branch>> branches();
 
@@ -1061,4 +1080,70 @@ class HttpBankApi implements BankApi {
   @override
   Future<void> markNoticesRead() =>
       _call(() => dio.post<dynamic>('/v1/notifications/read', data: {'all': true}), (_) {});
+
+  @override
+  Future<Conversation> startChat(String locale) => _call(
+    () => dio.post<dynamic>('/v1/assistant/conversations', data: {'locale': locale}),
+    (d) => Conversation.fromJson(_map(d)),
+  );
+
+  @override
+  Stream<ChatEvent> sendChat(String conversationId, String text, {required String idempotencyKey}) async* {
+    final Response<ResponseBody> res;
+    try {
+      res = await dio.post<ResponseBody>(
+        '/v1/assistant/conversations/$conversationId/messages',
+        data: {'text': text},
+        options: Options(
+          responseType: ResponseType.stream,
+          headers: {'Idempotency-Key': idempotencyKey, 'Accept': 'text/event-stream'},
+          // A minute of thinking, at most; events come well before that.
+          receiveTimeout: const Duration(seconds: 95),
+        ),
+      );
+    } on DioException catch (e) {
+      throw await _streamError(e);
+    }
+    try {
+      yield* chatEvents(res.data!.stream);
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  /// An error answered to a streamed request: its body is still a stream.
+  static Future<ApiException> _streamError(DioException e) async {
+    final r = e.response;
+    if (r?.data is! ResponseBody) return ApiException.fromDio(e);
+    Object? data;
+    try {
+      final bytes = await (r!.data as ResponseBody).stream.fold<List<int>>([], (a, b) => a..addAll(b));
+      data = jsonDecode(utf8.decode(bytes));
+    } on Object {
+      data = null;
+    }
+    return ApiException.fromDio(
+      DioException(
+        requestOptions: e.requestOptions,
+        type: e.type,
+        response: Response<dynamic>(requestOptions: e.requestOptions, statusCode: r!.statusCode, data: data),
+      ),
+    );
+  }
+
+  @override
+  Future<Conversation> askPerson(String conversationId, {String note = ''}) => _call(
+    () => dio.post<dynamic>('/v1/assistant/conversations/$conversationId/person', data: {'note': note}),
+    (d) => Conversation.fromJson(_map(d)),
+  );
+
+  @override
+  Future<Conversation> endPerson(String conversationId) => _call(
+    () => dio.post<dynamic>('/v1/assistant/conversations/$conversationId/end'),
+    (d) => Conversation.fromJson(_map(d)),
+  );
+
+  @override
+  Future<void> closeChat(String conversationId) =>
+      _call(() => dio.delete<dynamic>('/v1/assistant/conversations/$conversationId'), (_) {});
 }
