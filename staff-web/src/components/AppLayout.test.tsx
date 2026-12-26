@@ -59,7 +59,7 @@ describe('navigation by role', () => {
     renderAs(['admin'])
     expect(menuLabels()).toEqual([
       'Dashboard', 'KYC queue', 'Customers', 'Loan applications', 'Loans', 'Loan portfolio',
-      'Dormant accounts', 'Vaults', 'Staff', 'Branches', 'Jobs',
+      'Dormant accounts', 'Support', 'Vaults', 'Staff', 'Branches', 'Jobs',
     ])
     expect(screen.getByText('Head office')).toBeInTheDocument()
   })
@@ -72,7 +72,7 @@ describe('navigation by role', () => {
   it('shows a branch manager approvals and dormant accounts, but not jobs', () => {
     renderAs(['branch_manager'])
     expect(menuLabels()).toEqual([
-      'Dashboard', 'KYC queue', 'Customers', 'Approvals', 'Loan applications', 'Loans', 'Loan portfolio', 'Dormant accounts', 'Vaults',
+      'Dashboard', 'KYC queue', 'Customers', 'Approvals', 'Loan applications', 'Loans', 'Loan portfolio', 'Dormant accounts', 'Support', 'Vaults',
     ])
   })
 

@@ -25,6 +25,7 @@ export const navItems: NavItem[] = [
   { key: 'portfolio', path: '/loans/portfolio', label: 'Loan portfolio', roles: ['loan_officer', 'branch_manager', 'admin'] },
   { key: 'transfers', path: '/transfers/reviews', label: 'Transfer reviews', roles: ['reviewer'] },
   { key: 'dormant', path: '/accounts/dormant', label: 'Dormant accounts', roles: ['branch_manager', 'admin'] },
+  { key: 'support', path: '/support', label: 'Support', roles: ['branch_manager', 'admin'] },
   { key: 'vaults', path: '/vaults', label: 'Vaults', roles: ['branch_manager', 'admin'] },
   { key: 'staff', path: '/admin/staff', label: 'Staff', roles: ['admin'] },
   { key: 'branches', path: '/admin/branches', label: 'Branches', roles: ['admin'] },
@@ -54,6 +55,7 @@ export const permissions = {
   'loan.repay': ['teller'],
   'loan.writeoff.propose': ['branch_manager'],
   'loan.writeoff.confirm': ['admin'],
+  'support.answer': ['branch_manager', 'admin'],
 } satisfies Record<string, Role[]>
 
 export type Permission = keyof typeof permissions

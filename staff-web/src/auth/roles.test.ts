@@ -14,13 +14,13 @@ describe('navFor', () => {
 
   it('gives a branch manager approvals, dormant accounts and the vault', () => {
     expect(keys(['branch_manager'])).toEqual([
-      'dashboard', 'kyc', 'customers', 'approvals', 'loan-applications', 'loans', 'portfolio', 'dormant', 'vaults',
+      'dashboard', 'kyc', 'customers', 'approvals', 'loan-applications', 'loans', 'portfolio', 'dormant', 'support', 'vaults',
     ])
   })
 
   it('gives an admin staff, branches and jobs, but no till', () => {
     expect(keys(['admin'])).toEqual([
-      'dashboard', 'kyc', 'customers', 'loan-applications', 'loans', 'portfolio', 'dormant', 'vaults', 'staff', 'branches', 'jobs',
+      'dashboard', 'kyc', 'customers', 'loan-applications', 'loans', 'portfolio', 'dormant', 'support', 'vaults', 'staff', 'branches', 'jobs',
     ])
   })
 

@@ -26,6 +26,8 @@ export const codeMessages: Record<string, string> = {
   not_loss: 'Only a loan classed as loss (over 360 days in arrears) can be written off.',
   no_write_off_proposal: 'A branch manager must propose the write-off first.',
   own_proposal: 'Someone other than the manager who proposed this write-off must confirm it.',
+  // Support.
+  case_closed: 'This case is closed: the customer is back with BOT Assistant. Your reply was not sent.',
   already_proposed: 'This write-off is already proposed: it is waiting for an admin to confirm it.',
 }
 
