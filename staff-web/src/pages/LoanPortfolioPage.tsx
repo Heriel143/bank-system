@@ -1,14 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, Card, Col, Progress, Row, Select, Skeleton, Statistic, Table, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api'
 import type { ClassBook, Loan } from '../api/types'
 import { useMe } from '../auth/context'
+import { DataTable } from '../components/DataTable'
+import { FilterSelect } from '../components/FilterSelect'
+import { ErrorAlert, LoadingButton, Panel, Stat } from '../components/kit'
 import { ClassTag } from '../components/LoanBits'
 import { Money } from '../components/Money'
 import { PageHeader } from '../components/PageHeader'
-import { errorMessage } from '../lib/errors'
+import { Pill } from '../components/StatusTag'
+import { Skeleton } from '../components/ui/skeleton'
+import { TableCell, TableRow } from '../components/ui/table'
 import { useBranches, useStaffNames } from '../lib/hooks'
 import { classInfo, formatBps, loanClasses } from '../lib/loans'
 import { formatMoney } from '../lib/money'
@@ -24,33 +28,31 @@ function LossLoans({ branch }: { branch: string }) {
     queryFn: () => api.loans({ status: 'active', classification: 'loss', branch }),
   })
   return (
-    <Card title="Loss loans and write-offs" extra={<Typography.Text type="secondary">A manager proposes, an admin confirms</Typography.Text>}>
-      {error && <Alert type="error" showIcon title={errorMessage(error)} />}
-      <Table<Loan>
+    <Panel title="Loss loans and write-offs" extra={<span className="text-[13px] text-muted-foreground">A manager proposes, an admin confirms</span>}>
+      <ErrorAlert error={error} />
+      <DataTable<Loan>
         rowKey="id"
-        size="small"
         loading={isLoading}
-        dataSource={data ?? []}
-        pagination={false}
-        locale={{ emptyText: 'No loans are classed as loss.' }}
+        rows={data ?? []}
+        empty="No loans are classed as loss."
         columns={[
-          { title: 'Loan', render: (_, l) => <Link to={`/loans/${l.id}`}>{l.number}</Link> },
-          { title: 'Customer', render: (_, l) => l.customer_name ?? '—' },
-          { title: 'Branch', render: (_, l) => branchName(l.branch_id) },
-          { title: 'Days behind', align: 'right', render: (_, l) => l.days_in_arrears },
-          { title: 'Outstanding', align: 'right', render: (_, l) => <Money amount={l.outstanding} currency={l.product.currency} /> },
+          { title: 'Loan', render: (l) => <Link className="font-semibold" to={`/loans/${l.id}`}>{l.number}</Link> },
+          { title: 'Customer', render: (l) => l.customer_name ?? '—' },
+          { title: 'Branch', render: (l) => branchName(l.branch_id) },
+          { title: 'Days behind', align: 'right', render: (l) => l.days_in_arrears },
+          { title: 'Outstanding', align: 'right', render: (l) => <Money amount={l.outstanding} currency={l.product.currency} /> },
           {
             title: 'Write-off',
-            render: (_, l) =>
+            render: (l) =>
               l.write_off_proposed_by ? (
-                <Tag color="magenta">Proposed by {staffName(l.write_off_proposed_by)}: waiting for an admin</Tag>
+                <Pill tone="bad">Proposed by {staffName(l.write_off_proposed_by)}: waiting for an admin</Pill>
               ) : (
-                <Tag>Not proposed</Tag>
+                <Pill tone="neutral">Not proposed</Pill>
               ),
           },
         ]}
       />
-    </Card>
+    </Panel>
   )
 }
 
@@ -78,6 +80,8 @@ export function LoanPortfolioPage() {
   const linkTo = (classification: string) =>
     `/loans?status=active&classification=${classification}${branch ? `&branch=${branch}` : ''}`
 
+  const bar: Record<string, string> = { green: 'bg-money-in', gold: 'bg-peach', orange: 'bg-ember', volcano: 'bg-destructive/80', red: 'bg-destructive' }
+
   return (
     <>
       <PageHeader
@@ -86,94 +90,105 @@ export function LoanPortfolioPage() {
         extra={
           <>
             {headOffice && (
-              <Select
-                aria-label="Branch"
-                style={{ width: 200, marginRight: 8 }}
+              <FilterSelect
+                label="Branch"
+                className="w-[200px] bg-card"
                 value={branch}
                 onChange={setBranch}
                 options={[{ value: '', label: 'Every branch' }, ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.name }))]}
               />
             )}
-            <Button onClick={() => void refetch()} loading={isFetching}>Refresh</Button>
+            <LoadingButton variant="outline" onClick={() => void refetch()} loading={isFetching}>
+              Refresh
+            </LoadingButton>
           </>
         }
       />
-      {error && <Alert type="error" showIcon title={errorMessage(error)} style={{ marginBottom: 16 }} />}
-      {isLoading && <Skeleton active />}
+      <ErrorAlert error={error} className="mb-4" />
+      {isLoading && <Skeleton className="h-64 w-full rounded-lg" />}
       {p && (
-        <>
-          <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-            <Col xs={12} lg={6}>
-              <Card><Statistic title="Active loans" value={p.loans} /></Card>
-            </Col>
-            <Col xs={12} lg={6}>
-              <Card><Statistic title="Outstanding" value={formatMoney(p.outstanding, CURRENCY)} /></Card>
-            </Col>
-            <Col xs={12} lg={6}>
-              <Card>
-                <Statistic title="Provision required" value={formatMoney(p.provision, CURRENCY)} />
-                {p.allowance !== undefined && (
-                  <Typography.Text type="secondary">
-                    Allowance in the books: {formatMoney(p.allowance, CURRENCY)}
-                    {p.provisioned_for ? ` (month-end ${p.provisioned_for})` : ''}
-                  </Typography.Text>
-                )}
-              </Card>
-            </Col>
-            <Col xs={12} lg={6}>
-              <Card>
-                <Statistic
-                  title="PAR30"
-                  value={formatBps(p.par30_bps)}
-                  styles={{ content: p.par30_bps > 500 ? { color: '#cf1322' } : undefined }}
-                />
-                <Typography.Text type="secondary">{formatMoney(p.par30, CURRENCY)} more than 30 days behind</Typography.Text>
-              </Card>
-            </Col>
-          </Row>
-          <Card title="By classification" style={{ marginBottom: 16 }}>
-            <Table<ClassBook>
+        <div className="grid gap-4">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <Panel className="glow">
+              <Stat title="Active loans" value={p.loans} />
+            </Panel>
+            <Panel>
+              <Stat title="Outstanding" value={formatMoney(p.outstanding, CURRENCY)} />
+            </Panel>
+            <Panel>
+              <Stat
+                title="Provision required"
+                value={formatMoney(p.provision, CURRENCY)}
+                note={
+                  p.allowance !== undefined &&
+                  `Allowance in the books: ${formatMoney(p.allowance, CURRENCY)}${p.provisioned_for ? ` (month-end ${p.provisioned_for})` : ''}`
+                }
+              />
+            </Panel>
+            <Panel>
+              <Stat
+                title="PAR30"
+                value={<span className={p.par30_bps > 500 ? 'text-destructive' : undefined}>{formatBps(p.par30_bps)}</span>}
+                note={`${formatMoney(p.par30, CURRENCY)} more than 30 days behind`}
+              />
+            </Panel>
+          </div>
+          <Panel title="By classification">
+            <DataTable<ClassBook>
               rowKey="classification"
-              size="small"
-              dataSource={rows}
-              pagination={false}
+              rows={rows}
               columns={[
-                { title: 'Class', render: (_, c) => <ClassTag value={c.classification} /> },
-                { title: 'Days behind', render: (_, c) => classInfo(c.classification).days },
+                { title: 'Class', render: (c) => <ClassTag value={c.classification} /> },
+                { title: 'Days behind', render: (c) => classInfo(c.classification).days },
                 {
                   title: 'Loans',
                   align: 'right',
-                  render: (_, c) => (c.loans > 0 ? <Link to={linkTo(c.classification)}>{c.loans}</Link> : 0),
+                  render: (c) => (c.loans > 0 ? <Link className="font-semibold" to={linkTo(c.classification)}>{c.loans}</Link> : 0),
                 },
-                { title: 'Outstanding', align: 'right', render: (_, c) => <Money amount={c.outstanding} currency={CURRENCY} /> },
+                { title: 'Outstanding', align: 'right', render: (c) => <Money amount={c.outstanding} currency={CURRENCY} /> },
                 {
                   title: 'Share of the book',
-                  width: 200,
-                  render: (_, c) => (
-                    <Progress
-                      size="small"
-                      percent={p.outstanding > 0 ? Math.round((c.outstanding * 1000) / p.outstanding) / 10 : 0}
-                      strokeColor={{ green: '#52c41a', gold: '#faad14', orange: '#fa8c16', volcano: '#fa541c', red: '#f5222d' }[classInfo(c.classification).color]}
-                    />
-                  ),
+                  width: 220,
+                  render: (c) => {
+                    const pct = p.outstanding > 0 ? Math.round((c.outstanding * 1000) / p.outstanding) / 10 : 0
+                    return (
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
+                          role="progressbar"
+                          aria-valuenow={pct}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-label={`${classInfo(c.classification).label}: share of the book`}
+                        >
+                          <div className={`h-full rounded-full ${bar[classInfo(c.classification).color] ?? 'bg-primary'}`} style={{ width: `${pct}%` }} />
+                        </div>
+                        <span className="w-12 text-right text-xs tabular">{pct}%</span>
+                      </div>
+                    )
+                  },
                 },
-                { title: 'Provision rate', align: 'right', render: (_, c) => (c.loans > 0 ? formatBps(c.provision_bps) : '—') },
-                { title: 'Provision', align: 'right', render: (_, c) => <Money amount={c.provision} currency={CURRENCY} /> },
+                { title: 'Provision rate', align: 'right', render: (c) => (c.loans > 0 ? formatBps(c.provision_bps) : '—') },
+                { title: 'Provision', align: 'right', render: (c) => <Money amount={c.provision} currency={CURRENCY} /> },
               ]}
-              summary={() => (
-                <Table.Summary.Row>
-                  <Table.Summary.Cell index={0} colSpan={2}><b>Total</b></Table.Summary.Cell>
-                  <Table.Summary.Cell index={2} align="right"><b>{p.loans}</b></Table.Summary.Cell>
-                  <Table.Summary.Cell index={3} align="right"><b><Money amount={p.outstanding} currency={CURRENCY} /></b></Table.Summary.Cell>
-                  <Table.Summary.Cell index={4} />
-                  <Table.Summary.Cell index={5} />
-                  <Table.Summary.Cell index={6} align="right"><b><Money amount={p.provision} currency={CURRENCY} /></b></Table.Summary.Cell>
-                </Table.Summary.Row>
-              )}
+              footer={
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={2}>Total</TableCell>
+                  <TableCell className="text-right">{p.loans}</TableCell>
+                  <TableCell className="text-right">
+                    <Money amount={p.outstanding} currency={CURRENCY} />
+                  </TableCell>
+                  <TableCell />
+                  <TableCell />
+                  <TableCell className="text-right">
+                    <Money amount={p.provision} currency={CURRENCY} />
+                  </TableCell>
+                </TableRow>
+              }
             />
-          </Card>
+          </Panel>
           <LossLoans branch={headOffice ? branch : ''} />
-        </>
+        </div>
       )}
     </>
   )

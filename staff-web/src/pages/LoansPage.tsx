@@ -1,14 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, Card, Select, Space, Table, Tag, Typography } from 'antd'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api'
 import type { Loan } from '../api/types'
 import { useMe } from '../auth/context'
+import { DataTable, type Column } from '../components/DataTable'
+import { FilterSelect } from '../components/FilterSelect'
+import { ErrorAlert, LoadingButton, Panel } from '../components/kit'
 import { ClassTag } from '../components/LoanBits'
 import { Money } from '../components/Money'
 import { PageHeader } from '../components/PageHeader'
-import { StatusTag } from '../components/StatusTag'
-import { errorMessage } from '../lib/errors'
+import { Pill, StatusTag } from '../components/StatusTag'
 import { formatDate } from '../lib/format'
 import { useBranches } from '../lib/hooks'
 import { loanClasses } from '../lib/loans'
@@ -42,88 +43,91 @@ export function LoansPage() {
     setParams(next)
   }
 
+  const columns: Column<Loan>[] = [
+    { title: 'Loan', render: (l) => <Link className="font-semibold" to={`/loans/${l.id}`}>{l.number}</Link> },
+    {
+      title: 'Customer',
+      render: (l) => (
+        <>
+          <Link to={`/customers/${l.customer_id}`}>{l.customer_name || 'Open'}</Link>
+          <div className="text-xs text-muted-foreground">{l.customer_number}</div>
+        </>
+      ),
+    },
+    { title: 'Product', render: (l) => l.product.name },
+    ...(headOffice ? [{ title: 'Branch', render: (l: Loan) => branches.branchName(l.branch_id) }] : []),
+    { title: 'Principal', align: 'right', render: (l) => <Money amount={l.principal} currency={l.product.currency} /> },
+    { title: 'Outstanding', align: 'right', render: (l) => <Money amount={l.outstanding} currency={l.product.currency} /> },
+    {
+      title: 'Overdue',
+      align: 'right',
+      render: (l) =>
+        l.status === 'active' && l.overdue > 0 ? (
+          <span className="text-destructive">
+            <Money amount={l.overdue} currency={l.product.currency} />
+          </span>
+        ) : (
+          '—'
+        ),
+    },
+    {
+      title: 'Days behind',
+      align: 'right',
+      render: (l) => (l.days_in_arrears > 0 ? <span className="text-destructive">{l.days_in_arrears}</span> : 0),
+    },
+    { title: 'Class', render: (l) => <ClassTag value={l.classification} /> },
+    {
+      title: 'Status',
+      render: (l) => (
+        <span className="flex flex-wrap gap-1">
+          <StatusTag value={l.status} />
+          {l.write_off_proposed_by && l.status === 'active' && <Pill tone="bad">Write-off proposed</Pill>}
+        </span>
+      ),
+    },
+    { title: 'Disbursed', render: (l) => formatDate(l.disbursed_at) },
+  ]
+
   return (
     <>
       <PageHeader
         title="Loans"
         subtitle={headOffice ? 'Every branch’s loans.' : `Loans at ${branches.branchName(me.branch_id)}.`}
-        extra={<Button onClick={() => void refetch()} loading={isFetching}>Refresh</Button>}
+        extra={
+          <LoadingButton variant="outline" onClick={() => void refetch()} loading={isFetching}>
+            Refresh
+          </LoadingButton>
+        }
       />
-      <Space wrap style={{ marginBottom: 16 }}>
-        <Select
-          aria-label="Status"
-          style={{ width: 160 }}
+      <div className="mb-4 flex flex-wrap gap-2">
+        <FilterSelect
+          label="Status"
+          className="w-[160px] bg-card"
           value={status}
           onChange={(v) => set('status', v)}
           options={[{ value: 'all', label: 'Any status' }, ...loanStatuses]}
         />
-        <Select
-          aria-label="Classification"
-          style={{ width: 220 }}
+        <FilterSelect
+          label="Classification"
+          className="w-[240px] bg-card"
           value={classification}
           onChange={(v) => set('classification', v)}
           options={[{ value: '', label: 'Any class' }, ...loanClasses.map((c) => ({ value: c.value, label: `${c.label} (${c.days})` }))]}
         />
         {headOffice && (
-          <Select
-            aria-label="Branch"
-            style={{ width: 200 }}
+          <FilterSelect
+            label="Branch"
+            className="w-[200px] bg-card"
             value={branch}
             onChange={(v) => set('branch', v)}
             options={[{ value: '', label: 'Every branch' }, ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.name }))]}
           />
         )}
-      </Space>
-      {error && <Alert type="error" showIcon title={errorMessage(error)} style={{ marginBottom: 16 }} />}
-      <Card>
-        <Table<Loan>
-          rowKey="id"
-          loading={isLoading}
-          dataSource={data ?? []}
-          pagination={{ pageSize: 25, hideOnSinglePage: true }}
-          scroll={{ x: 1200 }}
-          locale={{ emptyText: 'No loans match.' }}
-          columns={[
-            { title: 'Loan', render: (_, l) => <Link to={`/loans/${l.id}`}>{l.number}</Link> },
-            {
-              title: 'Customer',
-              render: (_, l) => (
-                <>
-                  <Link to={`/customers/${l.customer_id}`}>{l.customer_name || 'Open'}</Link>
-                  <br />
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>{l.customer_number}</Typography.Text>
-                </>
-              ),
-            },
-            { title: 'Product', render: (_, l) => l.product.name },
-            ...(headOffice ? [{ title: 'Branch', render: (_: unknown, l: Loan) => branches.branchName(l.branch_id) }] : []),
-            { title: 'Principal', align: 'right' as const, render: (_, l) => <Money amount={l.principal} currency={l.product.currency} /> },
-            { title: 'Outstanding', align: 'right' as const, render: (_, l) => <Money amount={l.outstanding} currency={l.product.currency} /> },
-            {
-              title: 'Overdue',
-              align: 'right' as const,
-              render: (_, l) =>
-                l.status === 'active' && l.overdue > 0 ? <Typography.Text type="danger"><Money amount={l.overdue} currency={l.product.currency} /></Typography.Text> : '—',
-            },
-            {
-              title: 'Days behind',
-              align: 'right' as const,
-              render: (_, l) => (l.days_in_arrears > 0 ? <Typography.Text type="danger">{l.days_in_arrears}</Typography.Text> : 0),
-            },
-            { title: 'Class', render: (_, l) => <ClassTag value={l.classification} /> },
-            {
-              title: 'Status',
-              render: (_, l) => (
-                <>
-                  <StatusTag value={l.status} />
-                  {l.write_off_proposed_by && l.status === 'active' && <Tag color="magenta">Write-off proposed</Tag>}
-                </>
-              ),
-            },
-            { title: 'Disbursed', render: (_, l) => formatDate(l.disbursed_at) },
-          ]}
-        />
-      </Card>
+      </div>
+      <ErrorAlert error={error} className="mb-4" />
+      <Panel>
+        <DataTable<Loan> rowKey="id" loading={isLoading} rows={data ?? []} pageSize={25} empty="No loans match." columns={columns} />
+      </Panel>
     </>
   )
 }

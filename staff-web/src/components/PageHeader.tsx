@@ -1,16 +1,14 @@
-import { Flex, Typography } from 'antd'
 import type { ReactNode } from 'react'
 
+/** PageHeader is a page's title, a line under it, and its actions. */
 export function PageHeader({ title, subtitle, extra }: { title: ReactNode; subtitle?: ReactNode; extra?: ReactNode }) {
   return (
-    <Flex justify="space-between" align="flex-start" gap={16} wrap style={{ marginBottom: 20 }}>
-      <div>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          {title}
-        </Typography.Title>
-        {subtitle && <Typography.Text type="secondary">{subtitle}</Typography.Text>}
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="m-0 text-[30px] leading-tight font-semibold tracking-[-0.02em] md:text-[34px]">{title}</h1>
+        {subtitle && <p className="mt-1 mb-0 text-muted-foreground">{subtitle}</p>}
       </div>
-      {extra}
-    </Flex>
+      {extra && <div className="flex flex-wrap items-center gap-2">{extra}</div>}
+    </div>
   )
 }

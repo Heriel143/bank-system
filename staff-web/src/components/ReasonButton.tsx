@@ -1,6 +1,11 @@
-import { App, Button, Form, Input, Modal, type ButtonProps } from 'antd'
 import { useState, type ReactNode } from 'react'
+import { useForm } from 'react-hook-form'
 import { errorMessage } from '../lib/errors'
+import { notify } from '../lib/notify'
+import { fieldProps } from '../lib/forms'
+import { Field, FormDialog } from './forms'
+import { Button } from './ui/button'
+import { Textarea } from './ui/textarea'
 
 /** ReasonButton asks for a reason in a dialog, then does something with it. */
 export function ReasonButton({
@@ -10,6 +15,8 @@ export function ReasonButton({
   danger,
   required = true,
   onConfirm,
+  size,
+  primary,
   buttonProps,
   description,
 }: {
@@ -19,51 +26,59 @@ export function ReasonButton({
   danger?: boolean
   required?: boolean
   onConfirm: (reason: string) => Promise<unknown>
-  buttonProps?: ButtonProps
+  size?: 'sm' | 'default'
+  primary?: boolean
+  /** As Ant Design's: kept while screens move over. */
+  buttonProps?: { size?: 'small'; type?: 'primary' }
   description?: ReactNode
 }) {
-  const { message } = App.useApp()
   const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [form] = Form.useForm<{ reason: string }>()
+  const { register, handleSubmit, reset, formState } = useForm<{ reason: string }>({ defaultValues: { reason: '' } })
+  const small = size === 'sm' || buttonProps?.size === 'small'
+  const solid = primary || buttonProps?.type === 'primary'
 
-  const submit = async ({ reason }: { reason: string }) => {
-    setBusy(true)
+  const submit = handleSubmit(async ({ reason }) => {
     try {
-      await onConfirm((reason ?? '').trim())
+      await onConfirm(reason.trim())
       setOpen(false)
     } catch (err) {
-      message.error(errorMessage(err))
-    } finally {
-      setBusy(false)
+      notify.error(errorMessage(err))
     }
-  }
+  })
 
   return (
     <>
-      <Button danger={danger} {...buttonProps} onClick={() => { form.resetFields(); setOpen(true) }}>
+      <Button
+        size={small ? 'sm' : 'default'}
+        variant={danger ? 'outline' : solid ? 'default' : 'outline'}
+        className={danger ? 'border-bad text-bad-foreground hover:bg-bad' : undefined}
+        onClick={() => {
+          reset()
+          setOpen(true)
+        }}
+      >
         {label}
       </Button>
-      <Modal
+      <FormDialog
         open={open}
+        onOpenChange={setOpen}
         title={title}
+        description={description}
         okText={okText ?? title}
-        okButtonProps={{ danger, loading: busy }}
-        onOk={() => form.submit()}
-        onCancel={() => setOpen(false)}
-        destroyOnHidden
+        danger={danger}
+        busy={formState.isSubmitting}
+        onSubmit={submit}
       >
-        {description}
-        <Form form={form} layout="vertical" onFinish={submit} preserve={false}>
-          <Form.Item
-            name="reason"
-            label="Reason"
-            rules={required ? [{ required: true, whitespace: true, message: 'Give a reason' }] : []}
-          >
-            <Input.TextArea rows={3} maxLength={1000} autoFocus />
-          </Form.Item>
-        </Form>
-      </Modal>
+        <Field id="reason" label="Reason" error={formState.errors.reason?.message}>
+          <Textarea
+            rows={3}
+            maxLength={1000}
+            autoFocus
+            {...fieldProps('reason', formState.errors.reason?.message)}
+            {...register('reason', { validate: (v) => !required || v.trim() !== '' || 'Give a reason' })}
+          />
+        </Field>
+      </FormDialog>
     </>
   )
 }

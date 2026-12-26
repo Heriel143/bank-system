@@ -78,7 +78,7 @@ describe('a support case', () => {
     open()
     await userEvent.click(await screen.findByRole('button', { name: 'Close case' }))
     expect(api.closeCase).not.toHaveBeenCalled()
-    const confirm = await screen.findByRole('tooltip')
+    const confirm = await screen.findByRole('alertdialog')
     state.case = supportCase({ status: 'closed', closed_by: 's-amani', closed_at: '2026-12-20T10:00:00Z', messages: transcript })
     await userEvent.click(within(confirm).getByRole('button', { name: 'Close case' }))
     expect(api.closeCase).toHaveBeenCalledWith('sc1')

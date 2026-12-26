@@ -1,40 +1,46 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Flex, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import { Link } from 'react-router'
 import { api } from '../api'
 import type { Transfer } from '../api/types'
+import { DataTable } from '../components/DataTable'
+import { ErrorAlert, LoadingButton, Panel } from '../components/kit'
 import { Money } from '../components/Money'
 import { PageHeader } from '../components/PageHeader'
 import { ReasonButton } from '../components/ReasonButton'
-import { errorMessage } from '../lib/errors'
+import { Pill } from '../components/StatusTag'
+import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip'
 import { formatDateTime, label } from '../lib/format'
 import { formatMoney } from '../lib/money'
+import { notify } from '../lib/notify'
 import { riskReason } from '../lib/risk'
 
 function Reasons({ codes }: { codes?: string[] }) {
-  if (!codes?.length) return <Typography.Text type="secondary">—</Typography.Text>
+  if (!codes?.length) return <span className="text-muted-foreground">—</span>
   return (
-    <Flex vertical gap={6}>
+    <div className="grid gap-1.5">
       {codes.map((code) => {
         const r = riskReason(code)
         return (
           <div key={code}>
-            <Tooltip title={code}>
-              <Tag color="orange">{r.title}</Tag>
-            </Tooltip>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {r.explanation}
-            </Typography.Text>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span tabIndex={0}>
+                  <Pill tone="wait">{r.title}</Pill>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{code}</TooltipContent>
+            </Tooltip>{' '}
+            <span className="text-xs text-muted-foreground">{r.explanation}</span>
           </div>
         )
       })}
-    </Flex>
+    </div>
   )
 }
 
 function Summary({ t }: { t: Transfer }) {
   return (
-    <p>
+    <p className="m-0">
       {formatMoney(t.amount, t.currency)} from {t.from_account_number} to {t.to_name} ({t.to_account_number})
     </p>
   )
@@ -42,7 +48,6 @@ function Summary({ t }: { t: Transfer }) {
 
 /** Customer transfers the risk rules held, waiting for a reviewer. */
 export function TransferReviewsPage() {
-  const { message } = App.useApp()
   const queryClient = useQueryClient()
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['transfer-reviews'],
@@ -56,69 +61,70 @@ export function TransferReviewsPage() {
       <PageHeader
         title="Transfer reviews"
         subtitle="Customer transfers held by the risk rules. Approving sends the money; rejecting returns it to the sender."
-        extra={<Button onClick={() => void refetch()} loading={isFetching}>Refresh</Button>}
+        extra={
+          <LoadingButton variant="outline" onClick={() => void refetch()} loading={isFetching}>
+            Refresh
+          </LoadingButton>
+        }
       />
-      {error && <Alert type="error" showIcon title={errorMessage(error)} style={{ marginBottom: 16 }} />}
-      <Card>
-        <Table<Transfer>
+      <ErrorAlert error={error} className="mb-4" />
+      <Panel>
+        <DataTable<Transfer>
           rowKey="id"
           loading={isLoading}
-          dataSource={data ?? []}
-          pagination={false}
-          scroll={{ x: 1000 }}
-          locale={{ emptyText: 'No transfers are waiting for review.' }}
+          rows={data ?? []}
+          empty="No transfers are waiting for review."
           columns={[
-            { title: 'Sent', width: 150, render: (_, t) => formatDateTime(t.created_at) },
+            { title: 'Sent', width: 150, render: (t) => formatDateTime(t.created_at) },
             {
               title: 'From',
-              render: (_, t) => <Link to={`/accounts/${t.from_account_id}`}>{t.from_account_number ?? 'Open'}</Link>,
+              render: (t) => (
+                <Link className="font-semibold" to={`/accounts/${t.from_account_id}`}>
+                  {t.from_account_number ?? 'Open'}
+                </Link>
+              ),
             },
             {
               title: 'To',
-              render: (_, t) => (
+              render: (t) => (
                 <>
                   <div>{t.to_name || '—'}</div>
-                  <Typography.Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
-                    {t.to_account_number}
-                  </Typography.Text>
+                  <div className="text-xs text-muted-foreground">{t.to_account_number}</div>
                 </>
               ),
             },
             {
               title: 'Amount',
               align: 'right',
-              render: (_, t) => (
+              render: (t) => (
                 <>
                   <Money amount={t.amount} currency={t.currency} />
-                  <br />
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    fee {formatMoney(t.fee, t.currency)}
-                  </Typography.Text>
+                  <div className="text-xs text-muted-foreground">fee {formatMoney(t.fee, t.currency)}</div>
                 </>
               ),
             },
-            { title: 'Note', render: (_, t) => t.note || '—' },
-            { title: 'Why it was held', width: 360, render: (_, t) => <Reasons codes={t.risk_reasons} /> },
+            { title: 'Note', wrap: true, render: (t) => t.note || '—' },
+            { title: 'Why it was held', width: 360, wrap: true, render: (t) => <Reasons codes={t.risk_reasons} /> },
             {
               title: '',
               align: 'right',
-              fixed: 'right',
-              render: (_, t) => (
-                <Space>
+              render: (t) => (
+                <div className="flex justify-end gap-2">
                   <ReasonButton
                     label="Approve"
                     title="Approve transfer"
                     okText="Approve"
                     required={false}
-                    buttonProps={{ type: 'primary', size: 'small' }}
+                    primary
+                    size="sm"
                     description={<Summary t={t} />}
                     onConfirm={(reason) =>
                       api.approveTransfer(t.id, reason).then(
                         (done) => {
                           if (done.status === 'failed') {
-                            message.error(`Approved, but it failed: ${done.failure_reason ?? 'unknown reason'}`)
+                            notify.error(`Approved, but it failed: ${done.failure_reason ?? 'unknown reason'}`)
                           } else {
-                            message.success(`Approved: ${label(done.status).toLowerCase()}`)
+                            notify.success(`Approved: ${label(done.status).toLowerCase()}`)
                           }
                           void refresh()
                         },
@@ -134,21 +140,21 @@ export function TransferReviewsPage() {
                     title="Reject transfer"
                     okText="Reject"
                     danger
-                    buttonProps={{ size: 'small' }}
+                    size="sm"
                     description={<Summary t={t} />}
                     onConfirm={(reason) =>
                       api.rejectTransfer(t.id, reason).then(() => {
-                        message.success('Rejected: the money stays with the sender')
+                        notify.success('Rejected: the money stays with the sender')
                         void refresh()
                       })
                     }
                   />
-                </Space>
+                </div>
               ),
             },
           ]}
         />
-      </Card>
+      </Panel>
     </>
   )
 }

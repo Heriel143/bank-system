@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Popconfirm, Space, Table } from 'antd'
 import { Link } from 'react-router'
 import { api } from '../api'
 import type { CashTransaction } from '../api/types'
+import { DataTable } from '../components/DataTable'
+import { ConfirmButton, ErrorAlert, LoadingButton, Panel } from '../components/kit'
 import { Money } from '../components/Money'
 import { PageHeader } from '../components/PageHeader'
 import { ReasonButton } from '../components/ReasonButton'
@@ -11,10 +12,10 @@ import { errorMessage } from '../lib/errors'
 import { formatDateTime, label } from '../lib/format'
 import { useStaffNames } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
+import { notify } from '../lib/notify'
 
 /** Maker-checker: what tellers started, waiting for a branch manager. */
 export function ApprovalsPage() {
-  const { message } = App.useApp()
   const queryClient = useQueryClient()
   const { staffName } = useStaffNames()
   const { data, isLoading, error, refetch, isFetching } = useQuery({
@@ -30,11 +31,11 @@ export function ApprovalsPage() {
   const approve = useMutation({
     mutationFn: (t: CashTransaction) => api.approve(t.id),
     onSuccess: (t) => {
-      message.success(`${label(t.kind)} of ${formatMoney(t.amount, t.currency)}: ${label(t.status).toLowerCase()}`)
+      notify.success(`${label(t.kind)} of ${formatMoney(t.amount, t.currency)}: ${label(t.status).toLowerCase()}`)
       refresh()
     },
     onError: (err) => {
-      message.error(errorMessage(err))
+      notify.error(errorMessage(err))
       refresh()
     },
   })
@@ -44,60 +45,74 @@ export function ApprovalsPage() {
       <PageHeader
         title="Approvals"
         subtitle="Cash movements over the teller's limit, and vault floats. You can't approve your own."
-        extra={<Button onClick={() => void refetch()} loading={isFetching}>Refresh</Button>}
+        extra={
+          <LoadingButton variant="outline" onClick={() => void refetch()} loading={isFetching}>
+            Refresh
+          </LoadingButton>
+        }
       />
-      {error && <Alert type="error" showIcon title={errorMessage(error)} style={{ marginBottom: 16 }} />}
-      <Card>
-        <Table<CashTransaction>
+      <ErrorAlert error={error} className="mb-4" />
+      <Panel>
+        <DataTable<CashTransaction>
           rowKey="id"
           loading={isLoading}
-          dataSource={data ?? []}
-          pagination={false}
-          locale={{ emptyText: 'Nothing is waiting for you.' }}
+          rows={data ?? []}
+          empty="Nothing is waiting for you."
           columns={[
-            { title: 'Asked', render: (_, t) => formatDateTime(t.created_at) },
-            { title: 'Kind', render: (_, t) => label(t.kind) },
+            { title: 'Asked', render: (t) => formatDateTime(t.created_at) },
+            { title: 'Kind', render: (t) => label(t.kind) },
             {
               title: 'Account',
-              render: (_, t) => (t.account_id ? <Link to={`/accounts/${t.account_id}`}>{t.account_number ?? 'Open'}</Link> : '—'),
+              render: (t) =>
+                t.account_id ? (
+                  <Link className="font-semibold" to={`/accounts/${t.account_id}`}>
+                    {t.account_number ?? 'Open'}
+                  </Link>
+                ) : (
+                  '—'
+                ),
             },
-            { title: 'Asked by', render: (_, t) => staffName(t.maker_staff_id) },
-            { title: 'Amount', align: 'right', render: (_, t) => <Money amount={t.amount} currency={t.currency} /> },
-            { title: 'Note', render: (_, t) => t.note || '—' },
-            { title: 'Status', render: (_, t) => <StatusTag value={t.status} /> },
+            { title: 'Asked by', render: (t) => staffName(t.maker_staff_id) },
+            { title: 'Amount', align: 'right', render: (t) => <Money amount={t.amount} currency={t.currency} /> },
+            { title: 'Note', wrap: true, render: (t) => t.note || '—' },
+            { title: 'Status', render: (t) => <StatusTag value={t.status} /> },
             {
               title: '',
               align: 'right',
-              render: (_, t) => (
-                <Space>
-                  <Popconfirm
+              render: (t) => (
+                <div className="flex justify-end gap-2">
+                  <ConfirmButton
+                    size="sm"
                     title={`Approve ${label(t.kind).toLowerCase()} of ${formatMoney(t.amount, t.currency)}?`}
-                    okText="Approve"
+                    confirmLabel="Approve"
+                    loading={approve.isPending && approve.variables?.id === t.id}
                     onConfirm={() => approve.mutateAsync(t).catch(() => undefined)}
                   >
-                    <Button type="primary" size="small" loading={approve.isPending && approve.variables?.id === t.id}>
-                      Approve
-                    </Button>
-                  </Popconfirm>
+                    Approve
+                  </ConfirmButton>
                   <ReasonButton
                     label="Reject"
                     title="Reject"
                     danger
-                    buttonProps={{ size: 'small' }}
-                    description={<p>{label(t.kind)} of {formatMoney(t.amount, t.currency)}</p>}
+                    size="sm"
+                    description={
+                      <p className="m-0">
+                        {label(t.kind)} of {formatMoney(t.amount, t.currency)}
+                      </p>
+                    }
                     onConfirm={(reason) =>
                       api.reject(t.id, reason).then(() => {
-                        message.success('Rejected')
+                        notify.success('Rejected')
                         refresh()
                       })
                     }
                   />
-                </Space>
+                </div>
               ),
             },
           ]}
         />
-      </Card>
+      </Panel>
     </>
   )
 }

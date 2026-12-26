@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { App as AntApp } from 'antd'
 import { describe, expect, it, vi } from 'vitest'
 import type { Account, Charge } from '../api/types'
 import { AccountMoney } from './AccountMoney'
+import { Toaster } from '../components/ui/sonner'
+import { TooltipProvider } from '../components/ui/tooltip'
 
 const charges: Charge[] = [
   { id: 'c2', period: '2026-11', kind: 'monthly_fee', gross: 200_000, tax: 0, net: 200_000, status: 'unpaid', failure_reason: 'insufficient funds' },
@@ -31,9 +32,10 @@ const account = {
 function renderPanel() {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <AntApp>
+        <TooltipProvider>
         <AccountMoney accounts={[account]} />
-      </AntApp>
+        <Toaster />
+        </TooltipProvider>
     </QueryClientProvider>,
   )
 }

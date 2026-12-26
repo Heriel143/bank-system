@@ -1,35 +1,24 @@
-import { ArrowLeftOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Alert,
-  App,
-  Button,
-  Card,
-  Col,
-  Descriptions,
-  Popconfirm,
-  Row,
-  Skeleton,
-  Space,
-  Steps,
-  Table,
-  Tag,
-  Typography,
-} from 'antd'
+import { ArrowLeft } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api'
 import type { Account, LoanApplication } from '../api/types'
 import { useMe } from '../auth/context'
+import { DataTable } from '../components/DataTable'
+import { ConfirmButton, DetailList, ErrorAlert, Note, Panel, Steps } from '../components/kit'
 import { AffordabilityTag, QuoteSchedule } from '../components/LoanBits'
 import { Money } from '../components/Money'
 import { PageHeader } from '../components/PageHeader'
 import { ReasonButton } from '../components/ReasonButton'
-import { StatusTag } from '../components/StatusTag'
+import { Pill, StatusTag } from '../components/StatusTag'
+import { Button } from '../components/ui/button'
+import { Skeleton } from '../components/ui/skeleton'
 import { errorMessage } from '../lib/errors'
 import { formatDateTime, fullName, label } from '../lib/format'
 import { useBranches, useStaffNames } from '../lib/hooks'
 import { aboveLimit, AFFORDABILITY_PERCENT, affordabilityPercent, applicationActions, formatBps } from '../lib/loans'
 import { formatMoney } from '../lib/money'
+import { notify } from '../lib/notify'
 
 /** Review is the application's path through maker-checker: who did each step, and why. */
 function Review({ app }: { app: LoanApplication }) {
@@ -63,11 +52,17 @@ function Review({ app }: { app: LoanApplication }) {
   ]
   return (
     <Steps
-      orientation="vertical"
-      size="small"
       current={Math.min(reached, items.length - 1)}
       status={declined || rejected || cancelled ? 'error' : app.status === 'disbursed' ? 'finish' : 'process'}
-      items={items.map((i) => ({ title: i.title, content: <>{i.description}{i.content && <div>“{i.content}”</div>}</> }))}
+      items={items.map((i) => ({
+        title: i.title,
+        content: (
+          <>
+            {i.description}
+            {i.content && <div className="text-foreground">“{i.content}”</div>}
+          </>
+        ),
+      }))}
     />
   )
 }
@@ -80,29 +75,25 @@ function Rule({ app }: { app: LoanApplication }) {
   const limit = formatMoney(app.product.approval_limit, app.product.currency)
   const above = aboveLimit(app)
   return (
-    <Space orientation="vertical" style={{ width: '100%' }}>
-      <Typography.Text>
+    <div className="grid gap-3">
+      <p className="m-0">
         {above ? (
           <>
-            <Tag color="purple">Manager approves</Tag> This loan is above {app.product.name}'s approval limit of {limit}: only a
-            branch manager may approve or reject it.
+            <Pill tone="info">Manager approves</Pill> This loan is above {app.product.name}'s approval limit of {limit}: only a branch
+            manager may approve or reject it.
           </>
         ) : (
           <>Within {app.product.name}'s approval limit of {limit}: another loan officer or a branch manager approves it.</>
         )}
-      </Typography.Text>
+      </p>
       {app.recommended_by && (
-        <Typography.Text type="secondary">
+        <p className="m-0 text-muted-foreground">
           Recommended by {app.recommended_by === me.id ? 'you' : staffName(app.recommended_by)}, who may not approve it.
-        </Typography.Text>
+        </p>
       )}
-      {acts.blocked === 'recommender' && (
-        <Alert type="info" showIcon title="You recommended this loan, so someone else must approve or reject it." />
-      )}
-      {acts.blocked === 'above_limit' && (
-        <Alert type="info" showIcon title="Above the approval limit: waiting for a branch manager." />
-      )}
-    </Space>
+      {acts.blocked === 'recommender' && <Note title="You recommended this loan, so someone else must approve or reject it." />}
+      {acts.blocked === 'above_limit' && <Note title="Above the approval limit: waiting for a branch manager." />}
+    </div>
   )
 }
 
@@ -112,41 +103,42 @@ function Customer({ app }: { app: LoanApplication }) {
   const accounts = useQuery({ queryKey: ['accounts', app.customer_id], queryFn: () => api.customerAccounts(app.customer_id) })
   const c = customer.data?.customer
   return (
-    <Card title="Customer" extra={<Link to={`/customers/${app.customer_id}`}>Open</Link>}>
-      {customer.error && <Alert type="error" showIcon title={errorMessage(customer.error)} />}
+    <Panel title="Customer" extra={<Link to={`/customers/${app.customer_id}`}>Open</Link>}>
+      <ErrorAlert error={customer.error} />
       {c && (
-        <Descriptions size="small" column={1} style={{ marginBottom: 16 }}>
-          <Descriptions.Item label="Name">{fullName(c)}</Descriptions.Item>
-          <Descriptions.Item label="Number">{c.customer_number}</Descriptions.Item>
-          <Descriptions.Item label="Status"><StatusTag value={c.status} /></Descriptions.Item>
-          {c.risk_rating && <Descriptions.Item label="Risk rating"><StatusTag value={c.risk_rating} /></Descriptions.Item>}
-          <Descriptions.Item label="Occupation">{c.occupation || '—'}</Descriptions.Item>
-          <Descriptions.Item label="Phone">{c.phone}</Descriptions.Item>
-        </Descriptions>
+        <DetailList
+          items={[
+            { label: 'Name', children: fullName(c) },
+            { label: 'Number', children: c.customer_number },
+            { label: 'Status', children: <StatusTag value={c.status} /> },
+            ...(c.risk_rating ? [{ label: 'Risk rating', children: <StatusTag value={c.risk_rating} /> }] : []),
+            { label: 'Occupation', children: c.occupation || '—' },
+            { label: 'Phone', children: c.phone },
+          ]}
+        />
       )}
-      <Table<Account>
+      <DataTable<Account>
         rowKey="id"
-        size="small"
         loading={accounts.isLoading}
-        dataSource={accounts.data ?? []}
-        pagination={false}
+        rows={accounts.data ?? []}
+        empty="No accounts"
         columns={[
           {
             title: 'Account',
-            render: (_, a) => (
-              <>
-                <Link to={`/accounts/${a.id}`}>{a.account_number}</Link>{' '}
-                {a.id === app.repayment_account_id && <Tag color="blue">Repays the loan</Tag>}
-              </>
+            render: (a) => (
+              <span className="flex flex-wrap items-center gap-2">
+                <Link className="font-semibold" to={`/accounts/${a.id}`}>{a.account_number}</Link>
+                {a.id === app.repayment_account_id && <Pill tone="info">Repays the loan</Pill>}
+              </span>
             ),
           },
-          { title: 'Product', render: (_, a) => a.product.name },
-          { title: 'Branch', render: (_, a) => branchName(a.branch_id) },
-          { title: 'Status', render: (_, a) => <StatusTag value={a.status} /> },
-          { title: 'Balance', align: 'right', render: (_, a) => <Money amount={a.balance} currency={a.currency} /> },
+          { title: 'Product', render: (a) => a.product.name },
+          { title: 'Branch', render: (a) => branchName(a.branch_id) },
+          { title: 'Status', render: (a) => <StatusTag value={a.status} /> },
+          { title: 'Balance', align: 'right', render: (a) => <Money amount={a.balance} currency={a.currency} /> },
         ]}
       />
-    </Card>
+    </Panel>
   )
 }
 
@@ -161,24 +153,24 @@ function QuoteCard({ app }: { app: LoanApplication }) {
   const cur = app.product.currency
   if (!live) return null
   return (
-    <Card title="Quote and schedule" extra={<Typography.Text type="secondary">If disbursed today</Typography.Text>}>
-      {quote.isLoading && <Skeleton active />}
-      {quote.error && <Alert type="error" showIcon title={errorMessage(quote.error)} />}
+    <Panel title="Quote and schedule" extra={<span className="text-[13px] text-muted-foreground">If disbursed today</span>}>
+      {quote.isLoading && <Skeleton className="h-40 w-full" />}
+      <ErrorAlert error={quote.error} />
       {quote.data && (
         <>
-          <Descriptions size="small" column={{ xs: 1, md: 2 }} style={{ marginBottom: 16 }}>
-            <Descriptions.Item label="Monthly instalment"><Money amount={quote.data.instalment} currency={cur} /></Descriptions.Item>
-            <Descriptions.Item label="Total interest"><Money amount={quote.data.total_interest} currency={cur} /></Descriptions.Item>
-            <Descriptions.Item label={`Processing fee (${formatBps(app.product.processing_fee_bps)})`}>
-              <Money amount={quote.data.fee} currency={cur} />
-            </Descriptions.Item>
-            <Descriptions.Item label="Total repaid"><Money amount={quote.data.total_repaid} currency={cur} /></Descriptions.Item>
-            <Descriptions.Item label="Reaches the account"><Money amount={quote.data.net_disbursed} currency={cur} /></Descriptions.Item>
-          </Descriptions>
+          <DetailList
+            items={[
+              { label: 'Monthly instalment', children: <Money amount={quote.data.instalment} currency={cur} /> },
+              { label: 'Total interest', children: <Money amount={quote.data.total_interest} currency={cur} /> },
+              { label: `Processing fee (${formatBps(app.product.processing_fee_bps)})`, children: <Money amount={quote.data.fee} currency={cur} /> },
+              { label: 'Total repaid', children: <Money amount={quote.data.total_repaid} currency={cur} /> },
+              { label: 'Reaches the account', children: <Money amount={quote.data.net_disbursed} currency={cur} /> },
+            ]}
+          />
           <QuoteSchedule schedule={quote.data.schedule} currency={cur} />
         </>
       )}
-    </Card>
+    </Panel>
   )
 }
 
@@ -187,15 +179,14 @@ export function LoanApplicationPage() {
   const { id = '' } = useParams()
   const me = useMe()
   const navigate = useNavigate()
-  const { message } = App.useApp()
   const queryClient = useQueryClient()
   const { data: app, isLoading, error } = useQuery({ queryKey: ['loan-application', id], queryFn: () => api.loanApplication(id) })
   // One application comes without the customer's name (only lists carry it): it's read from the customer.
   const customerId = app?.customer_id ?? ''
   const customer = useQuery({ queryKey: ['customer', customerId], queryFn: () => api.customer(customerId), enabled: !!customerId })
 
-  if (isLoading) return <Skeleton active />
-  if (error || !app) return <Alert type="error" showIcon title={errorMessage(error)} />
+  if (isLoading) return <Skeleton className="h-64 w-full rounded-lg" />
+  if (error || !app) return <ErrorAlert error={error ?? new Error('Application not found')} />
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['loan-application', id] })
@@ -206,7 +197,7 @@ export function LoanApplicationPage() {
   const step = (run: () => Promise<unknown>, done: string) =>
     run().then(
       () => {
-        message.success(done)
+        notify.success(done)
         refresh()
       },
       (err) => {
@@ -220,7 +211,7 @@ export function LoanApplicationPage() {
   const number = app.customer_number || customer.data?.customer.customer_number
   const pct = affordabilityPercent(app)
   const summary = (
-    <p>
+    <p className="m-0">
       {app.number}: {formatMoney(app.amount, cur)} over {app.term_months} months for {name}.
     </p>
   )
@@ -229,17 +220,18 @@ export function LoanApplicationPage() {
     <>
       <PageHeader
         title={
-          <Space>
-            <Button type="text" icon={<ArrowLeftOutlined />} aria-label="Back" onClick={() => navigate(`/loans/applications?status=${app.status}`)} />
+          <span className="flex flex-wrap items-center gap-3">
+            <Button variant="ghost" size="icon" aria-label="Back" onClick={() => navigate(`/loans/applications?status=${app.status}`)}>
+              <ArrowLeft aria-hidden="true" />
+            </Button>
             {app.number} <StatusTag value={app.status} />
-          </Space>
+          </span>
         }
         subtitle={`${app.product.name} for ${name}`}
         extra={
-          <Space wrap>
+          <>
             {acts.recommend && (
-              <ReasonButton label="Recommend" title="Recommend loan" okText="Recommend" required={false}
-                buttonProps={{ type: 'primary' }} description={summary}
+              <ReasonButton label="Recommend" title="Recommend loan" okText="Recommend" required={false} primary description={summary}
                 onConfirm={(reason) => step(() => api.reviewLoan(app.id, 'recommend', reason), 'Recommended: waiting for approval')} />
             )}
             {acts.decline && (
@@ -247,8 +239,7 @@ export function LoanApplicationPage() {
                 onConfirm={(reason) => step(() => api.reviewLoan(app.id, 'decline', reason), 'Declined: the customer is told why')} />
             )}
             {acts.approve && (
-              <ReasonButton label="Approve" title="Approve loan" okText="Approve" required={false}
-                buttonProps={{ type: 'primary' }} description={summary}
+              <ReasonButton label="Approve" title="Approve loan" okText="Approve" required={false} primary description={summary}
                 onConfirm={(reason) => step(() => api.reviewLoan(app.id, 'approve', reason), 'Approved: ready to disburse')} />
             )}
             {acts.reject && (
@@ -256,72 +247,68 @@ export function LoanApplicationPage() {
                 onConfirm={(reason) => step(() => api.reviewLoan(app.id, 'reject', reason), 'Rejected: the customer is told why')} />
             )}
             {acts.disburse && (
-              <Popconfirm
+              <ConfirmButton
                 title="Disburse this loan?"
                 description={`${formatMoney(app.amount, cur)} less the processing fee goes to the repayment account.`}
-                okText="Disburse"
+                confirmLabel="Disburse"
                 onConfirm={() =>
                   api.disburseLoan(app.id).then(
                     (loan) => {
-                      message.success(loan.status === 'active' ? `Disbursed: ${loan.number}` : `Disbursing ${loan.number}…`)
+                      notify.success(loan.status === 'active' ? `Disbursed: ${loan.number}` : `Disbursing ${loan.number}…`)
                       refresh()
                       navigate(`/loans/${loan.id}`)
                     },
                     (err) => {
-                      message.error(errorMessage(err))
+                      notify.error(errorMessage(err))
                       refresh()
                     },
                   )
                 }
               >
-                <Button type="primary">Disburse</Button>
-              </Popconfirm>
+                Disburse
+              </ConfirmButton>
             )}
-          </Space>
+          </>
         }
       />
       {!app.affordable && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 16 }}
+        <Note
+          tone="wait"
+          className="mb-4"
           title={`With this loan, the customer's instalments would take ${pct ?? '?'}% of their monthly income, above the ${AFFORDABILITY_PERCENT}% the bank allows without a closer look.`}
         />
       )}
-      <Row gutter={[16, 16]}>
-        <Col xs={24} xl={14}>
-          <Card title="Application">
-            <Descriptions size="small" column={{ xs: 1, md: 2 }} bordered>
-              <Descriptions.Item label="Customer">
-                <Link to={`/customers/${app.customer_id}`}>{name}</Link> {number}
-              </Descriptions.Item>
-              <Descriptions.Item label="Product">{app.product.name}</Descriptions.Item>
-              <Descriptions.Item label="Amount"><Money amount={app.amount} currency={cur} /></Descriptions.Item>
-              <Descriptions.Item label="Term">{app.term_months} months</Descriptions.Item>
-              <Descriptions.Item label="Rate">{formatBps(app.product.annual_rate_bps)} a year, reducing balance</Descriptions.Item>
-              <Descriptions.Item label="Instalment"><Money amount={app.instalment} currency={cur} /></Descriptions.Item>
-              <Descriptions.Item label="Monthly income"><Money amount={app.monthly_income} currency={cur} /></Descriptions.Item>
-              <Descriptions.Item label="Existing instalments"><Money amount={app.existing_instalments} currency={cur} /></Descriptions.Item>
-              <Descriptions.Item label="Affordability" span="filled"><AffordabilityTag app={app} /></Descriptions.Item>
-              <Descriptions.Item label="Purpose" span="filled">{app.purpose || '—'}</Descriptions.Item>
-            </Descriptions>
-          </Card>
-        </Col>
-        <Col xs={24} xl={10}>
-          <Card title="Review">
-            <Rule app={app} />
-            <div style={{ marginTop: 16 }}>
-              <Review app={app} />
-            </div>
-          </Card>
-        </Col>
-        <Col xs={24} xl={14}>
-          <QuoteCard app={app} />
-        </Col>
-        <Col xs={24} xl={10}>
-          <Customer app={app} />
-        </Col>
-      </Row>
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[14fr_10fr]">
+        <Panel title="Application">
+          <DetailList
+            items={[
+              {
+                label: 'Customer',
+                children: (
+                  <>
+                    <Link className="font-semibold" to={`/customers/${app.customer_id}`}>{name}</Link> {number}
+                  </>
+                ),
+              },
+              { label: 'Product', children: app.product.name },
+              { label: 'Amount', children: <Money amount={app.amount} currency={cur} /> },
+              { label: 'Term', children: `${app.term_months} months` },
+              { label: 'Rate', children: `${formatBps(app.product.annual_rate_bps)} a year, reducing balance` },
+              { label: 'Instalment', children: <Money amount={app.instalment} currency={cur} /> },
+              { label: 'Monthly income', children: <Money amount={app.monthly_income} currency={cur} /> },
+              { label: 'Existing instalments', children: <Money amount={app.existing_instalments} currency={cur} /> },
+              { label: 'Affordability', wide: true, children: <AffordabilityTag app={app} /> },
+              { label: 'Purpose', wide: true, children: app.purpose || '—' },
+            ]}
+          />
+        </Panel>
+        <Panel title="Review">
+          <Rule app={app} />
+          <Review app={app} />
+        </Panel>
+        <QuoteCard app={app} />
+        <Customer app={app} />
+      </div>
     </>
   )
 }

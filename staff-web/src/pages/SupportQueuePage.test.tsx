@@ -37,7 +37,7 @@ describe('the support queue', () => {
     expect(within(first).getByText('Waiting')).toBeInTheDocument()
     expect(within(first).getByText('c1')).toBeInTheDocument() // the customer's reference
     expect(within(first).getByRole('link', { name: 'When is my next instalment?' })).toHaveAttribute('href', '/support/sc1')
-    expect(within(rows[2]).getByRole('button', { name: 'View' })).toBeInTheDocument()
+    expect(within(rows[2]).getByRole('link', { name: 'View' })).toHaveAttribute('href', '/support/sc3')
   })
 
   it('filters by status with the chips', async () => {

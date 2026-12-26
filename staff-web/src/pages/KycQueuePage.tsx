@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, Card, Table } from 'antd'
 import { Link } from 'react-router'
 import { api } from '../api'
 import type { Customer } from '../api/types'
+import { DataTable } from '../components/DataTable'
+import { ErrorAlert, LoadingButton, Panel } from '../components/kit'
 import { PageHeader } from '../components/PageHeader'
-import { errorMessage } from '../lib/errors'
+import { Button } from '../components/ui/button'
 import { formatDateTime, fullName } from '../lib/format'
 import { useBranches } from '../lib/hooks'
 
@@ -20,34 +21,37 @@ export function KycQueuePage() {
       <PageHeader
         title="KYC queue"
         subtitle="Customers who sent their details and documents, oldest first"
-        extra={<Button onClick={() => void refetch()} loading={isFetching}>Refresh</Button>}
+        extra={
+          <LoadingButton variant="outline" onClick={() => void refetch()} loading={isFetching}>
+            Refresh
+          </LoadingButton>
+        }
       />
-      {error && <Alert type="error" showIcon title={errorMessage(error)} style={{ marginBottom: 16 }} />}
-      <Card>
-        <Table<Customer>
+      <ErrorAlert error={error} className="mb-4" />
+      <Panel>
+        <DataTable<Customer>
           rowKey="id"
           loading={isLoading}
-          dataSource={data?.customers ?? []}
-          pagination={false}
-          locale={{ emptyText: 'Nobody is waiting for review.' }}
+          rows={data?.customers ?? []}
+          empty="Nobody is waiting for review."
           columns={[
-            { title: 'Customer', render: (_, c) => <Link to={`/kyc/${c.id}`}>{fullName(c)}</Link> },
+            { title: 'Customer', render: (c) => <Link className="font-semibold" to={`/kyc/${c.id}`}>{fullName(c)}</Link> },
             { title: 'Number', dataIndex: 'customer_number' },
             { title: 'Phone', dataIndex: 'phone' },
-            { title: 'Branch', render: (_, c) => branchName(c.home_branch_id) },
-            { title: 'Submitted', render: (_, c) => formatDateTime(c.kyc_submitted_at) },
+            { title: 'Branch', render: (c) => branchName(c.home_branch_id) },
+            { title: 'Submitted', render: (c) => formatDateTime(c.kyc_submitted_at) },
             {
               title: '',
               align: 'right',
-              render: (_, c) => (
-                <Link to={`/kyc/${c.id}`}>
-                  <Button type="primary" size="small">Review</Button>
-                </Link>
+              render: (c) => (
+                <Button asChild size="sm">
+                  <Link to={`/kyc/${c.id}`}>Review</Link>
+                </Button>
               ),
             },
           ]}
         />
-      </Card>
+      </Panel>
     </>
   )
 }

@@ -1,11 +1,14 @@
-import { Tag, Tooltip, Typography } from 'antd'
 import type { CaseStatus } from '../api/types'
 import { caseStatuses } from '../lib/support'
+import { WithTip } from './kit'
+import { Pill, type Tone } from './StatusTag'
+
+const tone: Record<string, Tone> = { gold: 'wait', blue: 'info', default: 'neutral' }
 
 /** CaseStatusTag says where a case is: an open one is waiting for a person. */
 export function CaseStatusTag({ status }: { status: CaseStatus }) {
   const s = caseStatuses.find((c) => c.value === status)
-  return <Tag color={s?.color ?? 'default'}>{s?.label ?? status}</Tag>
+  return <Pill tone={tone[s?.color ?? 'default'] ?? 'neutral'}>{s?.label ?? status}</Pill>
 }
 
 /**
@@ -16,10 +19,8 @@ export function CaseStatusTag({ status }: { status: CaseStatus }) {
  */
 export function CustomerRef({ id }: { id: string }) {
   return (
-    <Tooltip title={`Customer sign-in ID ${id}`}>
-      <Typography.Text>
-        Customer <Typography.Text code>{id.slice(0, 8)}</Typography.Text>
-      </Typography.Text>
-    </Tooltip>
+    <WithTip tip={`Customer sign-in ID ${id}`}>
+      Customer <code className="rounded bg-muted px-1.5 py-0.5 text-[12px]">{id.slice(0, 8)}</code>
+    </WithTip>
   )
 }
