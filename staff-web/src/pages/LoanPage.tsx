@@ -1,38 +1,28 @@
-import { ArrowLeftOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Alert,
-  App,
-  Button,
-  Card,
-  Col,
-  Descriptions,
-  Form,
-  Modal,
-  Popconfirm,
-  Row,
-  Skeleton,
-  Space,
-  Statistic,
-  Typography,
-} from 'antd'
+import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
+import { Controller, useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api'
 import type { Loan, Payoff } from '../api/types'
 import { useCan } from '../auth/context'
+import { Field, FormDialog } from '../components/forms'
+import { ConfirmButton, DetailList, ErrorAlert, Note, Panel, Stat } from '../components/kit'
 import { ClassTag, InstalmentTable, PostingsTable } from '../components/LoanBits'
 import { Money } from '../components/Money'
 import { MoneyInput } from '../components/MoneyInput'
 import { PageHeader } from '../components/PageHeader'
 import { ReasonButton } from '../components/ReasonButton'
 import { StatusTag } from '../components/StatusTag'
+import { Button } from '../components/ui/button'
+import { Skeleton } from '../components/ui/skeleton'
 import { errorMessage } from '../lib/errors'
 import { formatDate, formatDateTime, fullName } from '../lib/format'
 import { useBranches, useStaffNames } from '../lib/hooks'
 import { classInfo, formatBps } from '../lib/loans'
 import { formatMoney, parseMoney } from '../lib/money'
-import { moneyRules } from '../lib/moneyRules'
+import { moneyCheck } from '../lib/moneyRules'
+import { notify } from '../lib/notify'
 
 function useRefreshLoan(loan: Loan) {
   const queryClient = useQueryClient()
@@ -48,94 +38,106 @@ function useRefreshLoan(loan: Loan) {
 
 /** RepaymentButton takes cash at the counter toward the loan, through the teller's open till. */
 function RepaymentButton({ loan, payoff }: { loan: Loan; payoff?: Payoff }) {
-  const { message } = App.useApp()
   const refresh = useRefreshLoan(loan)
   const [open, setOpen] = useState(false)
-  const [form] = Form.useForm<{ amount: string }>()
+  const { control, handleSubmit, reset, setValue } = useForm<{ amount: string }>({ defaultValues: { amount: '' } })
   const cur = loan.product.currency
   const due = loan.overdue > 0 ? loan.overdue : (loan.next_due?.owed ?? 0)
   const repay = useMutation({
     mutationFn: (amount: number) => api.repayLoan(loan.id, amount),
     onSuccess: ({ pending, repayment }) => {
       if (repayment.status === 'failed') {
-        message.error(`The repayment failed: ${repayment.failure_reason ?? 'unknown reason'}`)
+        notify.error(`The repayment failed: ${repayment.failure_reason ?? 'unknown reason'}`)
       } else if (pending) {
-        message.info(`Taking ${formatMoney(repayment.amount, cur)}: it posts in a moment`)
+        notify.info(`Taking ${formatMoney(repayment.amount, cur)}: it posts in a moment`)
       } else {
-        message.success(`Repaid ${formatMoney(repayment.amount, cur)}`)
+        notify.success(`Repaid ${formatMoney(repayment.amount, cur)}`)
       }
       setOpen(false)
       refresh()
     },
     onError: (err) => {
-      message.error(errorMessage(err))
+      notify.error(errorMessage(err))
       refresh()
     },
   })
-  const fill = (minor: number) => form.setFieldsValue({ amount: formatMoney(minor, cur).replace(/^\S+ /, '') })
+  const fill = (minor: number) => setValue('amount', formatMoney(minor, cur).replace(/^\S+ /, ''), { shouldValidate: true })
+
+  const check = (value: string) => {
+    const base = moneyCheck(cur)(value)
+    if (base !== true) return base
+    const minor = parseMoney(value, cur)
+    if (payoff && minor !== null && minor > payoff.amount) return `No more than the payoff, ${formatMoney(payoff.amount, cur)}`
+    return true
+  }
 
   return (
     <>
-      <Button type="primary" onClick={() => setOpen(true)}>Take repayment</Button>
-      <Modal
-        open={open}
-        title={`Cash repayment for ${loan.number}`}
-        okText="Take repayment"
-        okButtonProps={{ loading: repay.isPending }}
-        onOk={() => form.submit()}
-        onCancel={() => setOpen(false)}
-        destroyOnHidden
+      <Button
+        onClick={() => {
+          reset({ amount: '' })
+          setOpen(true)
+        }}
       >
-        <Typography.Paragraph type="secondary">
-          The customer pays cash at your counter; it goes into your open {cur} till. Beyond what's due lowers every
-          instalment to come.
-        </Typography.Paragraph>
-        <Descriptions size="small" column={1} style={{ marginBottom: 12 }}>
-          {loan.overdue > 0 && <Descriptions.Item label="Overdue now"><Money amount={loan.overdue} currency={cur} /></Descriptions.Item>}
-          {loan.next_due && (
-            <Descriptions.Item label={`Next instalment (${formatDate(loan.next_due.due_date)})`}>
-              <Money amount={loan.next_due.owed} currency={cur} />
-            </Descriptions.Item>
+        Take repayment
+      </Button>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={`Cash repayment for ${loan.number}`}
+        description={`The customer pays cash at your counter; it goes into your open ${cur} till. Beyond what's due lowers every instalment to come.`}
+        okText="Take repayment"
+        busy={repay.isPending}
+        onSubmit={handleSubmit((v) => repay.mutate(parseMoney(v.amount, cur)!))}
+      >
+        <DetailList
+          columns={1}
+          items={[
+            ...(loan.overdue > 0 ? [{ label: 'Overdue now', children: <Money amount={loan.overdue} currency={cur} /> }] : []),
+            ...(loan.next_due
+              ? [{ label: `Next instalment (${formatDate(loan.next_due.due_date)})`, children: <Money amount={loan.next_due.owed} currency={cur} /> }]
+              : []),
+            ...(payoff ? [{ label: 'Clears the loan today', children: <Money amount={payoff.amount} currency={cur} /> }] : []),
+          ]}
+        />
+        <Controller
+          control={control}
+          name="amount"
+          rules={{ validate: check }}
+          render={({ field, fieldState }) => (
+            <Field id="repay-amount" label="Amount received" error={fieldState.error?.message}>
+              <MoneyInput
+                id="repay-amount"
+                currency={cur}
+                autoFocus
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                invalid={!!fieldState.error}
+                describedBy={fieldState.error ? 'repay-amount-error' : undefined}
+              />
+            </Field>
           )}
-          {payoff && <Descriptions.Item label="Clears the loan today"><Money amount={payoff.amount} currency={cur} /></Descriptions.Item>}
-        </Descriptions>
-        <Form
-          form={form}
-          layout="vertical"
-          preserve={false}
-          onFinish={(v) => repay.mutate(parseMoney(v.amount, cur)!)}
-        >
-          <Form.Item
-            name="amount"
-            label="Amount received"
-            rules={[
-              ...(moneyRules(cur) ?? []),
-              {
-                validator: (_, value: string) => {
-                  const minor = value ? parseMoney(value, cur) : null
-                  if (payoff && minor !== null && minor > payoff.amount) {
-                    return Promise.reject(new Error(`No more than the payoff, ${formatMoney(payoff.amount, cur)}`))
-                  }
-                  return Promise.resolve()
-                },
-              },
-            ]}
-          >
-            <MoneyInput currency={cur} autoFocus />
-          </Form.Item>
-          <Space wrap>
-            {due > 0 && <Button size="small" onClick={() => fill(due)}>{loan.overdue > 0 ? 'Overdue' : 'Next instalment'}</Button>}
-            {payoff && payoff.amount > 0 && <Button size="small" onClick={() => fill(payoff.amount)}>Pay off in full</Button>}
-          </Space>
-        </Form>
-      </Modal>
+        />
+        <div className="flex flex-wrap gap-2">
+          {due > 0 && (
+            <Button type="button" variant="outline" size="sm" onClick={() => fill(due)}>
+              {loan.overdue > 0 ? 'Overdue' : 'Next instalment'}
+            </Button>
+          )}
+          {payoff && payoff.amount > 0 && (
+            <Button type="button" variant="outline" size="sm" onClick={() => fill(payoff.amount)}>
+              Pay off in full
+            </Button>
+          )}
+        </div>
+      </FormDialog>
     </>
   )
 }
 
 /** WriteOff is a loss loan's write-off: a branch manager proposes, an admin confirms. */
 function WriteOff({ loan }: { loan: Loan }) {
-  const { message } = App.useApp()
   const refresh = useRefreshLoan(loan)
   const { staffName } = useStaffNames()
   const canPropose = useCan('loan.writeoff.propose')
@@ -150,68 +152,86 @@ function WriteOff({ loan }: { loan: Loan }) {
     throw err
   }
   return (
-    <Alert
-      type={proposed ? 'warning' : 'info'}
-      showIcon
-      style={{ marginBottom: 16 }}
+    <Note
+      tone={proposed ? 'wait' : 'info'}
+      className="mb-4"
       title={
         proposed
           ? `Write-off proposed by ${staffName(loan.write_off_proposed_by)}: waiting for an admin to confirm it.`
           : 'This loan is classed as loss (over 360 days behind): a branch manager may propose writing it off.'
       }
-      description={`Writing off takes ${formatMoney(loan.outstanding, cur)} off the books against the loan loss allowance. The customer still owes it.`}
-      action={
-        proposed && canConfirm ? (
-          <Popconfirm
-            title="Confirm the write-off?"
-            description="This can't be undone."
-            okText="Write off"
-            okButtonProps={{ danger: true }}
-            onConfirm={() =>
-              api.confirmWriteOff(loan.id).then(() => {
-                message.success(`${loan.number} written off`)
-                refresh()
-              }, (err) => {
-                message.error(errorMessage(err))
-                refresh()
-              })
-            }
-          >
-            <Button danger>Confirm write-off</Button>
-          </Popconfirm>
+    >
+      <div className="grid gap-3">
+        <span>{`Writing off takes ${formatMoney(loan.outstanding, cur)} off the books against the loan loss allowance. The customer still owes it.`}</span>
+        {proposed && canConfirm ? (
+          <div>
+            <ConfirmButton
+              title="Confirm the write-off?"
+              description="This can't be undone."
+              confirmLabel="Write off"
+              destructive
+              variant="destructive"
+              onConfirm={() =>
+                api.confirmWriteOff(loan.id).then(
+                  () => {
+                    notify.success(`${loan.number} written off`)
+                    refresh()
+                  },
+                  (err) => {
+                    notify.error(errorMessage(err))
+                    refresh()
+                  },
+                )
+              }
+            >
+              Confirm write-off
+            </ConfirmButton>
+          </div>
         ) : !proposed && canPropose ? (
-          <ReasonButton
-            label="Propose write-off"
-            title="Propose write-off"
-            danger
-            description={<p>An admin must confirm it before {loan.number} leaves the books.</p>}
-            onConfirm={(reason) =>
-              api.proposeWriteOff(loan.id, reason).then(() => {
-                message.success('Proposed: waiting for an admin')
-                refresh()
-              }, fail)
-            }
-          />
-        ) : undefined
-      }
-    />
+          <div>
+            <ReasonButton
+              label="Propose write-off"
+              title="Propose write-off"
+              danger
+              description={<p className="m-0">An admin must confirm it before {loan.number} leaves the books.</p>}
+              onConfirm={(reason) =>
+                api.proposeWriteOff(loan.id, reason).then(() => {
+                  notify.success('Proposed: waiting for an admin')
+                  refresh()
+                }, fail)
+              }
+            />
+          </div>
+        ) : null}
+      </div>
+    </Note>
   )
 }
 
 function PayoffCard({ loan, payoff, error }: { loan: Loan; payoff?: Payoff; error: unknown }) {
   const cur = loan.product.currency
   return (
-    <Card title="Payoff" extra={payoff && <Typography.Text type="secondary">As of {formatDate(payoff.as_of)}</Typography.Text>}>
-      {error ? <Alert type="error" showIcon title={errorMessage(error)} /> : null}
+    <Panel title="Payoff" extra={payoff && <span className="text-[13px] text-muted-foreground">As of {formatDate(payoff.as_of)}</span>}>
+      <ErrorAlert error={error} />
       {payoff && (
-        <Descriptions size="small" column={1}>
-          <Descriptions.Item label="Overdue"><Money amount={payoff.overdue} currency={cur} /></Descriptions.Item>
-          <Descriptions.Item label="Principal not yet due"><Money amount={payoff.principal_outstanding} currency={cur} /></Descriptions.Item>
-          <Descriptions.Item label="Interest since the last due date"><Money amount={payoff.accrued_interest} currency={cur} /></Descriptions.Item>
-          <Descriptions.Item label={<b>Clears the loan</b>}><b><Money amount={payoff.amount} currency={cur} /></b></Descriptions.Item>
-        </Descriptions>
+        <DetailList
+          columns={1}
+          items={[
+            { label: 'Overdue', children: <Money amount={payoff.overdue} currency={cur} /> },
+            { label: 'Principal not yet due', children: <Money amount={payoff.principal_outstanding} currency={cur} /> },
+            { label: 'Interest since the last due date', children: <Money amount={payoff.accrued_interest} currency={cur} /> },
+            {
+              label: 'Clears the loan',
+              children: (
+                <span className="text-xl font-semibold">
+                  <Money amount={payoff.amount} currency={cur} />
+                </span>
+              ),
+            },
+          ]}
+        />
       )}
-    </Card>
+    </Panel>
   )
 }
 
@@ -231,8 +251,8 @@ export function LoanPage() {
   const customerId = loan?.customer_id ?? ''
   const customer = useQuery({ queryKey: ['customer', customerId], queryFn: () => api.customer(customerId), enabled: !!customerId })
 
-  if (isLoading) return <Skeleton active />
-  if (error || !loan) return <Alert type="error" showIcon title={errorMessage(error)} />
+  if (isLoading) return <Skeleton className="h-64 w-full rounded-lg" />
+  if (error || !loan) return <ErrorAlert error={error ?? new Error('Loan not found')} />
   const cur = loan.product.currency
   const behind = loan.days_in_arrears > 0
 
@@ -240,10 +260,12 @@ export function LoanPage() {
     <>
       <PageHeader
         title={
-          <Space>
-            <Button type="text" icon={<ArrowLeftOutlined />} aria-label="Back" onClick={() => navigate('/loans')} />
+          <span className="flex flex-wrap items-center gap-3">
+            <Button variant="ghost" size="icon" aria-label="Back" onClick={() => navigate('/loans')}>
+              <ArrowLeft aria-hidden="true" />
+            </Button>
             {loan.number} <StatusTag value={loan.status} /> <ClassTag value={loan.classification} />
-          </Space>
+          </span>
         }
         subtitle={
           <>
@@ -257,76 +279,73 @@ export function LoanPage() {
         extra={canRepay && active && <RepaymentButton loan={loan} payoff={payoff.data} />}
       />
       <WriteOff loan={loan} />
-      {loan.status === 'disbursing' && (
-        <Alert type="info" showIcon style={{ marginBottom: 16 }} title="The disbursement is on its way to the ledger. Refresh in a moment." />
-      )}
-      <Card style={{ marginBottom: 16 }}>
-        <Row gutter={[16, 16]}>
-          <Col xs={12} md={6} xl={4}><Statistic title="Outstanding" value={formatMoney(loan.outstanding, cur)} /></Col>
-          <Col xs={12} md={6} xl={4}><Statistic title="Principal left" value={formatMoney(loan.principal_outstanding, cur)} /></Col>
-          <Col xs={12} md={6} xl={4}>
-            <Statistic title="Overdue" value={formatMoney(loan.overdue, cur)} styles={{ content: loan.overdue > 0 ? { color: '#cf1322' } : undefined }} />
-          </Col>
-          <Col xs={12} md={6} xl={4}>
-            <Statistic title="Days in arrears" value={loan.days_in_arrears} styles={{ content: behind ? { color: '#cf1322' } : undefined }} />
-          </Col>
-          <Col xs={12} md={6} xl={4}>
-            <Statistic title="Classification" value={classInfo(loan.classification).label} />
-            <Typography.Text type="secondary">{classInfo(loan.classification).days}</Typography.Text>
-          </Col>
-          <Col xs={12} md={6} xl={4}>
-            <Statistic
+      {loan.status === 'disbursing' && <Note className="mb-4" title="The disbursement is on its way to the ledger. Refresh in a moment." />}
+      <div className="grid gap-4">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+          <Panel className="glow">
+            <Stat title="Outstanding" value={formatMoney(loan.outstanding, cur)} />
+          </Panel>
+          <Panel>
+            <Stat title="Principal left" value={formatMoney(loan.principal_outstanding, cur)} />
+          </Panel>
+          <Panel>
+            <Stat title="Overdue" value={<span className={loan.overdue > 0 ? 'text-destructive' : undefined}>{formatMoney(loan.overdue, cur)}</span>} />
+          </Panel>
+          <Panel>
+            <Stat title="Days in arrears" value={<span className={behind ? 'text-destructive' : undefined}>{loan.days_in_arrears}</span>} />
+          </Panel>
+          <Panel>
+            <Stat title="Classification" value={classInfo(loan.classification).label} note={classInfo(loan.classification).days} />
+          </Panel>
+          <Panel>
+            <Stat
               title={loan.next_due ? `Next due ${formatDate(loan.next_due.due_date)}` : 'Next due'}
               value={loan.next_due ? formatMoney(loan.next_due.owed, cur) : '—'}
             />
-          </Col>
-        </Row>
-      </Card>
-      <Row gutter={[16, 16]}>
-        <Col xs={24} xl={14}>
-          <Card title="Loan">
-            <Descriptions size="small" bordered column={{ xs: 1, md: 2 }}>
-              <Descriptions.Item label="Principal"><Money amount={loan.principal} currency={cur} /></Descriptions.Item>
-              <Descriptions.Item label="Processing fee"><Money amount={loan.fee} currency={cur} /></Descriptions.Item>
-              <Descriptions.Item label="Rate">{formatBps(loan.annual_rate_bps)} a year</Descriptions.Item>
-              <Descriptions.Item label="Term">{loan.term_months} months</Descriptions.Item>
-              <Descriptions.Item label="Instalment"><Money amount={loan.instalment} currency={cur} /></Descriptions.Item>
-              <Descriptions.Item label="Late penalty">
-                {formatBps(loan.product.penalty_bps)} a month after {loan.product.grace_days} days' grace
-              </Descriptions.Item>
-              <Descriptions.Item label="Repaid from">
-                <Link to={`/accounts/${loan.repayment_account_id}`}>{account.data?.account_number ?? 'Account'}</Link>
-              </Descriptions.Item>
-              <Descriptions.Item label="Branch">{branchName(loan.branch_id)}</Descriptions.Item>
-              <Descriptions.Item label="Disbursed">{formatDateTime(loan.disbursed_at)}</Descriptions.Item>
-              {canSeeApplications && (
-                <Descriptions.Item label="Application">
-                  <Link to={`/loans/applications/${loan.application_id}`}>Open</Link>
-                </Descriptions.Item>
-              )}
-              {loan.closed_at && <Descriptions.Item label="Closed">{formatDateTime(loan.closed_at)}</Descriptions.Item>}
-              {loan.written_off_at && <Descriptions.Item label="Written off">{formatDateTime(loan.written_off_at)}</Descriptions.Item>}
-            </Descriptions>
-          </Card>
-        </Col>
-        <Col xs={24} xl={10}>
+          </Panel>
+        </div>
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[14fr_10fr]">
+          <Panel title="Loan">
+            <DetailList
+              items={[
+                { label: 'Principal', children: <Money amount={loan.principal} currency={cur} /> },
+                { label: 'Processing fee', children: <Money amount={loan.fee} currency={cur} /> },
+                { label: 'Rate', children: `${formatBps(loan.annual_rate_bps)} a year` },
+                { label: 'Term', children: `${loan.term_months} months` },
+                { label: 'Instalment', children: <Money amount={loan.instalment} currency={cur} /> },
+                {
+                  label: 'Late penalty',
+                  children: `${formatBps(loan.product.penalty_bps)} a month after ${loan.product.grace_days} days' grace`,
+                },
+                {
+                  label: 'Repaid from',
+                  children: <Link to={`/accounts/${loan.repayment_account_id}`}>{account.data?.account_number ?? 'Account'}</Link>,
+                },
+                { label: 'Branch', children: branchName(loan.branch_id) },
+                { label: 'Disbursed', children: formatDateTime(loan.disbursed_at) },
+                ...(canSeeApplications
+                  ? [{ label: 'Application', children: <Link to={`/loans/applications/${loan.application_id}`}>Open</Link> }]
+                  : []),
+                ...(loan.closed_at ? [{ label: 'Closed', children: formatDateTime(loan.closed_at) }] : []),
+                ...(loan.written_off_at ? [{ label: 'Written off', children: formatDateTime(loan.written_off_at) }] : []),
+              ]}
+            />
+          </Panel>
           {active ? (
             <PayoffCard loan={loan} payoff={payoff.data} error={payoff.error} />
           ) : (
-            <Card title="Payoff"><Typography.Text type="secondary">Nothing to pay off: the loan is {loan.status.replace('_', ' ')}.</Typography.Text></Card>
+            <Panel title="Payoff">
+              <p className="m-0 text-muted-foreground">Nothing to pay off: the loan is {loan.status.replace('_', ' ')}.</p>
+            </Panel>
           )}
-        </Col>
-        <Col xs={24}>
-          <Card title="Schedule">
-            <InstalmentTable schedule={loan.schedule ?? []} currency={cur} />
-          </Card>
-        </Col>
-        <Col xs={24}>
-          <Card title="Postings">
-            <PostingsTable postings={loan.postings ?? []} currency={cur} />
-          </Card>
-        </Col>
-      </Row>
+        </div>
+        <Panel title="Schedule">
+          <InstalmentTable schedule={loan.schedule ?? []} currency={cur} />
+        </Panel>
+        <Panel title="Postings">
+          <PostingsTable postings={loan.postings ?? []} currency={cur} />
+        </Panel>
+      </div>
     </>
   )
 }

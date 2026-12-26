@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Download, TriangleAlert } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { api } from '../api'
 import type { Account, Charge, StatementFormat, StatementLine } from '../api/types'
 import { saveBlob } from '../lib/download'
@@ -9,12 +9,11 @@ import { formatDateTime, label } from '../lib/format'
 import { monthLabel, monthsSince } from '../lib/months'
 import { notify } from '../lib/notify'
 import { DataTable } from './DataTable'
-import { DetailList, ErrorAlert, LoadingButton, Note, Panel } from './kit'
+import { DetailList, ErrorAlert, LoadingButton, Note, Panel, WithTip } from './kit'
 import { Money } from './Money'
 import { StatusTag } from './StatusTag'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 function Statement({ account }: { account: Account }) {
   const months = monthsSince(account.opened_at)
@@ -94,19 +93,6 @@ function Statement({ account }: { account: Account }) {
         </p>
       )}
     </div>
-  )
-}
-
-function WithTip({ tip, children }: { tip: string; children: ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span tabIndex={0} className="inline-flex items-center gap-1">
-          {children}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>{tip}</TooltipContent>
-    </Tooltip>
   )
 }
 

@@ -1,14 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, Card, Flex, Segmented, Table, Tag, Typography } from 'antd'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api'
 import type { ApplicationStatus, LoanApplication } from '../api/types'
 import { useMe } from '../auth/context'
+import { DataTable } from '../components/DataTable'
+import { ErrorAlert, LoadingButton, Panel } from '../components/kit'
 import { AffordabilityTag } from '../components/LoanBits'
 import { Money } from '../components/Money'
 import { PageHeader } from '../components/PageHeader'
-import { StatusTag } from '../components/StatusTag'
-import { errorMessage } from '../lib/errors'
+import { Segments } from '../components/Segments'
+import { Pill, StatusTag } from '../components/StatusTag'
 import { formatDateTime, label } from '../lib/format'
 import { aboveLimit } from '../lib/loans'
 import { useBranches } from '../lib/hooks'
@@ -42,60 +43,58 @@ export function LoanApplicationsPage() {
       <PageHeader
         title="Loan applications"
         subtitle="A loan officer recommends; another officer or a branch manager approves (above the product's limit, a manager only); then it's disbursed."
-        extra={<Button onClick={() => void refetch()} loading={isFetching}>Refresh</Button>}
+        extra={
+          <LoadingButton variant="outline" onClick={() => void refetch()} loading={isFetching}>
+            Refresh
+          </LoadingButton>
+        }
       />
-      <Segmented<ApplicationStatus>
-        style={{ marginBottom: 16 }}
-        value={status}
-        onChange={(v) => setParams({ status: v })}
-        options={statuses}
-      />
-      {error && <Alert type="error" showIcon title={errorMessage(error)} style={{ marginBottom: 16 }} />}
-      <Card>
-        <Table<LoanApplication>
+      <div className="mb-4">
+        <Segments<ApplicationStatus> label="Where in review" value={status} onChange={(v) => setParams({ status: v })} options={statuses} />
+      </div>
+      <ErrorAlert error={error} className="mb-4" />
+      <Panel>
+        <DataTable<LoanApplication>
           rowKey="id"
           loading={isLoading}
-          dataSource={data ?? []}
-          pagination={{ pageSize: 20, hideOnSinglePage: true }}
-          scroll={{ x: 1100 }}
-          locale={{ emptyText: `No applications are ${label(status).toLowerCase()}.` }}
+          rows={data ?? []}
+          pageSize={20}
+          empty={`No applications are ${label(status).toLowerCase()}.`}
           columns={[
             {
               title: 'Application',
-              render: (_, a) => <Link to={`/loans/applications/${a.id}`}>{a.number}</Link>,
+              render: (a) => <Link className="font-semibold" to={`/loans/applications/${a.id}`}>{a.number}</Link>,
             },
             {
               title: 'Customer',
-              render: (_, a) => (
+              render: (a) => (
                 <>
                   <div>{a.customer_name || '—'}</div>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    {a.customer_number}
-                  </Typography.Text>
+                  <div className="text-xs text-muted-foreground">{a.customer_number}</div>
                 </>
               ),
             },
-            { title: 'Product', render: (_, a) => a.product.name },
+            { title: 'Product', render: (a) => a.product.name },
             {
               title: 'Amount',
               align: 'right',
-              render: (_, a) => (
-                <Flex vertical align="flex-end">
+              render: (a) => (
+                <div className="flex flex-col items-end gap-1">
                   <Money amount={a.amount} currency={a.product.currency} />
-                  {aboveLimit(a) && <Tag color="purple" style={{ marginInlineEnd: 0 }}>Manager approves</Tag>}
-                </Flex>
+                  {aboveLimit(a) && <Pill tone="info">Manager approves</Pill>}
+                </div>
               ),
             },
-            { title: 'Term', render: (_, a) => `${a.term_months} months` },
-            { title: 'Instalment', align: 'right', render: (_, a) => <Money amount={a.instalment} currency={a.product.currency} /> },
-            { title: 'Affordability', render: (_, a) => <AffordabilityTag app={a} /> },
-            { title: 'Branch', render: (_, a) => branchName(a.branch_id) },
-            { title: 'Channel', render: (_, a) => label(a.channel) },
-            { title: 'Applied', render: (_, a) => formatDateTime(a.created_at) },
-            { title: 'Status', render: (_, a) => <StatusTag value={a.status} /> },
+            { title: 'Term', render: (a) => `${a.term_months} months` },
+            { title: 'Instalment', align: 'right', render: (a) => <Money amount={a.instalment} currency={a.product.currency} /> },
+            { title: 'Affordability', render: (a) => <AffordabilityTag app={a} /> },
+            { title: 'Branch', render: (a) => branchName(a.branch_id) },
+            { title: 'Channel', render: (a) => label(a.channel) },
+            { title: 'Applied', render: (a) => formatDateTime(a.created_at) },
+            { title: 'Status', render: (a) => <StatusTag value={a.status} /> },
           ]}
         />
-      </Card>
+      </Panel>
     </>
   )
 }

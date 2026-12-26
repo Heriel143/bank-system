@@ -66,7 +66,7 @@ export function FormDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn('rounded-lg', wide && 'sm:max-w-2xl')}>
+      <DialogContent className={cn('max-h-[92vh] overflow-y-auto rounded-lg', wide && 'sm:max-w-4xl')}>
         <form onSubmit={onSubmit} noValidate className="grid gap-5">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>

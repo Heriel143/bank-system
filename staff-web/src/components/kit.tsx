@@ -16,6 +16,7 @@ import {
 } from './ui/alert-dialog'
 import { Button } from './ui/button'
 import { Card } from './ui/card'
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 // The small pieces every screen uses, in the Sand look.
 
@@ -219,5 +220,61 @@ export function CopyText({ text, className }: { text: string; className?: string
         {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
       </Button>
     </span>
+  )
+}
+
+/** WithTip shows a short explanation on hover or focus. */
+export function WithTip({ tip, children }: { tip: ReactNode; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span tabIndex={0} className="inline-flex items-center gap-1">
+          {children}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{tip}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/**
+ * Steps is a path through stages, top to bottom: done ones filled, the
+ * current one ringed, a stopped one (error) in red, the rest open.
+ */
+export function Steps({
+  items,
+  current,
+  status,
+}: {
+  items: { title: ReactNode; content?: ReactNode }[]
+  current: number
+  status: 'process' | 'finish' | 'error'
+}) {
+  return (
+    <ol className="m-0 grid list-none gap-0 p-0">
+      {items.map((it, i) => {
+        const done = i < current || (status === 'finish' && i === current)
+        const here = i === current && status !== 'finish'
+        const dot = done
+          ? 'bg-primary text-primary-foreground'
+          : here && status === 'error'
+            ? 'bg-destructive text-white'
+            : here
+              ? 'border-2 border-primary bg-card text-foreground'
+              : 'border border-border bg-card text-muted-foreground'
+        return (
+          <li key={i} className="relative flex gap-3 pb-5 last:pb-0" aria-current={here ? 'step' : undefined}>
+            {i < items.length - 1 && <span className="absolute top-7 bottom-0 left-[13px] w-px bg-border" aria-hidden="true" />}
+            <span className={cn('z-10 flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold', dot)}>
+              {done ? <Check className="size-3.5" aria-hidden="true" /> : i + 1}
+            </span>
+            <div className="min-w-0 pt-0.5">
+              <div className={cn('font-semibold', !done && !here && 'text-muted-foreground')}>{it.title}</div>
+              {it.content && <div className="text-[13px] text-muted-foreground">{it.content}</div>}
+            </div>
+          </li>
+        )
+      })}
+    </ol>
   )
 }

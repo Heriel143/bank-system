@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Card, Table, Typography } from 'antd'
 import { Link } from 'react-router'
 import { api } from '../api'
 import type { Customer, Loan, LoanApplication } from '../api/types'
 import { useCan } from '../auth/context'
 import { formatDateTime } from '../lib/format'
-import { errorMessage } from '../lib/errors'
 import { ApplyLoanButton } from './ApplyLoanButton'
+import { DataTable } from './DataTable'
+import { ErrorAlert, Panel } from './kit'
 import { ClassTag } from './LoanBits'
 import { Money } from './Money'
 import { StatusTag } from './StatusTag'
@@ -22,45 +22,46 @@ export function CustomerLoans({ customer }: { customer: Customer }) {
   // Disbursed applications show as their loan.
   const open = (data?.applications ?? []).filter((a) => a.status !== 'disbursed')
   return (
-    <Card title="Loans" extra={canApply && customer.status === 'active' && <ApplyLoanButton customer={customer} />}>
-      {error && <Alert type="error" showIcon title={errorMessage(error)} />}
-      <Table<Loan>
+    <Panel title="Loans" extra={canApply && customer.status === 'active' && <ApplyLoanButton customer={customer} />}>
+      <ErrorAlert error={error} />
+      <DataTable<Loan>
         rowKey="id"
-        size="small"
         loading={isLoading}
-        dataSource={data?.loans ?? []}
-        pagination={false}
-        locale={{ emptyText: 'No loans' }}
+        rows={data?.loans ?? []}
+        empty="No loans"
         columns={[
-          { title: 'Loan', render: (_, l) => <Link to={`/loans/${l.id}`}>{l.number}</Link> },
-          { title: 'Product', render: (_, l) => l.product.name },
-          { title: 'Principal', align: 'right', render: (_, l) => <Money amount={l.principal} currency={l.product.currency} /> },
-          { title: 'Outstanding', align: 'right', render: (_, l) => <Money amount={l.outstanding} currency={l.product.currency} /> },
-          { title: 'Class', render: (_, l) => <ClassTag value={l.classification} /> },
-          { title: 'Status', render: (_, l) => <StatusTag value={l.status} /> },
+          { title: 'Loan', render: (l) => <Link className="font-semibold" to={`/loans/${l.id}`}>{l.number}</Link> },
+          { title: 'Product', render: (l) => l.product.name },
+          { title: 'Principal', align: 'right', render: (l) => <Money amount={l.principal} currency={l.product.currency} /> },
+          { title: 'Outstanding', align: 'right', render: (l) => <Money amount={l.outstanding} currency={l.product.currency} /> },
+          { title: 'Class', render: (l) => <ClassTag value={l.classification} /> },
+          { title: 'Status', render: (l) => <StatusTag value={l.status} /> },
         ]}
       />
       {open.length > 0 && (
         <>
-          <Typography.Title level={5} style={{ marginTop: 16 }}>Applications</Typography.Title>
-          <Table<LoanApplication>
+          <h3 className="m-0 mt-2 text-base font-semibold">Applications</h3>
+          <DataTable<LoanApplication>
             rowKey="id"
-            size="small"
-            dataSource={open}
-            pagination={false}
+            rows={open}
             columns={[
               {
                 title: 'Application',
-                render: (_, a) => (canSeeApplications ? <Link to={`/loans/applications/${a.id}`}>{a.number}</Link> : a.number),
+                render: (a) =>
+                  canSeeApplications ? (
+                    <Link className="font-semibold" to={`/loans/applications/${a.id}`}>{a.number}</Link>
+                  ) : (
+                    a.number
+                  ),
               },
-              { title: 'Product', render: (_, a) => a.product.name },
-              { title: 'Amount', align: 'right', render: (_, a) => <Money amount={a.amount} currency={a.product.currency} /> },
-              { title: 'Applied', render: (_, a) => formatDateTime(a.created_at) },
-              { title: 'Status', render: (_, a) => <StatusTag value={a.status} /> },
+              { title: 'Product', render: (a) => a.product.name },
+              { title: 'Amount', align: 'right', render: (a) => <Money amount={a.amount} currency={a.product.currency} /> },
+              { title: 'Applied', render: (a) => formatDateTime(a.created_at) },
+              { title: 'Status', render: (a) => <StatusTag value={a.status} /> },
             ]}
           />
         </>
       )}
-    </Card>
+    </Panel>
   )
 }
