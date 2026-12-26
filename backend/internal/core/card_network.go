@@ -431,7 +431,9 @@ func (s *Service) declineCard(ctx context.Context, r CardAuthRequest, card cored
 	return toCardAuth(p, card.Last4), nil
 }
 
-func cardMemo(last4, merchant string) string { return memo("Card •••• " + last4 + ", " + merchant) }
+func cardMemo(last4, merchant string) string {
+	return memo("Card •••• " + last4 + ", " + merchant)
+}
 
 // holdCard posts a hold to the ledger. fresh is the network still
 // waiting: a hold that lands later, on a retry, is given straight back.
