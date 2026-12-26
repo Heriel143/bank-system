@@ -475,3 +475,48 @@ export interface LoanApplicationRequest {
   monthly_income: number
   repayment_account_id: string
 }
+
+// Support: cases a customer opened from BOT's chat (Phase 5e's assistant service).
+
+export type CaseStatus = 'open' | 'answered' | 'closed'
+export type ChatRole = 'customer' | 'assistant' | 'staff' | 'system'
+
+/** Something BOT Assistant showed in the chat: core's own JSON for a loan, card, payment, transaction or account. */
+export interface ChatCard {
+  kind: 'loan' | 'card' | 'payment' | 'transaction' | 'account' | string
+  id: string
+  data: Record<string, unknown>
+}
+
+/** A button BOT Assistant suggested; the app opens its own screen for it. */
+export interface ChatAction {
+  kind: string
+  target?: string
+}
+
+export interface ChatMessage {
+  id: string
+  role: ChatRole
+  text: string
+  cards: ChatCard[] | null
+  actions: ChatAction[] | null
+  /** The member of staff who replied, for role staff. */
+  staff_name?: string
+  at: string
+}
+
+export interface SupportCase {
+  id: string
+  conversation_id: string
+  customer_id: string
+  status: CaseStatus
+  subject: string
+  opened_at: string
+  updated_at: string
+  closed_at: string | null
+  /** "customer", or the ID of the member of staff who closed it. */
+  closed_by?: string
+  locale?: string
+  /** The whole chat: on one case only. */
+  messages?: ChatMessage[]
+}

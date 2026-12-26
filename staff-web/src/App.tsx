@@ -27,6 +27,8 @@ const LoanPortfolioPage = page(() => import('./pages/LoanPortfolioPage'), 'LoanP
 const LoansPage = page(() => import('./pages/LoansPage'), 'LoansPage')
 const KycQueuePage = page(() => import('./pages/KycQueuePage'), 'KycQueuePage')
 const StaffPage = page(() => import('./pages/StaffPage'), 'StaffPage')
+const SupportCasePage = page(() => import('./pages/SupportCasePage'), 'SupportCasePage')
+const SupportQueuePage = page(() => import('./pages/SupportQueuePage'), 'SupportQueuePage')
 const TellerPage = page(() => import('./pages/TellerPage'), 'TellerPage')
 const TransferReviewsPage = page(() => import('./pages/TransferReviewsPage'), 'TransferReviewsPage')
 const VaultsPage = page(() => import('./pages/VaultsPage'), 'VaultsPage')
@@ -65,6 +67,8 @@ export function AppRoutes() {
           <Route path="loans/applications/:id" element={only('loan-applications', <LoanApplicationPage />)} />
           <Route path="loans/:id" element={<LoanPage />} />
           <Route path="transfers/reviews" element={only('transfers', <TransferReviewsPage />)} />
+          <Route path="support" element={only('support', <SupportQueuePage />)} />
+          <Route path="support/:id" element={only('support', <SupportCasePage />)} />
           <Route path="vaults" element={only('vaults', <VaultsPage />)} />
           <Route path="admin/staff" element={only('staff', <StaffPage />)} />
           <Route path="admin/branches" element={only('branches', <BranchesPage />)} />
