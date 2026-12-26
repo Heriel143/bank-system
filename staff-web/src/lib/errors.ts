@@ -64,3 +64,45 @@ export function applyFieldErrors(
   form.setFields(fields)
   return fields.length > 0
 }
+
+/**
+ * fieldErrors is the API's per-field problems for a form, in the portal's
+ * words, keyed by the form's own field names (rename maps the API's), or
+ * null when the refusal wasn't about fields.
+ */
+export function fieldErrors(
+  err: unknown,
+  rename: Record<string, string> = {},
+  byCode: (field: string, code: string) => string | undefined = () => undefined,
+): Record<string, string> | null {
+  if (!(err instanceof ApiError) || Object.keys(err.fields).length === 0) return null
+  const out: Record<string, string> = {}
+  for (const [name, problem] of Object.entries(err.fields)) {
+    const code = err.fieldCodes[name]
+    out[rename[name] ?? name] = (code && byCode(name, code)) || problem
+  }
+  return out
+}
+
+/**
+ * setServerErrors puts the API's per-field problems beside a react-hook-form
+ * form's fields, and says whether any landed on a field the form has.
+ */
+export function setServerErrors<N extends string>(
+  setError: (name: N, error: { type: string; message: string }) => void,
+  names: readonly N[],
+  err: unknown,
+  rename: Record<string, string> = {},
+  byCode?: (field: string, code: string) => string | undefined,
+): boolean {
+  const found = fieldErrors(err, rename, byCode)
+  if (!found) return false
+  let any = false
+  for (const [name, message] of Object.entries(found)) {
+    if ((names as readonly string[]).includes(name)) {
+      setError(name as N, { type: 'server', message })
+      any = true
+    }
+  }
+  return any
+}

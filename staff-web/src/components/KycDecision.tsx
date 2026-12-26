@@ -1,11 +1,17 @@
-import { CheckOutlined, CloseOutlined, QuestionOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Form, Input, Modal, Radio, Space } from 'antd'
+import { Check, CircleHelp, X } from 'lucide-react'
 import { useState } from 'react'
+import { Controller, useForm } from 'react-hook-form'
 import { api, type KycAction, type RiskRating } from '../api'
 import type { Customer } from '../api/types'
-import { applyFieldErrors, errorMessage } from '../lib/errors'
+import { errorMessage, setServerErrors } from '../lib/errors'
 import { fullName } from '../lib/format'
+import { notify } from '../lib/notify'
+import { fieldProps } from '../lib/forms'
+import { Field, FormDialog } from './forms'
+import { Button } from './ui/button'
+import { Textarea } from './ui/textarea'
+import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
 
 const titles: Record<KycAction, string> = {
   approve: 'Approve',
@@ -15,82 +21,100 @@ const titles: Record<KycAction, string> = {
 
 interface Values {
   risk_rating?: RiskRating
-  reason?: string
+  reason: string
 }
 
 /** KycDecision approves a customer with a risk rating, rejects them, or asks for more. */
 export function KycDecision({ customer, onDone }: { customer: Customer; onDone?: (c: Customer) => void }) {
-  const { message } = App.useApp()
   const queryClient = useQueryClient()
   const [action, setAction] = useState<KycAction | null>(null)
-  const [form] = Form.useForm<Values>()
+  const { control, register, handleSubmit, reset, setError, formState } = useForm<Values>({ defaultValues: { reason: '' } })
 
   const decide = useMutation({
     mutationFn: (v: Values) =>
       api.decideKyc(customer.id, action!, {
-        reason: v.reason?.trim() || undefined,
+        reason: v.reason.trim() || undefined,
         risk_rating: action === 'approve' ? v.risk_rating : undefined,
       }),
     onSuccess: (c) => {
-      message.success(`${fullName(c)}: ${titles[action!].toLowerCase()} recorded`)
+      notify.success(`${fullName(c)}: ${titles[action!].toLowerCase()} recorded`)
       setAction(null)
-      form.resetFields()
       void queryClient.invalidateQueries({ queryKey: ['customers'] })
       void queryClient.invalidateQueries({ queryKey: ['customer', customer.id] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       onDone?.(c)
     },
     onError: (err) => {
-      if (!applyFieldErrors(form, err)) message.error(errorMessage(err))
+      if (!setServerErrors(setError, ['risk_rating', 'reason'] as const, err)) notify.error(errorMessage(err))
     },
   })
 
   const open = (a: KycAction) => {
-    form.resetFields()
+    reset({ reason: '', risk_rating: undefined })
     setAction(a)
   }
+  const err = formState.errors
 
   return (
     <>
-      <Space wrap>
-        <Button type="primary" icon={<CheckOutlined />} onClick={() => open('approve')}>
-          Approve
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => open('approve')}>
+          <Check aria-hidden="true" /> Approve
         </Button>
-        <Button icon={<QuestionOutlined />} onClick={() => open('request-info')}>
-          Request info
+        <Button variant="outline" onClick={() => open('request-info')}>
+          <CircleHelp aria-hidden="true" /> Request info
         </Button>
-        <Button danger icon={<CloseOutlined />} onClick={() => open('reject')}>
-          Reject
+        <Button variant="outline" className="border-bad text-bad-foreground hover:bg-bad" onClick={() => open('reject')}>
+          <X aria-hidden="true" /> Reject
         </Button>
-      </Space>
-      <Modal
+      </div>
+      <FormDialog
         open={action !== null}
+        onOpenChange={(o) => !o && setAction(null)}
         title={action ? `${titles[action]}: ${fullName(customer)}` : ''}
         okText={action ? titles[action] : 'OK'}
-        okButtonProps={{ danger: action === 'reject', loading: decide.isPending }}
-        onOk={() => form.submit()}
-        onCancel={() => setAction(null)}
-        destroyOnHidden
+        danger={action === 'reject'}
+        busy={decide.isPending}
+        onSubmit={handleSubmit((v) => decide.mutate(v))}
       >
-        <Form<Values> form={form} layout="vertical" onFinish={(v) => decide.mutate(v)} preserve={false}>
-          {action === 'approve' && (
-            <Form.Item name="risk_rating" label="Risk rating" rules={[{ required: true, message: 'Choose a risk rating' }]}>
-              <Radio.Group optionType="button" buttonStyle="solid" options={[
-                { value: 'low', label: 'Low' },
-                { value: 'medium', label: 'Medium' },
-                { value: 'high', label: 'High' },
-              ]} />
-            </Form.Item>
-          )}
-          <Form.Item
-            name="reason"
-            label={action === 'approve' ? 'Note (optional)' : 'Reason — the customer reads this'}
-            rules={action === 'approve' ? [] : [{ required: true, whitespace: true, message: 'Give a reason' }]}
-          >
-            <Input.TextArea rows={3} maxLength={1000} showCount />
-          </Form.Item>
-        </Form>
-      </Modal>
+        {action === 'approve' && (
+          <Field id="risk_rating" label="Risk rating" error={err.risk_rating?.message}>
+            <Controller
+              control={control}
+              name="risk_rating"
+              rules={{ required: 'Choose a risk rating' }}
+              render={({ field }) => (
+                <ToggleGroup
+                  type="single"
+                  id="risk_rating"
+                  aria-label="Risk rating"
+                  value={field.value ?? ''}
+                  onValueChange={(v) => v && field.onChange(v as RiskRating)}
+                  className="gap-2"
+                >
+                  {(['low', 'medium', 'high'] as const).map((r) => (
+                    <ToggleGroupItem key={r} value={r} className="rounded-full border px-4 capitalize data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+                      {r}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              )}
+            />
+          </Field>
+        )}
+        <Field
+          id="reason"
+          label={action === 'approve' ? 'Note (optional)' : 'Reason: the customer reads this'}
+          error={err.reason?.message}
+        >
+          <Textarea
+            rows={3}
+            maxLength={1000}
+            {...fieldProps('reason', err.reason?.message)}
+            {...register('reason', { validate: (v) => action === 'approve' || v.trim() !== '' || 'Give a reason' })}
+          />
+        </Field>
+      </FormDialog>
     </>
   )
 }

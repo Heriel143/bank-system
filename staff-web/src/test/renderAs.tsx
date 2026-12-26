@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { vi } from 'vitest'
 import type { Staff } from '../api/types'
 import { AuthContext } from '../auth/context'
+import { Toaster } from '../components/ui/sonner'
 
 /** renderAs renders a page at path, for route, signed in as me. */
 export function renderAs(me: Staff, route: string, path: string, element: ReactNode) {
@@ -21,6 +22,7 @@ export function renderAs(me: Staff, route: string, path: string, element: ReactN
             </Routes>
           </MemoryRouter>
         </AuthContext.Provider>
+        <Toaster />
       </AntApp>
     </QueryClientProvider>,
   )

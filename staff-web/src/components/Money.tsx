@@ -1,13 +1,14 @@
-import { Typography } from 'antd'
 import { formatMoney } from '../lib/money'
+import { cn } from '../lib/utils'
 
+/** Money is an amount in its currency; signed shows money in green and out in red. */
 export function Money({ amount, currency, signed }: { amount?: number | null; currency: string; signed?: boolean }) {
-  if (amount === undefined || amount === null) return <Typography.Text type="secondary">—</Typography.Text>
-  const type = signed ? (amount < 0 ? 'danger' : amount > 0 ? 'success' : undefined) : undefined
+  if (amount === undefined || amount === null) return <span className="text-muted-foreground">—</span>
+  const tone = signed ? (amount < 0 ? 'text-destructive' : amount > 0 ? 'text-money-in' : undefined) : undefined
   return (
-    <Typography.Text type={type} style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+    <span className={cn('tabular whitespace-nowrap', tone)}>
       {signed && amount > 0 ? '+' : ''}
       {formatMoney(amount, currency)}
-    </Typography.Text>
+    </span>
   )
 }

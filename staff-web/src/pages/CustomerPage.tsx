@@ -1,66 +1,72 @@
-import { ArrowLeftOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Card, Col, Descriptions, Empty, Row, Skeleton, Space, Table, Timeline, Typography } from 'antd'
+import { ArrowLeft } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api'
 import type { Account, Customer, Review } from '../api/types'
 import { useCan } from '../auth/context'
 import { AccountMoney } from '../components/AccountMoney'
 import { CustomerLoans } from '../components/CustomerLoans'
+import { DataTable } from '../components/DataTable'
 import { DocumentViewer } from '../components/DocumentViewer'
+import { CopyText, DetailList, ErrorAlert, Note, Panel } from '../components/kit'
 import { KycDecision } from '../components/KycDecision'
 import { Money } from '../components/Money'
 import { OpenAccountButton } from '../components/OpenAccountButton'
 import { PageHeader } from '../components/PageHeader'
 import { ReasonButton } from '../components/ReasonButton'
 import { StatusTag } from '../components/StatusTag'
-import { errorMessage } from '../lib/errors'
+import { Button } from '../components/ui/button'
+import { Skeleton } from '../components/ui/skeleton'
 import { formatDate, formatDateTime, fullName, label } from '../lib/format'
 import { useBranches, useStaffNames } from '../lib/hooks'
 
 function Details({ c }: { c: Customer }) {
   const { branchName } = useBranches()
   return (
-    <Descriptions column={1} size="small" bordered labelStyle={{ width: 160 }}>
-      <Descriptions.Item label="Customer number">{c.customer_number}</Descriptions.Item>
-      <Descriptions.Item label="Status"><StatusTag value={c.status} /></Descriptions.Item>
-      {c.risk_rating && <Descriptions.Item label="Risk rating"><StatusTag value={c.risk_rating} /></Descriptions.Item>}
-      <Descriptions.Item label="Name">{fullName(c)}</Descriptions.Item>
-      <Descriptions.Item label="Date of birth">{formatDate(c.date_of_birth)}</Descriptions.Item>
-      <Descriptions.Item label="Gender">{label(c.gender)}</Descriptions.Item>
-      <Descriptions.Item label="Phone">{c.phone}</Descriptions.Item>
-      <Descriptions.Item label="Nationality">{c.nationality}</Descriptions.Item>
-      <Descriptions.Item label="NIDA number">
-        <Typography.Text copyable={!!c.nida_number}>{c.nida_number || '—'}</Typography.Text>
-      </Descriptions.Item>
-      <Descriptions.Item label="Address">{[c.street, c.district, c.region].filter(Boolean).join(', ')}</Descriptions.Item>
-      <Descriptions.Item label="Occupation">{c.occupation || '—'}</Descriptions.Item>
-      <Descriptions.Item label="Home branch">{branchName(c.home_branch_id)}</Descriptions.Item>
-      <Descriptions.Item label="KYC submitted">{formatDateTime(c.kyc_submitted_at)}</Descriptions.Item>
-      <Descriptions.Item label="Joined">{formatDateTime(c.created_at)}</Descriptions.Item>
-    </Descriptions>
+    <DetailList
+      items={[
+        { label: 'Customer number', children: c.customer_number },
+        { label: 'Status', children: <StatusTag value={c.status} /> },
+        ...(c.risk_rating ? [{ label: 'Risk rating', children: <StatusTag value={c.risk_rating} /> }] : []),
+        { label: 'Name', children: fullName(c) },
+        { label: 'Date of birth', children: formatDate(c.date_of_birth) },
+        { label: 'Gender', children: label(c.gender) },
+        { label: 'Phone', children: c.phone },
+        { label: 'Nationality', children: c.nationality },
+        { label: 'NIDA number', children: c.nida_number ? <CopyText text={c.nida_number} /> : '—' },
+        { label: 'Address', children: [c.street, c.district, c.region].filter(Boolean).join(', ') },
+        { label: 'Occupation', children: c.occupation || '—' },
+        { label: 'Home branch', children: branchName(c.home_branch_id) },
+        { label: 'KYC submitted', children: formatDateTime(c.kyc_submitted_at) },
+        { label: 'Joined', children: formatDateTime(c.created_at) },
+      ]}
+    />
   )
 }
 
 function Reviews({ reviews }: { reviews: Review[] }) {
   const { staffName } = useStaffNames()
-  if (reviews.length === 0) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No decisions yet" />
+  if (reviews.length === 0) return <p className="m-0 py-4 text-center text-muted-foreground">No decisions yet</p>
   return (
-    <Timeline
-      items={reviews.map((r) => ({
-        color: r.decision === 'approve' ? 'green' : r.decision === 'reject' ? 'red' : 'blue',
-        children: (
-          <>
+    <ol className="m-0 grid list-none gap-4 border-l-2 border-border p-0 pl-5">
+      {reviews.map((r, i) => (
+        <li key={i} className="relative">
+          <span
+            className={`absolute top-1.5 -left-[27px] size-3 rounded-full ${
+              r.decision === 'approve' ? 'bg-money-in' : r.decision === 'reject' ? 'bg-destructive' : 'bg-lilac'
+            }`}
+            aria-hidden="true"
+          />
+          <div className="flex flex-wrap items-center gap-2">
             <StatusTag value={r.decision} /> {r.risk_rating && <StatusTag value={r.risk_rating} />}
-            <Typography.Text type="secondary">
-              {' '}
+            <span className="text-[13px] text-muted-foreground">
               {formatDateTime(r.decided_at)} · {staffName(r.reviewer_staff_id)}
-            </Typography.Text>
-            {r.reason && <div>{r.reason}</div>}
-          </>
-        ),
-      }))}
-    />
+            </span>
+          </div>
+          {r.reason && <p className="m-0 mt-1">{r.reason}</p>}
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -72,9 +78,9 @@ function CustomerMoney({ customer }: { customer: Customer }) {
   })
   if (!data?.length) return null
   return (
-    <Col xs={24}>
+    <div className="xl:col-span-2">
       <AccountMoney accounts={data} />
-    </Col>
+    </div>
   )
 }
 
@@ -86,24 +92,22 @@ function Accounts({ customer }: { customer: Customer }) {
     queryFn: () => api.customerAccounts(customer.id),
   })
   return (
-    <Card title="Accounts" extra={canOpen && <OpenAccountButton customer={customer} />}>
-      {error && <Alert type="error" showIcon title={errorMessage(error)} />}
-      <Table<Account>
+    <Panel title="Accounts" extra={canOpen && <OpenAccountButton customer={customer} />}>
+      <ErrorAlert error={error} />
+      <DataTable<Account>
         rowKey="id"
-        size="small"
         loading={isLoading}
-        dataSource={data ?? []}
-        pagination={false}
-        locale={{ emptyText: customer.status === 'active' ? 'No accounts yet' : 'Accounts open once KYC is approved' }}
+        rows={data ?? []}
+        empty={customer.status === 'active' ? 'No accounts yet' : 'Accounts open once KYC is approved'}
         columns={[
-          { title: 'Number', render: (_, a) => <Link to={`/accounts/${a.id}`}>{a.account_number}</Link> },
-          { title: 'Product', render: (_, a) => a.product.name },
-          { title: 'Branch', render: (_, a) => branchName(a.branch_id) },
-          { title: 'Status', render: (_, a) => <StatusTag value={a.status} /> },
-          { title: 'Balance', align: 'right', render: (_, a) => <Money amount={a.balance} currency={a.currency} /> },
+          { title: 'Number', render: (a) => <Link className="font-semibold" to={`/accounts/${a.id}`}>{a.account_number}</Link> },
+          { title: 'Product', render: (a) => a.product.name },
+          { title: 'Branch', render: (a) => branchName(a.branch_id) },
+          { title: 'Status', render: (a) => <StatusTag value={a.status} /> },
+          { title: 'Balance', align: 'right', render: (a) => <Money amount={a.balance} currency={a.currency} /> },
         ]}
       />
-    </Card>
+    </Panel>
   )
 }
 
@@ -120,8 +124,8 @@ export function CustomerPage({ review = false }: { review?: boolean }) {
   const canSuspend = useCan('customer.suspend')
   const { data, isLoading, error } = useQuery({ queryKey: ['customer', id], queryFn: () => api.customer(id) })
 
-  if (isLoading) return <Skeleton active />
-  if (error || !data) return <Alert type="error" showIcon title={errorMessage(error)} />
+  if (isLoading) return <Skeleton className="h-64 w-full rounded-lg" />
+  if (error || !data) return <ErrorAlert error={error ?? new Error('Customer not found')} />
   const c = data.customer
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['customer', id] })
@@ -132,14 +136,16 @@ export function CustomerPage({ review = false }: { review?: boolean }) {
     <>
       <PageHeader
         title={
-          <Space>
-            <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate(review ? '/kyc' : '/customers')} />
+          <span className="flex flex-wrap items-center gap-3">
+            <Button variant="ghost" size="icon" aria-label="Back" onClick={() => navigate(review ? '/kyc' : '/customers')}>
+              <ArrowLeft aria-hidden="true" />
+            </Button>
             {fullName(c)} <StatusTag value={c.status} />
-          </Space>
+          </span>
         }
         subtitle={c.customer_number}
         extra={
-          <Space wrap>
+          <>
             {canDecide && c.status === 'kyc_submitted' && (
               <KycDecision customer={c} onDone={() => review && navigate('/kyc')} />
             )}
@@ -151,42 +157,36 @@ export function CustomerPage({ review = false }: { review?: boolean }) {
               <ReasonButton label="Reactivate" title="Reactivate customer"
                 onConfirm={(reason) => api.setCustomerStatus(c.id, 'reactivate', reason).then(refresh)} />
             )}
-          </Space>
+          </>
         }
       />
       {review && c.status !== 'kyc_submitted' && (
-        <Alert type="info" showIcon style={{ marginBottom: 16 }} title={`This customer is no longer waiting for review: ${label(c.status)}.`} />
+        <Note className="mb-4" title={`This customer is no longer waiting for review: ${label(c.status)}.`} />
       )}
-      <Row gutter={[16, 16]}>
-        <Col xs={24} xl={review ? 10 : 12}>
-          <Card title="Details"><Details c={c} /></Card>
-        </Col>
-        <Col xs={24} xl={review ? 14 : 12}>
-          <Card title="Documents">
-            {canSeeDocs ? (
-              <DocumentViewer customerId={c.id} documents={data.documents} />
-            ) : (
-              <Typography.Text type="secondary">
-                {data.documents.length} document(s). Only KYC officers and managers open them.
-              </Typography.Text>
-            )}
-          </Card>
-        </Col>
-        <Col xs={24} xl={review ? 10 : 12}>
-          <Card title="KYC decisions"><Reviews reviews={data.reviews} /></Card>
-        </Col>
+      <div className={`grid grid-cols-1 gap-4 ${review ? 'xl:grid-cols-[10fr_14fr]' : 'xl:grid-cols-2'}`}>
+        <Panel title="Details">
+          <Details c={c} />
+        </Panel>
+        <Panel title="Documents">
+          {canSeeDocs ? (
+            <DocumentViewer customerId={c.id} documents={data.documents} />
+          ) : (
+            <p className="m-0 text-muted-foreground">
+              {data.documents.length} document(s). Only KYC officers and managers open them.
+            </p>
+          )}
+        </Panel>
+        <Panel title="KYC decisions">
+          <Reviews reviews={data.reviews} />
+        </Panel>
+        {!review && <Accounts customer={c} />}
         {!review && (
-          <Col xs={24} xl={12}>
-            <Accounts customer={c} />
-          </Col>
-        )}
-        {!review && (
-          <Col xs={24}>
+          <div className="xl:col-span-2">
             <CustomerLoans customer={c} />
-          </Col>
+          </div>
         )}
         {!review && <CustomerMoney customer={c} />}
-      </Row>
+      </div>
     </>
   )
 }

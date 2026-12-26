@@ -7,6 +7,7 @@ import type { Role, Staff } from '../api/types'
 import { AuthContext } from '../auth/context'
 import { RequireRole } from '../auth/guards'
 import { AppLayout } from './AppLayout'
+import { Toaster } from '../components/ui/sonner'
 
 vi.mock('../lib/hooks', () => ({
   useBranches: () => ({ data: [], branchName: (id?: string | null) => (id ? 'Main Branch' : 'Head office') }),
@@ -41,6 +42,7 @@ function renderAs(roles: Role[], path = '/') {
             </Routes>
           </MemoryRouter>
         </AuthContext.Provider>
+        <Toaster />
       </AntApp>
     </QueryClientProvider>,
   )

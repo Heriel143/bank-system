@@ -5,6 +5,7 @@ import { App as AntApp } from 'antd'
 import { describe, expect, it, vi } from 'vitest'
 import type { Account, Charge } from '../api/types'
 import { AccountMoney } from './AccountMoney'
+import { Toaster } from '../components/ui/sonner'
 
 const charges: Charge[] = [
   { id: 'c2', period: '2026-11', kind: 'monthly_fee', gross: 200_000, tax: 0, net: 200_000, status: 'unpaid', failure_reason: 'insufficient funds' },
@@ -33,6 +34,7 @@ function renderPanel() {
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AntApp>
         <AccountMoney accounts={[account]} />
+        <Toaster />
       </AntApp>
     </QueryClientProvider>,
   )
