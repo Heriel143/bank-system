@@ -398,7 +398,39 @@ func (s *Service) history(ctx context.Context, acc Account, cursor string, limit
 		v.Add("limit", fmt.Sprintf("must be between 1 and %d", MaxPageSize))
 		return EntryPage{}, v.Err()
 	}
-	return s.ledger.Entries(ctx, acc.ledgerID, cursor, limit)
+	p, err := s.ledger.Entries(ctx, acc.ledgerID, cursor, limit)
+	if err != nil {
+		return EntryPage{}, err
+	}
+	return p, s.markPending(ctx, p.Entries)
+}
+
+// markPending marks the lines that are card holds the network hasn't
+// settled yet, so the statement can say Pending.
+func (s *Service) markPending(ctx context.Context, entries []Entry) error {
+	ids := make([]uuid.UUID, 0, len(entries))
+	for _, e := range entries {
+		if id, err := uuid.Parse(e.txID); err == nil && e.Direction == "debit" {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	held, err := s.q.PendingCardHolds(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("pending holds: %w", err)
+	}
+	pending := make(map[uuid.UUID]bool, len(held))
+	for _, id := range held {
+		pending[id] = true
+	}
+	for i := range entries {
+		if id, err := uuid.Parse(entries[i].txID); err == nil {
+			entries[i].Pending = pending[id]
+		}
+	}
+	return nil
 }
 
 // FreezeAccount stops all money in and out of an account, for a reason.

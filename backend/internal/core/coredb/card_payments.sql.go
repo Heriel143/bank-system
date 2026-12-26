@@ -556,6 +556,32 @@ func (q *Queries) MarkCardPaymentHeld(ctx context.Context, arg MarkCardPaymentHe
 	return i, err
 }
 
+const pendingCardHolds = `-- name: PendingCardHolds :many
+SELECT hold_tx_id::uuid FROM card_payments
+WHERE hold_tx_id = ANY($1::uuid[]) AND status IN ('held', 'settling')
+`
+
+// Which of these ledger transactions are card holds not yet settled.
+func (q *Queries) PendingCardHolds(ctx context.Context, txIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, pendingCardHolds, txIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var hold_tx_id uuid.UUID
+		if err := rows.Scan(&hold_tx_id); err != nil {
+			return nil, err
+		}
+		items = append(items, hold_tx_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const releaseCardPayment = `-- name: ReleaseCardPayment :one
 UPDATE card_payments SET status = 'releasing', reason = $2
 WHERE id = $1 AND status = 'held'

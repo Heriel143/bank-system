@@ -5,7 +5,8 @@ import '../common.dart';
 import 'big_amount.dart';
 import 'surfaces.dart';
 
-/// Asks before money moves: the amount, what it comes to, and one button.
+/// Asks before money moves: the amount (none when it's free), what it comes
+/// to, and one button.
 /// True when the customer confirms.
 Future<bool> showConfirmSheet(
   BuildContext context, {
@@ -30,8 +31,8 @@ Future<bool> showConfirmSheet(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(title, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 12),
-            BigAmount(amount, currency),
+            // Nothing to pay, like a virtual card: the rows say Free.
+            if (amount > 0) ...[const SizedBox(height: 12), BigAmount(amount, currency)],
             const SizedBox(height: 20),
             SolidCard(
               child: Column(

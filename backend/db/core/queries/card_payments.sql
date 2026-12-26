@@ -70,3 +70,8 @@ SELECT coalesce(sum(CASE WHEN status = 'settled' THEN captured + fx_fee ELSE amo
 WHERE account_id = $1 AND kind = 'purchase'
   AND status IN ('holding', 'held', 'settling', 'settled')
   AND created_at >= date_trunc('day', now() AT TIME ZONE 'Africa/Dar_es_Salaam') AT TIME ZONE 'Africa/Dar_es_Salaam';
+
+-- name: PendingCardHolds :many
+-- Which of these ledger transactions are card holds not yet settled.
+SELECT hold_tx_id::uuid FROM card_payments
+WHERE hold_tx_id = ANY(sqlc.arg(tx_ids)::uuid[]) AND status IN ('held', 'settling');

@@ -1368,7 +1368,7 @@ class PaymentReceipt extends StatelessWidget {
         Icons.undo,
         theme.colorScheme.error,
         l.paymentRefundedTitle,
-        l.paymentRefundedBody(p.targetName),
+        p.fee > 0 ? l.paymentRefundedBody(p.targetName) : l.paymentRefundedBodyNoFee(p.targetName),
       ),
       PaymentStatus.failed => (Icons.close, theme.colorScheme.error, l.paymentFailedTitle, l.paymentFailedBody),
       _ => (Icons.schedule, brandGold, l.paymentPendingTitle, l.paymentPendingBody(p.payee)),

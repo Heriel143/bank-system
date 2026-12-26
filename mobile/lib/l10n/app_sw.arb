@@ -205,7 +205,7 @@
   "noTransfers": "Bado hakuna uhamisho.",
   "feeAmount": "Ada {amount}",
   "declineReason": "Sababu: {reason}",
-  "errInsufficientFunds": "Hakuna pesa ya kutosha kwenye akaunti hii kwa kiasi hiki na ada.",
+  "errInsufficientFunds": "Hakuna pesa ya kutosha kwenye akaunti hii kwa hili.",
   "errMinBalance": "Akaunti hii lazima ibaki na salio lake la chini. Tuma kiasi kidogo zaidi.",
   "errTransferLimit": "Hii itazidi kikomo cha uhamisho cha akaunti kwa siku. Tuma kidogo, au jaribu tena kesho.",
   "errRiskDenied": "Uhamisho huu hauwezi kufanyika. Tafadhali wasiliana na tawi lako.",
@@ -876,5 +876,7 @@
   "chatStaffName": "{name} · Kilele Bank",
   "chatNextDue": "Ijayo: {date} · {amount}",
   "chatCardTitle": "Kadi •••• {last4}",
-  "profileSupport": "Huduma kwa wateja"
+  "profileSupport": "Huduma kwa wateja",
+  "entryPending": "Inasubiri",
+  "paymentRefundedBodyNoFee": "{name} hakuzipokea. Pesa zimerudi kwenye akaunti yako."
 }

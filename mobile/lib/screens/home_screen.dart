@@ -363,7 +363,10 @@ class EntryTile extends StatelessWidget {
         child: Icon(credit ? Icons.south_west : Icons.north_east, size: 18),
       ),
       title: entry.description,
-      subtitle: DateFormat.MMMd(locale).add_Hm().format(entry.at.toLocal()),
+      subtitle: [
+        if (entry.pending) context.l10n.entryPending,
+        DateFormat.MMMd(locale).add_Hm().format(entry.at.toLocal()),
+      ].join(' · '),
       trailing: Text(
         '${credit ? '+' : '−'}${amount.whole}${amount.fraction == '.00' ? '' : amount.fraction}',
         style: theme.textTheme.titleSmall?.copyWith(

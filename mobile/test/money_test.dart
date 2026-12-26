@@ -211,7 +211,7 @@ void main() {
       );
     await startSend(tester, api, amount: '9,000,000');
     await tap(tester, 'confirm-send');
-    expect(find.text("There isn't enough money in this account for the amount and the fee."), findsOneWidget);
+    expect(find.text("There isn't enough money in this account for this."), findsOneWidget);
   });
 
   testWidgets('an unknown number is shown next to the field, and nothing is sent', (tester) async {

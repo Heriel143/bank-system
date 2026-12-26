@@ -327,7 +327,7 @@
       }
     }
   },
-  "errInsufficientFunds": "There isn't enough money in this account for the amount and the fee.",
+  "errInsufficientFunds": "There isn't enough money in this account for this.",
   "errMinBalance": "This account must keep its minimum balance. Send a smaller amount.",
   "errTransferLimit": "This would pass the account's daily transfer limit. Send less, or try again tomorrow.",
   "errRiskDenied": "This transfer can't be made. Please contact your branch.",
@@ -1540,5 +1540,14 @@
   "@chatNextDue": {"placeholders": {"date": {"type": "String"}, "amount": {"type": "String"}}},
   "chatCardTitle": "Card •••• {last4}",
   "@chatCardTitle": {"placeholders": {"last4": {"type": "String"}}},
-  "profileSupport": "Support"
+  "profileSupport": "Support",
+  "entryPending": "Pending",
+  "paymentRefundedBodyNoFee": "{name} didn't take it. The money is back in your account.",
+  "@paymentRefundedBodyNoFee": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

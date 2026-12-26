@@ -1,6 +1,7 @@
 package core_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -75,6 +76,24 @@ func TestCardPayments(t *testing.T) {
 	if balance() != tzs(435_500) || book("card_holds") != holdsBefore+tzs(64_500) || events("authorized", first.ID) != 1 {
 		t.Fatalf("held: balance %d, holds %d", balance(), book("card_holds")-holdsBefore)
 	}
+	pending := func() []bool {
+		t.Helper()
+		h, err := e.svc.MyAccountHistory(t.Context(), c.UserID, a.ID, "", 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []bool
+		for _, en := range h.Entries {
+			if strings.Contains(en.Description, "Zanzi") {
+				got = append(got, en.Pending)
+			}
+		}
+		return got
+	}
+	// On the statement, the hold says Pending until it settles.
+	if got := pending(); len(got) != 1 || !got[0] {
+		t.Errorf("held line pending = %v, want [true]", got)
+	}
 	// The network asks again: the same answer, nothing held twice.
 	if again := online(tzs(64_500), func(r *core.CardAuthRequest) { r.NetworkRef = ref }); again.ID != first.ID || balance() != tzs(435_500) {
 		t.Fatalf("again = %+v, balance %d", again, balance())
@@ -91,6 +110,11 @@ func TestCardPayments(t *testing.T) {
 	if err != nil || p.Status != core.CardSettled || p.Captured != tzs(60_000) || balance() != tzs(440_000) ||
 		book("card_settlement") != networkBefore+tzs(60_000) || book("card_holds") != holdsBefore {
 		t.Fatalf("capture = %+v, %v; balance %d", p, err, balance())
+	}
+	for _, p := range pending() {
+		if p {
+			t.Errorf("settled, still pending: %v", pending())
+		}
 	}
 	if _, err := e.svc.ReverseCard(t.Context(), ref); !isRule(err, "not_held") {
 		t.Errorf("reverse a settled one: %v", err)

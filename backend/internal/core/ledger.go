@@ -95,6 +95,9 @@ type Entry struct {
 	Amount      int64     `json:"amount"`
 	Currency    string    `json:"currency"`
 	At          time.Time `json:"at"`
+	// Pending is a card payment the network hasn't settled yet: its hold.
+	Pending bool `json:"pending,omitempty"`
+	txID    string
 }
 
 // EntryPage is a page of an account's history, newest first.
@@ -254,6 +257,7 @@ func (l *GRPCLedger) Entries(ctx context.Context, account uuid.UUID, cursor stri
 		p.Entries = append(p.Entries, Entry{
 			ID: e.GetId(), Description: e.GetDescription(), Direction: d,
 			Amount: e.GetAmount().GetAmountMinor(), Currency: e.GetAmount().GetCurrency(), At: e.GetCreateTime().AsTime(),
+			txID: e.GetTransactionId(),
 		})
 	}
 	return p, nil

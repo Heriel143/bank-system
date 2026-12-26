@@ -320,6 +320,7 @@ class Entry {
     required this.amount,
     required this.currency,
     required this.at,
+    this.pending = false,
   });
 
   factory Entry.fromJson(Map<String, dynamic> json) => Entry(
@@ -329,6 +330,7 @@ class Entry {
     amount: (json['amount'] as num).toInt(),
     currency: json['currency'] as String,
     at: DateTime.parse(json['at'] as String),
+    pending: json['pending'] as bool? ?? false,
   );
 
   final int id;
@@ -337,6 +339,9 @@ class Entry {
   final int amount; // minor units, always positive
   final String currency;
   final DateTime at;
+
+  /// A card payment the network hasn't settled yet: the money is held.
+  final bool pending;
 
   bool get isCredit => direction == 'credit';
 }
