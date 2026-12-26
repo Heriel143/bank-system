@@ -264,3 +264,18 @@ func TestNoFalseFreeze(t *testing.T) {
 		t.Errorf("send: %v", send.actions)
 	}
 }
+
+func TestShowsTheOneLoan(t *testing.T) {
+	tr := newTurn(nil, "", "en", nil)
+	tr.remember("loan", map[string]any{"id": "L1", "number": "LN0000001"})
+	tr.tidy(context.Background(), "Show my loan schedule", "Your loan is paid off.")
+	if len(tr.cards) != 1 || tr.cards[0].ID != "L1" {
+		t.Errorf("cards = %v", tr.cards)
+	}
+	two := newTurn(nil, "", "en", nil)
+	two.remember("loan", map[string]any{"id": "L1"}, map[string]any{"id": "L2"})
+	two.tidy(context.Background(), "my loans", "You have two.")
+	if len(two.cards) != 0 {
+		t.Errorf("two loans, one chosen for the model: %v", two.cards)
+	}
+}

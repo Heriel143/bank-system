@@ -1539,5 +1539,6 @@
   "chatNextDue": "Next: {date} · {amount}",
   "@chatNextDue": {"placeholders": {"date": {"type": "String"}, "amount": {"type": "String"}}},
   "chatCardTitle": "Card •••• {last4}",
-  "@chatCardTitle": {"placeholders": {"last4": {"type": "String"}}}
+  "@chatCardTitle": {"placeholders": {"last4": {"type": "String"}}},
+  "profileSupport": "Support"
 }

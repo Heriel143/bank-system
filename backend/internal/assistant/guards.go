@@ -76,6 +76,14 @@ func (t *turn) tidy(ctx context.Context, asked, text string) string {
 		if in.action != "" && (in.always || promised) {
 			offer(in.action)
 		}
+		// The one loan or card it's about, as a card, if the model showed none.
+		if in.show != "" && len(t.cards) == 0 && len(t.seen[in.show]) == 1 {
+			for id := range t.seen[in.show] {
+				if _, err := runShow(ctx, t, map[string]any{"kind": in.show, "id": id}); err == nil {
+					t.trace = append(t.trace, traceStep{Tool: "show", Args: map[string]any{"kind": in.show, "id": id, "added": "by the server"}})
+				}
+			}
+		}
 	}
 	if wantsPerson.MatchString(asked) {
 		offer("talk_to_person")
@@ -98,7 +106,8 @@ type intent struct {
 	re     *regexp.Regexp
 	calls  []ToolCall
 	action string
-	always bool // offer the button even if the model doesn't
+	always bool   // offer the button even if the model doesn't
+	show   string // the kind to show as a card, when there's just one
 }
 
 func call(name string, args ...string) ToolCall {
@@ -111,15 +120,15 @@ func call(name string, args ...string) ToolCall {
 
 var intents = []intent{
 	{re: regexp.MustCompile(`(?i)((lost|lose|stolen|missing)\b.{0,25}\bcard|card\b.{0,25}\b(lost|stolen|missing)|freeze|(nimepoteza|imepotea|imeibiwa|kupoteza|kupotea|zuia|funga)\S*.{0,25}kadi|kadi\S*.{0,25}(imepotea|imeibiwa|nimepoteza|zuia|funga))`),
-		calls: []ToolCall{call("cards")}, action: "freeze_card", always: true},
+		calls: []ToolCall{call("cards")}, action: "freeze_card", always: true, show: "card"},
 	{re: regexp.MustCompile(`(?i)(declin|rejected|refused|didn't go through|imekataliwa|kukataliwa|imekataa|haikupita|haikukubali)`),
-		calls: []ToolCall{call("cards")}, action: "open_card", always: true},
+		calls: []ToolCall{call("cards")}, action: "open_card", always: true, show: "card"},
 	{re: regexp.MustCompile(`(?i)(\bcards?\b|\bkadi)`), calls: []ToolCall{call("cards")}, action: "open_card"},
-	{re: regexp.MustCompile(`(?i)(\bbalance|how much (money )?(do i have|is (in|on))|\bsalio|\bakaunti)`), calls: []ToolCall{call("accounts")}},
+	{re: regexp.MustCompile(`(?i)(\bbalance|how much (money )?(do i have|is (in|on))|\bsalio|\bakaunti)`), calls: []ToolCall{call("accounts")}, show: "account"},
 	{re: regexp.MustCompile(`(?i)(\btaken\b|\bstole|stolen|unauthori[sz]ed|imeibiwa|wameiba|ameiba|deduct|\bcharged\b|debit|sent me|received|who (sent|paid)|transactions?|zilikatwa|kukatwa|imekatwa|zimekatwa|makato|miamala|muamala|alinitumia|nimetumiwa|imeingia|zimeingia)`),
 		calls: []ToolCall{call("accounts"), call("transactions")}},
 	{re: regexp.MustCompile(`(?i)(\bfees?\b|\bcosts?\b|how much (is|does|to)|\bada\b|gharama)`), calls: []ToolCall{call("fees")}},
-	{re: regexp.MustCompile(`(?i)(\bloans?\b|instal+ment|\brepay|mkopo|mikopo|rejesho|marejesho)`), calls: []ToolCall{call("loans")}, action: "open_loan"},
+	{re: regexp.MustCompile(`(?i)(\bloans?\b|instal+ment|\brepay|mkopo|mikopo|rejesho|marejesho)`), calls: []ToolCall{call("loans")}, action: "open_loan", show: "loan"},
 	{re: regexp.MustCompile(`(?i)(\blimits?\b|kikomo|vikomo)`), calls: []ToolCall{call("accounts"), call("limits")}, action: "set_limits"},
 	{re: regexp.MustCompile(`(?i)(\bbranch(es)?\b|\btawi|\bmatawi|opening hours|saa za kazi)`), calls: []ToolCall{call("branches")}},
 	{re: regexp.MustCompile(`(?i)(gepg|control number|namba ya (malipo|kumbukumbu))`), calls: []ToolCall{call("help", "topic", "gepg")}, action: "pay_bill"},

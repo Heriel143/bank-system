@@ -468,8 +468,8 @@ class _Header extends StatelessWidget {
                         style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    _TinyPill(withPerson ? l.personPill : l.aiPill),
+                    // With a person, the line below says so: room for the title.
+                    if (!withPerson) ...[const SizedBox(width: 6), _TinyPill(l.aiPill)],
                   ],
                 ),
                 Row(
@@ -859,6 +859,10 @@ class _Composer extends StatelessWidget {
                 const SizedBox(width: 6),
                 IconButton.filled(
                   key: const Key('support-send'),
+                  style: IconButton.styleFrom(
+                    backgroundColor: theme.colorScheme.primary,
+                    foregroundColor: theme.colorScheme.onPrimary,
+                  ),
                   tooltip: context.l10n.chatSend,
                   onPressed: busy ? null : onSend,
                   icon: const Icon(Icons.arrow_upward),

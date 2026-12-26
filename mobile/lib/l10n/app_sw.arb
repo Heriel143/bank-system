@@ -875,5 +875,6 @@
   "errConversationClosed": "Mazungumzo haya yamekwisha. Yafungue tena ili kuanza mapya.",
   "chatStaffName": "{name} · Kilele Bank",
   "chatNextDue": "Ijayo: {date} · {amount}",
-  "chatCardTitle": "Kadi •••• {last4}"
+  "chatCardTitle": "Kadi •••• {last4}",
+  "profileSupport": "Huduma kwa wateja"
 }
