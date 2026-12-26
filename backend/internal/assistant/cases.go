@@ -32,11 +32,11 @@ var (
 	}
 	backToBot = map[string]string{
 		"en": "You're back with BOT Assistant. Tap Person any time to reach someone again.",
-		"sw": "Umerudi kwa BOT Assistant. Gusa Mtu wakati wowote kumfikia mtu tena.",
+		"sw": "Umerudi kwa Msaidizi wa BOT. Gusa Mtu wakati wowote kumfikia mtu tena.",
 	}
 	closedByStaff = map[string]string{
 		"en": "Kilele Bank closed this case. You're back with BOT Assistant: tap Person any time to reach someone again.",
-		"sw": "Kilele Bank imefunga suala hili. Umerudi kwa BOT Assistant: gusa Mtu wakati wowote kumfikia mtu tena.",
+		"sw": "Kilele Bank imefunga suala hili. Umerudi kwa Msaidizi wa BOT: gusa Mtu wakati wowote kumfikia mtu tena.",
 	}
 )
 

@@ -11,8 +11,9 @@ bills by GePG control number, LUKU, water, TV, airtime and other billers, with
 receipts and a payments history, and daily limits they set themselves; take
 cash out at an agent or ATM with a one-time code, set up standing orders,
 scan a merchant's QR code to pay, and ask other BOT customers for money; and
-have debit cards, virtual and physical, from Profile → Cards. In English and
-Kiswahili, light and dark.
+have debit cards, virtual and physical, from Profile → Cards; and ask BOT
+Assistant, or a person at the bank, from Profile → Help and support. In
+English and Kiswahili, light and dark.
 
 TIPS, GePG and the billers are simulated by the backend's `rails` service.
 `make seed-demo` gives each demo customer a GePG bill; issue more at
@@ -272,6 +273,14 @@ lib/
   A switch is drawn as changed at once and put back if the server says no.
   Card activity lists held payments first, then settled ones, refunds and
   declines with the reason in words.
+- **Help and support.** `HttpBankApi.sendChat` reads the answer as
+  server-sent events from a streamed Dio response (`lib/api/sse.dart`), so
+  the text appears as the model writes it. Cards in the chat are drawn from
+  the bank's own JSON with the app's models, never from the model's words;
+  its buttons open the app's screens, where anything that changes something
+  asks for the PIN as usual. Text that looks like a PIN or card number gets a
+  second look before it's sent. While a person has the chat, the screen looks
+  for their reply every 20 seconds.
 - **Validation.** `lib/util/validation.dart` mirrors the server's rules
   (`backend/internal/auth/service.go`, `backend/internal/core/customers.go`)
   so mistakes show before anything is sent; the server checks again.
