@@ -1,9 +1,138 @@
-html,
-body,
-#root {
-  margin: 0;
-  min-height: 100%;
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Ant Design stays below Tailwind while screens move over (see main.tsx). */
+@layer theme, base, antd, components, utilities;
+
+/* The BOT app's own typeface, bundled: nothing loads from the web. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/PlusJakartaSans.ttf") format("truetype");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
 }
-body {
-  background: #f4f6f5;
+
+/* "Sand": the BOT app's colours (mobile/lib/theme/tokens.dart), for staff. */
+:root {
+  --radius: 1.25rem; /* cards: 20px */
+
+  --background: #f3eee6; /* sand, the ground */
+  --foreground: #181512; /* ink */
+  --card: #ffffff;
+  --card-foreground: #181512;
+  --popover: #ffffff;
+  --popover-foreground: #181512;
+  --primary: #181512;
+  --primary-foreground: #f3eee6;
+  --secondary: #f3eee6;
+  --secondary-foreground: #181512;
+  --muted: #f8f4ee;
+  --muted-foreground: #5e554c;
+  --accent: #f3eee6;
+  --accent-foreground: #181512;
+  --destructive: #8e2a17;
+  --border: #ede6db;
+  --input: #ddd4c7;
+  --ring: #8a7f74;
+
+  /* The dark rounded menu. */
+  --sidebar: #181512;
+  --sidebar-foreground: #e9e1d6;
+  --sidebar-primary: #f3eee6;
+  --sidebar-primary-foreground: #181512;
+  --sidebar-accent: #2c2722;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2c2722;
+  --sidebar-ring: #8a7f74;
+
+  /* BOT's extras. */
+  --peach: #f4b184;
+  --lilac: #c99be0;
+  --ember: #d2783f;
+  --money-in: #2e6b3a;
+  /* Status pills: background / text, each 4.5:1 or better. */
+  --wait-bg: #fbe7d8;
+  --wait-fg: #7a3b12;
+  --info-bg: #efe3f4;
+  --info-fg: #5b2d6b;
+  --good-bg: #dcebdd;
+  --good-fg: #2e6b3a;
+  --bad-bg: #f7dcd5;
+  --bad-fg: #8e2a17;
+}
+
+@theme inline {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius-sm: calc(var(--radius) - 12px); /* 8 */
+  --radius-md: calc(var(--radius) - 8px); /* 12: inputs */
+  --radius-lg: var(--radius); /* 20: cards */
+  --radius-xl: calc(var(--radius) + 8px); /* 28: the menu */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-peach: var(--peach);
+  --color-lilac: var(--lilac);
+  --color-ember: var(--ember);
+  --color-money-in: var(--money-in);
+  --color-wait: var(--wait-bg);
+  --color-wait-foreground: var(--wait-fg);
+  --color-info: var(--info-bg);
+  --color-info-foreground: var(--info-fg);
+  --color-good: var(--good-bg);
+  --color-good-foreground: var(--good-fg);
+  --color-bad: var(--bad-bg);
+  --color-bad-foreground: var(--bad-fg);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    margin: 0;
+    min-height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+}
+
+@layer utilities {
+  /* The glow behind what matters most: the app's balance card. */
+  .glow {
+    background: radial-gradient(120% 140% at 100% 0%, #f8d3b6 0%, #ebd5f3 45%, #ffffff 80%);
+  }
+  /* The square brand tile, peach to lilac. */
+  .brand-tile {
+    background: linear-gradient(135deg, var(--peach), var(--lilac));
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
 }

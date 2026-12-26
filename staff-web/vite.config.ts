@@ -1,13 +1,16 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
+import path from 'node:path'
 
 // In development the portal calls /v1 on its own origin, and Vite passes it
 // on to the gateway. Set VITE_API_URL to call the gateway directly instead.
 const gateway = process.env.GATEWAY_URL ?? 'http://localhost:8090'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
+  resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
   server: {
     port: 5173,
     strictPort: true,
