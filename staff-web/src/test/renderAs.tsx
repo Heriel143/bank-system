@@ -7,6 +7,7 @@ import { vi } from 'vitest'
 import type { Staff } from '../api/types'
 import { AuthContext } from '../auth/context'
 import { Toaster } from '../components/ui/sonner'
+import { TooltipProvider } from '../components/ui/tooltip'
 
 /** renderAs renders a page at path, for route, signed in as me. */
 export function renderAs(me: Staff, route: string, path: string, element: ReactNode) {
@@ -14,6 +15,7 @@ export function renderAs(me: Staff, route: string, path: string, element: ReactN
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AntApp>
+        <TooltipProvider>
         <AuthContext.Provider value={auth}>
           <MemoryRouter initialEntries={[path]}>
             <Routes>
@@ -23,6 +25,7 @@ export function renderAs(me: Staff, route: string, path: string, element: ReactN
           </MemoryRouter>
         </AuthContext.Provider>
         <Toaster />
+        </TooltipProvider>
       </AntApp>
     </QueryClientProvider>,
   )

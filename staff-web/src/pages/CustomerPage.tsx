@@ -53,7 +53,7 @@ function Reviews({ reviews }: { reviews: Review[] }) {
         <li key={i} className="relative">
           <span
             className={`absolute top-1.5 -left-[27px] size-3 rounded-full ${
-              r.decision === 'approve' ? 'bg-money-in' : r.decision === 'reject' ? 'bg-destructive' : 'bg-lilac'
+              r.decision.startsWith('approve') ? 'bg-money-in' : r.decision.startsWith('reject') ? 'bg-destructive' : 'bg-lilac'
             }`}
             aria-hidden="true"
           />

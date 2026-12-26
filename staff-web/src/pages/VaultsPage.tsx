@@ -1,68 +1,129 @@
-import { PlusOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Col, Form, Input, Modal, Row, Select, Statistic, Typography } from 'antd'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { api } from '../api'
 import type { Vault } from '../api/types'
 import { useMe } from '../auth/context'
 import { ClosedTills } from '../components/ClosedTills'
+import { Field, FormDialog } from '../components/forms'
+import { ErrorAlert, Panel, Stat } from '../components/kit'
 import { MoneyInput } from '../components/MoneyInput'
-import { moneyRules } from '../lib/moneyRules'
 import { PageHeader } from '../components/PageHeader'
-import { applyFieldErrors, errorMessage } from '../lib/errors'
+import { Button } from '../components/ui/button'
+import { Input } from '../components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select'
+import { Skeleton } from '../components/ui/skeleton'
+import { errorMessage, setServerErrors } from '../lib/errors'
+import { fieldProps } from '../lib/forms'
 import { useBranches } from '../lib/hooks'
 import { formatMoney, parseMoney } from '../lib/money'
-import { brand } from '../theme'
+import { moneyCheck } from '../lib/moneyRules'
+import { notify } from '../lib/notify'
 
 interface CashInValues {
   branch_id: string
   currency: string
   amount: string
-  note?: string
+  note: string
 }
 
 /** CashInButton records cash arriving at a vault: from the central bank, say. */
 function CashInButton() {
   const me = useMe()
-  const { message } = App.useApp()
   const queryClient = useQueryClient()
   const branches = useBranches()
   const [open, setOpen] = useState(false)
-  const [form] = Form.useForm<CashInValues>()
-  const currency = Form.useWatch('currency', form) ?? 'TZS'
+  const defaults = { branch_id: me.branch_id ?? '', currency: 'TZS', amount: '', note: '' }
+  const { control, register, handleSubmit, reset, setError, formState } = useForm<CashInValues>({ defaultValues: defaults })
+  const currency = useWatch({ control, name: 'currency' }) || 'TZS'
+  const errors = formState.errors
   const cashIn = useMutation({
-    mutationFn: (v: CashInValues) =>
-      api.vaultCashIn(v.branch_id, v.currency, parseMoney(v.amount, v.currency)!, v.note ?? ''),
+    mutationFn: (v: CashInValues) => api.vaultCashIn(v.branch_id, v.currency, parseMoney(v.amount, v.currency)!, v.note),
     onSuccess: (t) => {
       setOpen(false)
-      message.success(`${formatMoney(t.amount, t.currency)} into the vault`)
+      notify.success(`${formatMoney(t.amount, t.currency)} into the vault`)
       void queryClient.invalidateQueries({ queryKey: ['vaults'] })
     },
-    onError: (err) => !applyFieldErrors(form, err) && message.error(errorMessage(err)),
+    onError: (err) =>
+      !setServerErrors(setError, ['branch_id', 'currency', 'amount', 'note'] as const, err) && notify.error(errorMessage(err)),
   })
   return (
     <>
-      <Button type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setOpen(true) }}>
-        Cash in
+      <Button
+        onClick={() => {
+          reset(defaults)
+          setOpen(true)
+        }}
+      >
+        <Plus aria-hidden="true" /> Cash in
       </Button>
-      <Modal open={open} title="Cash into a vault" okText="Record cash-in" okButtonProps={{ loading: cashIn.isPending }}
-        onOk={() => form.submit()} onCancel={() => setOpen(false)} destroyOnHidden>
-        <Form<CashInValues> form={form} layout="vertical" preserve={false} onFinish={(v) => cashIn.mutate(v)}
-          initialValues={{ branch_id: me.branch_id ?? undefined, currency: 'TZS' }}>
-          <Form.Item name="branch_id" label="Branch" rules={[{ required: true, message: 'Choose a branch' }]}>
-            <Select disabled={!!me.branch_id} options={(branches.data ?? []).map((b) => ({ value: b.id, label: `${b.name} (${b.code})` }))} />
-          </Form.Item>
-          <Form.Item name="currency" label="Currency">
-            <Select options={[{ value: 'TZS' }, { value: 'USD' }]} />
-          </Form.Item>
-          <Form.Item name="amount" label="Amount" rules={moneyRules(currency)}>
-            <MoneyInput currency={currency} />
-          </Form.Item>
-          <Form.Item name="note" label="Note">
-            <Input maxLength={500} placeholder="Delivery from the central bank" />
-          </Form.Item>
-        </Form>
-      </Modal>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Cash into a vault"
+        okText="Record cash-in"
+        busy={cashIn.isPending}
+        onSubmit={handleSubmit((v) => cashIn.mutate(v))}
+      >
+        <Field id="cashin-branch" label="Branch" error={errors.branch_id?.message}>
+          <Controller
+            control={control}
+            name="branch_id"
+            rules={{ required: 'Choose a branch' }}
+            render={({ field }) => (
+              <Select value={field.value} onValueChange={field.onChange} disabled={!!me.branch_id}>
+                <SelectTrigger id="cashin-branch" className="w-full" aria-invalid={errors.branch_id ? true : undefined}>
+                  <SelectValue placeholder="Choose a branch" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(branches.data ?? []).map((b) => (
+                    <SelectItem key={b.id} value={b.id}>{`${b.name} (${b.code})`}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
+        </Field>
+        <Field id="cashin-currency" label="Currency">
+          <Controller
+            control={control}
+            name="currency"
+            render={({ field }) => (
+              <Select value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger id="cashin-currency" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="TZS">TZS</SelectItem>
+                  <SelectItem value="USD">USD</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+          />
+        </Field>
+        <Field id="cashin-amount" label="Amount" error={errors.amount?.message}>
+          <Controller
+            control={control}
+            name="amount"
+            rules={{ validate: (v) => moneyCheck(currency)(v) }}
+            render={({ field, fieldState }) => (
+              <MoneyInput
+                id="cashin-amount"
+                currency={currency}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                invalid={!!fieldState.error}
+                describedBy={fieldState.error ? 'cashin-amount-error' : undefined}
+              />
+            )}
+          />
+        </Field>
+        <Field id="cashin-note" label="Note" error={errors.note?.message}>
+          <Input maxLength={500} placeholder="Delivery from the central bank" {...fieldProps('cashin-note')} {...register('note')} />
+        </Field>
+      </FormDialog>
     </>
   )
 }
@@ -76,27 +137,25 @@ export function VaultsPage() {
   return (
     <>
       <PageHeader title="Vaults" subtitle="Cash held at each branch, by the ledger" extra={<CashInButton />} />
-      {error && <Alert type="error" showIcon title={errorMessage(error)} style={{ marginBottom: 16 }} />}
-      <Row gutter={[16, 16]}>
-        {isLoading && <Col span={24}><Card loading /></Col>}
+      <ErrorAlert error={error} className="mb-4" />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {isLoading && <Skeleton className="h-32 rounded-lg md:col-span-2" />}
         {!isLoading && byBranch.size === 0 && (
-          <Col span={24}><Card><Typography.Text type="secondary">No vaults yet: the first cash-in opens one.</Typography.Text></Card></Col>
+          <Panel className="md:col-span-2">
+            <p className="m-0 text-muted-foreground">No vaults yet: the first cash-in opens one.</p>
+          </Panel>
         )}
         {[...byBranch.entries()].map(([branchId, vaults]) => (
-          <Col key={branchId} xs={24} md={12}>
-            <Card title={branchName(branchId)}>
-              <Row gutter={16}>
-                {vaults.map((v) => (
-                  <Col key={v.currency} span={12}>
-                    <Statistic title={v.currency} value={formatMoney(v.balance, v.currency)} styles={{ content: { color: brand.green } }} />
-                  </Col>
-                ))}
-              </Row>
-            </Card>
-          </Col>
+          <Panel key={branchId} title={branchName(branchId)}>
+            <div className="grid grid-cols-2 gap-4">
+              {vaults.map((v) => (
+                <Stat key={v.currency} title={v.currency} value={formatMoney(v.balance, v.currency)} />
+              ))}
+            </div>
+          </Panel>
         ))}
-      </Row>
-      <div style={{ marginTop: 16 }}>
+      </div>
+      <div className="mt-4">
         <ClosedTills showTeller />
       </div>
     </>

@@ -8,6 +8,7 @@ import { AuthContext } from '../auth/context'
 import { RequireRole } from '../auth/guards'
 import { AppLayout } from './AppLayout'
 import { Toaster } from '../components/ui/sonner'
+import { TooltipProvider } from '../components/ui/tooltip'
 
 vi.mock('../lib/hooks', () => ({
   useBranches: () => ({ data: [], branchName: (id?: string | null) => (id ? 'Main Branch' : 'Head office') }),
@@ -32,6 +33,7 @@ function renderAs(roles: Role[], path = '/') {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <AntApp>
+        <TooltipProvider>
         <AuthContext.Provider value={auth}>
           <MemoryRouter initialEntries={[path]}>
             <Routes>
@@ -43,6 +45,7 @@ function renderAs(roles: Role[], path = '/') {
           </MemoryRouter>
         </AuthContext.Provider>
         <Toaster />
+        </TooltipProvider>
       </AntApp>
     </QueryClientProvider>,
   )

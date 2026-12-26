@@ -32,7 +32,7 @@ export function Panel({
   className?: string
 }) {
   return (
-    <Card className={cn('gap-4 rounded-lg border-0 p-6 shadow-none', className)}>
+    <Card className={cn('min-w-0 gap-4 rounded-lg border-0 p-6 shadow-none', className)}>
       {(title || extra) && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           {title && <h2 className="m-0 text-lg font-semibold">{title}</h2>}

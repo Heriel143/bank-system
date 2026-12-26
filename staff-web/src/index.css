@@ -5,6 +5,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* The portal is light only: dark: styles apply only under a .dark class, which nothing sets. */
+@custom-variant dark (&:is(.dark *));
+
 /* The BOT app's own typeface, bundled: nothing loads from the web. */
 @font-face {
   font-family: "Plus Jakarta Sans";
