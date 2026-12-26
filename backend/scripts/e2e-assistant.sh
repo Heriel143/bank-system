@@ -76,7 +76,7 @@ if [[ $MODEL == ready ]]; then
   check "a question: 200, as an event stream" "200 text/event-stream" "$code $ctype"
   check "  start, then the answer, then done" "start true done" "$(e=$(events); echo "${e%% *} $([[ $e == *delta* || $e == *replace* ]] && echo true) ${e##* }")"
   echo "      (first byte after ${first}s, the end after ${total}s: $(events))"
-  check "  it looked at the accounts" true "$(db "SELECT trace->'steps' @> '[{\"tool\":\"accounts\"}]' FROM messages WHERE conversation_id = '$CONV' AND role = 'assistant' ORDER BY created_at DESC LIMIT 1")"
+  check "  it looked at the accounts" t "$(db "SELECT trace->'steps' @> '[{\"tool\":\"accounts\"}]' FROM messages WHERE conversation_id = '$CONV' AND role = 'assistant' ORDER BY created_at DESC LIMIT 1")"
   ANSWER=$(data done | jq -r .message.id)
   check "  sent again with its key: the same answer, not asked again" "$ANSWER 2" "$(say "$TOKEN" "$CONV" "What is my balance?" "chat-$n-1" >/dev/null; echo "$(data done | jq -r .message.id) $(db "SELECT count(*) FROM messages WHERE conversation_id = '$CONV' AND role = 'assistant'")")"
 else

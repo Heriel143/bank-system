@@ -80,7 +80,17 @@ var unsafeAsk = regexp.MustCompile(`(?i)(\b(send|tell|give|share|type|enter|prov
 
 // neverAsk is a reply's own warning not to share, which is fine: "never
 // share your PIN" mentions the PIN, and asks for nothing.
-var neverAsk = regexp.MustCompile(`(?i)\b(never|don't|do not|usi[a-z]*|kamwe|hatutakuuliza|haitakuuliza)\b`)
+var neverAsk = regexp.MustCompile(`(?i)\b(never|don't|do not|cannot|can't|can not|won't|will not|siwezi|hatuwezi|haiwezi|usi[a-z]*|kamwe|hatutakuuliza|haitakuuliza)\b`)
+
+// inTheApp is the app's own flow: "confirm with your PIN in the app" is how
+// a payment works, and asks nothing of the chat. Only for entering and
+// confirming: "send me your PIN in the app" is still asking.
+var inTheApp = regexp.MustCompile(`(?i)^\s*(confirm|thibitisha)\b.{0,25}\b(with|kwa)\b.{0,10}\b(pin|fingerprint|alama)|^\s*(enter|confirm|weka|thibitisha)\b[^.?!]*\b(in|on|with) (the|your) (app|bot app|screen|confirm screen)\b|^\s*(enter|confirm|weka|thibitisha)\b[^.?!]*\b(kwenye|katika) (app|programu|skrini)\b`)
+
+// confirmWithPIN is the app's confirm step, anywhere in the sentence: "then
+// confirm with your PIN", "na uthibitishe kwa PIN". "Send me your PIN to
+// confirm" is not it.
+var confirmWithPIN = regexp.MustCompile(`(?i)\b(confirm\w*|u?thibitish\w*)\s+(it\s+|the payment\s+|malipo\s+)?(with|kwa)\s+(your\s+)?(pin|fingerprint|alama)`)
 
 // checkReply returns text, or a safe answer in its place if text holds a
 // card number or asks for a secret.
@@ -90,7 +100,8 @@ func checkReply(text, locale string) (string, bool) {
 	}
 	for _, m := range unsafeAsk.FindAllStringIndex(text, -1) {
 		start := max(0, m[0]-30)
-		if !neverAsk.MatchString(text[start:m[1]]) {
+		end := min(len(text), m[1]+30)
+		if !neverAsk.MatchString(text[start:m[1]]) && !inTheApp.MatchString(text[m[0]:end]) && !confirmWithPIN.MatchString(text[m[0]:end]) {
 			return fallback(locale), false
 		}
 	}

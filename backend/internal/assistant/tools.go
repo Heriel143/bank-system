@@ -464,12 +464,14 @@ func runSuggest(_ context.Context, t *turn, args map[string]any) (any, error) {
 		}
 		a.Target = id
 	}
-	if !slices.Contains(t.actions, a) {
-		if len(t.actions) >= 3 {
-			return nil, errors.New("three buttons are enough for one answer")
-		}
-		t.actions = append(t.actions, a)
+	if slices.Contains(t.actions, a) {
+		// A small model sometimes offers the same button again and again.
+		return map[string]any{"offered": true, "note": "this button is already shown: now write your answer"}, nil
 	}
+	if len(t.actions) >= 3 {
+		return nil, errors.New("three buttons are enough for one answer: now write your answer")
+	}
+	t.actions = append(t.actions, a)
 	return map[string]any{"offered": true}, nil
 }
 

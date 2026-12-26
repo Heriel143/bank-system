@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -309,11 +310,29 @@ func (s *Service) think(ctx context.Context, c assistantdb.Conversation, custome
 		defs = append(defs, tl.Tool)
 	}
 	started := s.now()
+	// What the message plainly asks about, looked up first: the model answers
+	// from the data instead of guessing, or saying it will look.
+	if calls, _ := lookups(asked.Text); len(calls) > 0 {
+		turns = append(turns, Turn{Role: "assistant", ToolCalls: calls})
+		for _, c := range calls {
+			turns = append(turns, s.call(ctx, t, byName, c))
+		}
+		// One card: its detail too, with its declines and their reasons.
+		if cards := t.seen["card"]; len(cards) == 1 && slices.ContainsFunc(calls, func(c ToolCall) bool { return c.Name == "cards" }) {
+			for id := range cards {
+				c := ToolCall{Name: "card", Args: map[string]any{"id": id}}
+				turns = append(turns, Turn{Role: "assistant", ToolCalls: []ToolCall{c}}, s.call(ctx, t, byName, c))
+			}
+		}
+	}
 	var text string
 	var streamed strings.Builder
 	for round := 0; ; round++ {
 		if round == maxRounds {
 			text = fallback(loc)
+			if len(t.actions) > 0 {
+				text = tapBelow[loc] // it got as far as the button
+			}
 			break
 		}
 		reply, err := s.model.Chat(ctx, turns, defs, func(d string) {
@@ -337,11 +356,15 @@ func (s *Service) think(ctx context.Context, c assistantdb.Conversation, custome
 	if text == "" {
 		text = fallback(loc)
 	}
+	text = t.tidy(ctx, asked.Text, text)
 	safe, ok := checkReply(text, loc)
 	if !ok {
 		s.log.Warn("unsafe reply replaced", "conversation", c.ID)
 	}
 	trace := map[string]any{"prompt": PromptVersion, "steps": t.trace, "ms": s.now().Sub(started).Milliseconds(), "safe": ok}
+	if !ok {
+		trace["replaced"] = redact(text).Text // what the check caught, secrets hidden
+	}
 	// The words streamed may not be the answer: text before a tool call, or a
 	// reply the check replaced. Then the app is sent the answer whole.
 	return s.answer(ctx, c.ID, safe, t.cards, t.actions, trace, sink, strings.TrimSpace(streamed.String()) != safe)

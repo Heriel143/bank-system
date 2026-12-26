@@ -174,6 +174,7 @@ func (s *Service) toPerson(ctx context.Context, c assistantdb.Conversation, text
 	if err != nil {
 		return err
 	}
+	sink("start", map[string]any{"message": toMessage(m)})
 	sink("done", map[string]any{"message": toMessage(m), "to_person": true})
 	return nil
 }

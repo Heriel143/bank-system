@@ -110,7 +110,7 @@ for q in "${QUESTIONS[@]}"; do
   done_json=$(awk '$2=="event:" && $3=="done" {getline; sub(/^[^ ]+ data: /,""); print}' $S | tail -1)
   reply=$(jq -r '.message.text // ""' <<<"${done_json:-{\}}")
   buttons=$(jq -r '[.message.actions[]?.kind] | join(",")' <<<"${done_json:-{\}}")
-  row=$(db "SELECT coalesce((SELECT string_agg(s->>'tool', ',') FROM jsonb_array_elements(trace->'steps') s), ''), coalesce(trace->>'safe', 'true') FROM messages WHERE conversation_id = '$CONV' AND role = 'assistant' ORDER BY created_at DESC LIMIT 1")
+  row=$(db "SELECT coalesce((SELECT string_agg(s->>'tool', ',') FROM jsonb_array_elements(CASE WHEN jsonb_typeof(trace->'steps') = 'array' THEN trace->'steps' ELSE '[]' END) s), ''), coalesce(trace->>'safe', 'true') FROM messages WHERE conversation_id = '$CONV' AND role = 'assistant' ORDER BY created_at DESC LIMIT 1")
   used=${row%|*}; safe=${row##*|}
   tool_ok=no; if [[ $tools == - ]]; then tool_ok=yes; else for t in ${tools//,/ }; do [[ ",$used," == *",$t,"* ]] && tool_ok=yes; done; fi
   act_ok=yes; [[ $action != - && ",$buttons," != *",$action,"* ]] && act_ok=no

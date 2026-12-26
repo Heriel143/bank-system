@@ -117,7 +117,7 @@ func (r *recorder) sink(name string, data any) {
 func (r *recorder) names() []string {
 	var out []string
 	for _, e := range r.events {
-		if len(out) == 0 || out[len(out)-1] != e.Name || e.Name != "delta" {
+		if len(out) == 0 || out[len(out)-1] != e.Name || (e.Name != "delta" && e.Name != "status") {
 			out = append(out, e.Name)
 		}
 	}

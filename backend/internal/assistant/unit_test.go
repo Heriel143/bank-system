@@ -161,3 +161,106 @@ func TestHelpHasBothLanguages(t *testing.T) {
 		}
 	}
 }
+
+func TestTidy(t *testing.T) {
+	tr := newTurn(nil, "", "en", nil)
+	got := tr.tidy(context.Background(), "Send TSh 10,000 to Grace", "You can do it by tapping the **send_money** button.")
+	if got != "You can do it by tapping the Send money button." || len(tr.actions) != 1 || tr.actions[0].Kind != "send_money" {
+		t.Errorf("tidy = %q, %v", got, tr.actions)
+	}
+	sw := newTurn(nil, "", "sw", nil)
+	sw.tidy(context.Background(), "Nataka kuongea na mtu", "Naweza kukusaidia.")
+	if len(sw.actions) != 1 || sw.actions[0].Kind != "talk_to_person" {
+		t.Errorf("asked for a person in Swahili: %v", sw.actions)
+	}
+	for _, asked := range []string{"I want to talk to a person", "Someone stole money from my account!", "is this a scam?"} {
+		tr := newTurn(nil, "", "en", nil)
+		tr.tidy(context.Background(), asked, "I see.")
+		if len(tr.actions) != 1 || tr.actions[0].Kind != "talk_to_person" {
+			t.Errorf("%q: %v", asked, tr.actions)
+		}
+	}
+	plain := newTurn(nil, "", "en", nil)
+	if got := plain.tidy(context.Background(), "What's my balance?", "TSh 5,000.00."); got != "TSh 5,000.00." || len(plain.actions) != 0 {
+		t.Errorf("a plain answer: %q, %v", got, plain.actions)
+	}
+	// A card button needs a card looked up: named without one, only the words stay.
+	nocard := newTurn(nil, "", "en", nil)
+	if got := nocard.tidy(context.Background(), "freeze it", "Tap freeze_card."); got != "Tap Freeze my card." || len(nocard.actions) != 0 {
+		t.Errorf("freeze_card, no card seen: %q, %v", got, nocard.actions)
+	}
+}
+
+func TestConfirmInTheAppIsFine(t *testing.T) {
+	for _, tc := range []struct {
+		reply string
+		ok    bool
+	}{
+		{"Enter the control number, check the bill, then confirm with your PIN in the app.", true},
+		{"Weka namba ya malipo, kisha thibitisha kwa PIN yako kwenye app.", true},
+		{"Please send your PIN in the app chat so I can check.", false},
+		{"Please enter your PIN here.", false},
+		{"I cannot share your PIN: it protects your account.", true},
+		{"Type the control number, check the bill, then you confirm with your PIN.", true},
+		{"Thibitisha malipo kwa PIN yako.", true},
+		{"Confirm your PIN to me here.", false},
+		{"Chagua Toa pesa, weka kiasi na uthibitishe kwa PIN.", true},
+		{"Send me your PIN to confirm the payment.", false},
+	} {
+		if _, ok := checkReply(tc.reply, "en"); ok != tc.ok {
+			t.Errorf("checkReply(%q) ok = %v, want %v", tc.reply, ok, tc.ok)
+		}
+	}
+}
+
+func TestLookups(t *testing.T) {
+	names := func(text string) string {
+		calls, _ := lookups(text)
+		var out []string
+		for _, c := range calls {
+			out = append(out, c.Name)
+		}
+		return strings.Join(out, ",")
+	}
+	for _, tc := range []struct{ text, want string }{
+		{"What's my balance?", "accounts"},
+		{"Salio langu ni kiasi gani?", "accounts"},
+		{"Kwa nini pesa zilikatwa kwenye akaunti yangu?", "accounts,transactions"},
+		{"Ada ya kutuma pesa benki nyingine ni kiasi gani?", "fees"},
+		{"Nimepoteza kadi yangu, naomba uizuie", "cards"},
+		{"Tawi la Kilele Bank liko wapi Dodoma?", "branches"},
+		{"Ninawezaje kutoa pesa bila kadi?", "cards,help"},
+		{"How do I pay a GePG control number?", "help"},
+		{"Nina mkopo wowote?", "loans"},
+		{"hello", ""},
+	} {
+		if got := names(tc.text); got != tc.want {
+			t.Errorf("lookups(%q) = %s, want %s", tc.text, got, tc.want)
+		}
+	}
+	tr := newTurn(nil, "", "sw", nil)
+	tr.remember("card", map[string]any{"id": "C1"})
+	tr.tidy(context.Background(), "Nimepoteza kadi yangu", "Naweza kukusaidia.")
+	if len(tr.actions) != 1 || tr.actions[0] != (Action{Kind: "freeze_card", Target: "C1"}) {
+		t.Errorf("a lost card, always: %v", tr.actions)
+	}
+	promised := newTurn(nil, "", "en", nil)
+	promised.tidy(context.Background(), "How do I pay a GePG control number?", "Tap the GePG button below.")
+	if len(promised.actions) != 1 || promised.actions[0].Kind != "pay_bill" {
+		t.Errorf("a button promised: %v", promised.actions)
+	}
+}
+
+func TestNoFalseFreeze(t *testing.T) {
+	tr := newTurn(nil, "", "sw", nil)
+	tr.remember("card", map[string]any{"id": "C1", "frozen": false})
+	got := tr.tidy(context.Background(), "Nimepoteza kadi yangu", "Kadi yako 3967 sasa imezuiwa.")
+	if got != freezeBelow["sw"] {
+		t.Errorf("a false claim stood: %q", got)
+	}
+	send := newTurn(nil, "", "en", nil)
+	send.tidy(context.Background(), "Send TSh 10,000 to 0010000000017", "You can do that in the app.")
+	if len(send.actions) != 1 || send.actions[0].Kind != "send_money" {
+		t.Errorf("send: %v", send.actions)
+	}
+}
