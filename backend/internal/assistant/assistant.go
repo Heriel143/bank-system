@@ -34,10 +34,9 @@ const (
 )
 
 var (
-	ErrBusy             = httpx.NewError(http.StatusTooManyRequests, "assistant_busy", "too many messages: try again in a few minutes")
-	ErrReplying         = apperr.NewConflict("reply_in_progress", "the assistant is still answering the last message")
-	ErrClosed           = apperr.NewConflict("conversation_closed", "this chat is closed: start a new one")
-	errModelUnavailable = httpx.NewError(http.StatusServiceUnavailable, "model_unavailable", "the assistant is resting: talk to a person instead")
+	ErrBusy     = httpx.NewError(http.StatusTooManyRequests, "assistant_busy", "too many messages: try again in a few minutes")
+	ErrReplying = apperr.NewConflict("reply_in_progress", "the assistant is still answering the last message")
+	ErrClosed   = apperr.NewConflict("conversation_closed", "this chat is closed: start a new one")
 )
 
 // Limiter counts and locks, across replicas: Redis, or memory in tests.
