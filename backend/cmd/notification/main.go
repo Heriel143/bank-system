@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Heriel143/bank-system/backend/db"
+	"github.com/Heriel143/bank-system/backend/internal/assistant/assistantevents"
 	"github.com/Heriel143/bank-system/backend/internal/auth/authevents"
 	"github.com/Heriel143/bank-system/backend/internal/core/coreevents"
 	"github.com/Heriel143/bank-system/backend/internal/notification"
@@ -170,10 +171,11 @@ func main() {
 	// streams: the services that publish to them do.
 	var consumers []jetstream.ConsumeContext
 	for stream, subject := range map[string]string{
-		transferevents.Stream: "transfer.events.>",
-		walletevents.Stream:   walletevents.Subject(walletevents.TransferCompleted),
-		coreevents.Stream:     "core.events.>",
-		authevents.Stream:     "auth.events.>",
+		transferevents.Stream:  "transfer.events.>",
+		walletevents.Stream:    walletevents.Subject(walletevents.TransferCompleted),
+		coreevents.Stream:      "core.events.>",
+		authevents.Stream:      "auth.events.>",
+		assistantevents.Stream: "assistant.events.>",
 	} {
 		cc, err := notifier.Consume(ctx, js, stream, subject)
 		if err != nil {

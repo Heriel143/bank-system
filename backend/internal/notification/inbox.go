@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Heriel143/bank-system/backend/internal/assistant/assistantevents"
 	"github.com/Heriel143/bank-system/backend/internal/auth/authevents"
 	"github.com/Heriel143/bank-system/backend/internal/core/coreevents"
 	"github.com/Heriel143/bank-system/backend/internal/platform/events"
@@ -17,6 +18,7 @@ const (
 	KindMoney    = "money"
 	KindLoans    = "loans"
 	KindSecurity = "security"
+	KindSupport  = "support"
 )
 
 // A Note is what the app's inbox shows about an event: short, in English and
@@ -114,6 +116,12 @@ func note(evt events.Event) (*Note, error) {
 			return nil, err
 		}
 		return phoneNote(evt.Type, p), nil
+	case assistantevents.CaseOpened, assistantevents.Replied:
+		var c assistantevents.Case
+		if err := decode(&c); err != nil {
+			return nil, err
+		}
+		return supportNote(evt.Type, c), nil
 	case coreevents.PaymentSent, coreevents.PaymentRefunded:
 		var p coreevents.Payment
 		if err := decode(&p); err != nil {
@@ -527,6 +535,25 @@ func loanNote(typ string, l coreevents.Loan, at time.Time) *Note {
 		n.Body = l.Number + " is fully repaid. Thank you."
 		n.BodySw = l.Number + " umelipwa wote. Asante."
 	}
+	return n
+}
+
+// supportNote is about the customer's support chat: it opens the chat.
+func supportNote(typ string, c assistantevents.Case) *Note {
+	n := &Note{Kind: KindSupport, Link: "support:" + c.CaseID.String()}
+	if typ == assistantevents.CaseOpened {
+		n.Title, n.TitleSw = "We've got your message", "Tumepokea ujumbe wako"
+		n.Body = "A person from Kilele Bank will reply in the chat, usually within a working day."
+		n.BodySw = "Mtu wa Kilele Bank atajibu kwenye mazungumzo, kwa kawaida ndani ya siku moja ya kazi."
+		return n
+	}
+	who, whoSw := "Kilele Bank", "Kilele Bank"
+	if c.StaffName != "" {
+		who, whoSw = c.StaffName+" from Kilele Bank", c.StaffName+" wa Kilele Bank"
+	}
+	n.Title, n.TitleSw = "BOT support replied", "Huduma ya BOT imejibu"
+	n.Body = who + ": " + c.Preview
+	n.BodySw = whoSw + ": " + c.Preview
 	return n
 }
 

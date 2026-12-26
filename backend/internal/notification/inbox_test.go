@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Heriel143/bank-system/backend/internal/assistant/assistantevents"
 	"github.com/Heriel143/bank-system/backend/internal/auth/authevents"
 	"github.com/Heriel143/bank-system/backend/internal/core/coreevents"
 	"github.com/Heriel143/bank-system/backend/internal/platform/events"
@@ -104,6 +105,8 @@ func TestNotesInBothLanguages(t *testing.T) {
 		authevents.PINChanged, authevents.BiometricOn} {
 		data[typ] = phone
 	}
+	data[assistantevents.CaseOpened] = assistantevents.Case{CaseID: uuid.New(), CustomerID: user}
+	data[assistantevents.Replied] = assistantevents.Case{CaseID: uuid.New(), CustomerID: user, StaffName: "Neema", Preview: "Hello Baraka, that was a TIPS transfer."}
 	for typ, d := range data {
 		evt, err := events.New(typ, uuid.New(), d)
 		if err != nil {
@@ -226,5 +229,19 @@ func TestCardNotes(t *testing.T) {
 	evt, _ = events.New(coreevents.CardAuthorized, uuid.New(), p)
 	if m, _, _ := compose(evt); m.Subject != "" {
 		t.Errorf("card payments aren't emailed: %q", m.Subject)
+	}
+}
+
+func TestSupportNotes(t *testing.T) {
+	c := assistantevents.Case{CaseID: uuid.New(), CustomerID: uuid.New(), StaffName: "Neema", Preview: "Hello Baraka, that was a TIPS transfer."}
+	n := supportNote(assistantevents.Replied, c)
+	if n.Kind != KindSupport || n.Link != "support:"+c.CaseID.String() ||
+		n.Body != "Neema from Kilele Bank: Hello Baraka, that was a TIPS transfer." ||
+		n.BodySw != "Neema wa Kilele Bank: Hello Baraka, that was a TIPS transfer." {
+		t.Errorf("replied = %+v", n)
+	}
+	evt, _ := events.New(assistantevents.Replied, c.CaseID, c)
+	if m, ok, _ := compose(evt); !ok || m.Subject != "" || m.UserID != c.CustomerID {
+		t.Errorf("support replies aren't emailed: %+v", m)
 	}
 }

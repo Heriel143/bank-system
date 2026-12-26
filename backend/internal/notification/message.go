@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Heriel143/bank-system/backend/internal/assistant/assistantevents"
 	"github.com/Heriel143/bank-system/backend/internal/auth/authevents"
 	"github.com/Heriel143/bank-system/backend/internal/core/coreevents"
 	"github.com/Heriel143/bank-system/backend/internal/platform/events"
@@ -166,6 +167,12 @@ func compose(evt events.Event) (Message, bool, error) {
 			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
 		}
 		m.UserID = p.Account.UserID // the inbox and a push: card payments are many
+	case assistantevents.CaseOpened, assistantevents.Replied:
+		var c assistantevents.Case
+		if err := json.Unmarshal(evt.Data, &c); err != nil {
+			return m, false, Permanent(fmt.Errorf("decode %s: %w", evt.Type, err))
+		}
+		m.UserID = c.CustomerID // the inbox and a push: the answer is in the chat
 	case coreevents.WithdrawalCodesLocked:
 		var c coreevents.CodesLocked
 		if err := json.Unmarshal(evt.Data, &c); err != nil {
