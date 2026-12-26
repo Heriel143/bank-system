@@ -187,7 +187,7 @@ export function AppLayout() {
           </DropdownMenu>
         </SidebarFooter>
       </Sidebar>
-      <SidebarInset className="bg-background">
+      <SidebarInset className="min-w-0 bg-background">
         {/* On a phone the menu is a sheet: this opens it. */}
         <div className="flex items-center gap-2 px-4 pt-4 md:hidden">
           <SidebarTrigger aria-label="Open the menu" />
